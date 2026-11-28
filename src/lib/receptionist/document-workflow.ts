@@ -6,6 +6,7 @@ export type DocumentReference = {
   bookingId: string;
   document: "invoice" | "agreement";
   agreementId?: string;
+  synthetic?: boolean;
 };
 export type VerifiedDocument = {
   reference: DocumentReference;

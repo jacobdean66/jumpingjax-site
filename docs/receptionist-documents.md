@@ -1,6 +1,6 @@
 Receptionist document connector
 
-POST /api/internal/receptionist/documents adds a separate credential boundary for the owner-operated receptionist. Authentication requires RECEPTIONIST_DOCUMENTS_TOKEN with 43–128 base64url characters. Configure a newly enrolled protected credential in the website runtime and the receptionist broker. Existing Command Center gateway credentials do not authorize this endpoint. Keep the credential outside repositories, vault notes and browser code.
+POST /api/internal/receptionist/documents adds a separate credential boundary for the owner-operated receptionist. Authentication requires RECEPTIONIST_DOCUMENTS_TOKEN with 43–128 base64url characters. An explicit document credential may be configured. Otherwise the website derives a document-only HMAC credential from the existing COMMAND_CENTER_JAX_TOKEN using the purpose string jumpingjax-receptionist-documents-v1. The local broker derives the same credential from its verified existing connection secret. The parent credential is never sent to the document endpoint. Keep the credential outside repositories, vault notes and browser code.
 
 Search accepts action search, kind rental or facility, field name/email/id, and query. It searches both current and historical records without status filtering, returns at most 20 matches and indicates additional results. A booking must be selected explicitly before preview.
 
@@ -12,6 +12,6 @@ Send accepts action send, the original confirmation, and confirmed true. The sen
 
 Live sending additionally requires RECEPTIONIST_DOCUMENTS_SEND_ENABLED=1 after the existing release authorization. The default leaves live sending gated. Test with captured recipients before enabling real delivery. The scoped deployment must verify search, past/current booking identity, preview, booking email, alternate recipient, payment changes, agreement versions and duplicate/lost response recovery against a test booking and email sink.
 
-This change does not enroll the website credential, activate live customer sends or complete Command Center document search/preview controls. Those depend on deploying the connector and wiring its protected client. The current receptionist test has truthful route guidance and reports that this connection is pending.
+Command Center search/preview controls use the protected local broker. Live search and preview use actual booking records. Capture accepts only synthetic references syn-qa-rental or syn-qa-facility and example.com/org/net recipient addresses, makes no provider call, and reports captured. The gateway persists operation receipts and rejects changed payload reuse. Live send remains disabled independently in the website, broker and gateway until release authorization.
 
 Validation includes captured-recipient workflow tests for default and alternate email, exact confirmation, expiry, recipient tampering, payment changes, stable retry identity, release gating, rental/facility and agreement/invoice references. These tests make zero provider calls. Type checking and linting are performed separately.

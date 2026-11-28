@@ -1,6 +1,6 @@
 import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { calculateInvoiceTotals } from "@/lib/invoices/shared";
+import { calculateInvoiceTotals, createTestInvoice } from "@/lib/invoices/shared";
 import { invoiceEmailHtml, loadBookingInvoice, markInvoiceEmailed, saveBookingInvoice } from "@/lib/invoices/store";
 import { loadAgreementHistory, customerAgreementPath } from "@/lib/rental-agreements/store";
 import { loadAgreementHistoryForBookings, loadAgreementById } from "@/lib/facility-parties/agreement-store";
@@ -14,10 +14,25 @@ export function validReference(value: unknown): value is DocumentReference {
   const ref = value as DocumentReference;
   return ["rental", "facility"].includes(ref.kind) && ["invoice", "agreement"].includes(ref.document) &&
     typeof ref.bookingId === "string" && /^[a-zA-Z0-9-]{1,100}$/.test(ref.bookingId) &&
+    (ref.synthetic === undefined || typeof ref.synthetic === "boolean") &&
     (ref.agreementId === undefined || /^[a-zA-Z0-9-]{1,100}$/.test(ref.agreementId));
 }
 export async function loadDocument(reference: DocumentReference): Promise<VerifiedDocument> {
   if (!validReference(reference)) throw Error("Choose a valid rental or facility booking.");
+  if (reference.synthetic) {
+    if (!["syn-qa-rental", "syn-qa-facility"].includes(reference.bookingId)) throw Error("Choose a synthetic test booking.");
+    const invoice = { ...createTestInvoice(), kind: reference.kind, bookingId: reference.bookingId, customerName: "Test Customer", customerEmail: "customer@example.com" };
+    return {
+      reference, customerName: invoice.customerName, customerEmail: invoice.customerEmail,
+      label: "SYNTHETIC " + reference.document + " " + reference.bookingId,
+      reviewUrl: origin + "/admin/invoices/demo/print",
+      subject: "Synthetic Jumping Jax " + reference.document,
+      text: reference.document === "invoice" ? "Synthetic invoice. " + JSON.stringify(calculateInvoiceTotals(invoice))
+        : "Synthetic unsigned agreement for workflow testing. This is a fictional document.",
+      ...(reference.document === "invoice" ? { html: invoiceEmailHtml(invoice) } : {}),
+      verification: { syntheticOnly: true, invoice, totals: calculateInvoiceTotals(invoice) },
+    };
+  }
   const invoice = await loadBookingInvoice(reference.kind, reference.bookingId);
   if (!invoice || invoice.kind !== reference.kind || invoice.bookingId !== reference.bookingId) throw Error("The booking and invoice could not be verified.");
   const emailField = reference.kind === "rental" ? "customer_email" : "email";
