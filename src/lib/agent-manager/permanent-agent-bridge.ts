@@ -4,6 +4,7 @@ import { verifyAdminOwnerAccess } from "@/lib/admin/session";
 import { readChatRequest } from "@/lib/agent-manager/chat-pictures-server";
 import { privateJson, safeOwnerAuthError, validateOwnerPost } from "@/lib/security/request-guard";
 import { isInventoryRemovalQuestion, readInventoryEvidence } from "./inventory-evidence";
+import { isNextWeekendSlideQuestion, readNextWeekendSlideEvidence } from "./slide-availability-evidence";
 
 const routes = {
   ask: "/api/internal/jumping-jax/ask",
@@ -33,6 +34,10 @@ export async function permanentAgentRoute(area: keyof typeof routes, request?: R
       if (area === "ask" && payload.action === "ask" && typeof payload.question === "string" &&
           isInventoryRemovalQuestion(payload.question)) {
         payload.inventoryEvidence = await readInventoryEvidence(payload.question);
+      }
+      if (area === "ask" && payload.action === "ask" && typeof payload.question === "string" &&
+          isNextWeekendSlideQuestion(payload.question)) {
+        payload.slideAvailabilityEvidence = await readNextWeekendSlideEvidence();
       }
       body = JSON.stringify(payload);
     } catch {

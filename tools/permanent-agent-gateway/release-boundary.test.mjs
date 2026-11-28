@@ -18,7 +18,8 @@ test('production bridge preserves exact authenticated-owner mapping and denies u
  const connection=load('src/lib/agent-manager/permanent-agent-connection.ts',env,{'server-only':{},'node:crypto':{createHash}});
  let owner=false,identity='owner',calls=[];
  const inventoryEvidence={status:'observed',databaseRows:2,approvedCount:1};
- const bridge=load('src/lib/agent-manager/permanent-agent-bridge.ts',env,{'server-only':{},'./permanent-agent-connection':connection,'@/lib/admin/session':{verifyAdminOwnerAccess:async()=>owner?{ok:true,identity:{id:identity}}:{ok:false,reason:'invalid_token'}},'@/lib/security/request-guard':guard,'@/lib/agent-manager/chat-pictures-server':{readChatRequest:r=>r.json()},'./inventory-evidence':{isInventoryRemovalQuestion:q=>/deleted inventory/.test(q),readInventoryEvidence:async()=>inventoryEvidence}},async(url,options)=>{calls.push({url,options});return Response.json({answer:{text:'Synthetic transport check',sources:[]}});});
+ const slideEvidence={status:'observed',saturday:'2026-12-05',sunday:'2026-12-06',items:[]};
+ const bridge=load('src/lib/agent-manager/permanent-agent-bridge.ts',env,{'server-only':{},'./permanent-agent-connection':connection,'@/lib/admin/session':{verifyAdminOwnerAccess:async()=>owner?{ok:true,identity:{id:identity}}:{ok:false,reason:'invalid_token'}},'@/lib/security/request-guard':guard,'@/lib/agent-manager/chat-pictures-server':{readChatRequest:r=>r.json()},'./inventory-evidence':{isInventoryRemovalQuestion:q=>/deleted inventory/.test(q),readInventoryEvidence:async()=>inventoryEvidence},'./slide-availability-evidence':{isNextWeekendSlideQuestion:q=>/slides.*next weekend/.test(q),readNextWeekendSlideEvidence:async()=>slideEvidence}},async(url,options)=>{calls.push({url,options});return Response.json({answer:{text:'Synthetic transport check',sources:[]}});});
  assert.equal((await bridge.permanentAgentRoute('ask')).status,401);assert.equal(calls.length,0);owner=true;
  const bad=new Request('https://jumpingjaxllc.com/api/admin/agents/ask',{method:'POST',headers:{origin:'https://outside.example','content-type':'application/json'},body:'{}'});
  assert.equal((await bridge.permanentAgentRoute('ask',bad)).status,403);assert.equal(calls.length,0);
@@ -30,6 +31,9 @@ test('production bridge preserves exact authenticated-owner mapping and denies u
  const inventoryRequest=new Request('https://jumpingjaxllc.com/api/admin/agents/ask',{method:'POST',headers:{origin:'https://jumpingjaxllc.com','content-type':'application/json'},body:JSON.stringify({action:'ask',question:'Why is deleted inventory showing?',inventoryEvidence:{status:'forged'}})});
  assert.equal((await bridge.permanentAgentRoute('ask',inventoryRequest)).status,200);
  assert.deepEqual(JSON.parse(calls.at(-1).options.body).inventoryEvidence,inventoryEvidence);
+ const slideRequest=new Request('https://jumpingjaxllc.com/api/admin/agents/ask',{method:'POST',headers:{origin:'https://jumpingjaxllc.com','content-type':'application/json'},body:JSON.stringify({action:'ask',question:'What slides are available next weekend?',slideAvailabilityEvidence:{status:'forged'}})});
+ assert.equal((await bridge.permanentAgentRoute('ask',slideRequest)).status,200);
+ assert.deepEqual(JSON.parse(calls.at(-1).options.body).slideAvailabilityEvidence,slideEvidence);
 });
 test('Vercel runtime check requires the service credential and returns only read-only status metadata',async()=>{
  const env={COMMAND_CENTER_JAX_ORIGIN:'https://scoped.example:10000',COMMAND_CENTER_JAX_TOKEN:'synthetic_'+ 'a'.repeat(48),VERCEL:'1',VERCEL_REGION:'test',VERCEL_GIT_COMMIT_SHA:'b'.repeat(40)};
