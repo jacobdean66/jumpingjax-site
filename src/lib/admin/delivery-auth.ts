@@ -7,6 +7,8 @@ export type AdminIdentity = {
   name: string;
   role: AdminRole;
   username: string;
+  readOnly?: boolean;
+  agentExpiresAt?: number;
 };
 
 export type AdminDeliveryAuthResult =
@@ -217,6 +219,7 @@ export function verifyAdminSessionValue(
       typeof parsed.username !== "string" ||
       typeof parsed.issuedAt !== "number" ||
       Date.now() - parsed.issuedAt > ADMIN_SESSION_MAX_AGE_MS ||
+      (parsed.readOnly === true && (typeof parsed.agentExpiresAt !== "number" || !Number.isFinite(parsed.agentExpiresAt) || parsed.agentExpiresAt <= Date.now())) ||
       (parsed.role !== "owner" && parsed.role !== "employee")
     ) {
       return { ok: false, reason: "invalid_token" };
@@ -230,6 +233,7 @@ export function verifyAdminSessionValue(
         name: parsed.name,
         username: parsed.username,
         role: parsed.role,
+        ...(parsed.readOnly === true ? { readOnly: true, agentExpiresAt: parsed.agentExpiresAt as number } : {}),
       },
     };
   } catch {
