@@ -17,7 +17,8 @@ test('production bridge preserves exact authenticated-owner mapping and denies u
  const env={COMMAND_CENTER_JAX_ORIGIN:'https://scoped.example:10000',COMMAND_CENTER_JAX_TOKEN:'synthetic_'+ 'a'.repeat(48),VERCEL_ENV:'production'};
  const connection=load('src/lib/agent-manager/permanent-agent-connection.ts',env,{'server-only':{},'node:crypto':{createHash}});
  let owner=false,identity='owner',calls=[];
- const bridge=load('src/lib/agent-manager/permanent-agent-bridge.ts',env,{'server-only':{},'./permanent-agent-connection':connection,'@/lib/admin/session':{verifyAdminOwnerAccess:async()=>owner?{ok:true,identity:{id:identity}}:{ok:false,reason:'invalid_token'}},'@/lib/security/request-guard':guard,'@/lib/agent-manager/chat-pictures-server':{readChatRequest:r=>r.json()}},async(url,options)=>{calls.push({url,options});return Response.json({answer:{text:'Synthetic transport check',sources:[]}});});
+ const inventoryEvidence={status:'observed',databaseRows:2,approvedCount:1};
+ const bridge=load('src/lib/agent-manager/permanent-agent-bridge.ts',env,{'server-only':{},'./permanent-agent-connection':connection,'@/lib/admin/session':{verifyAdminOwnerAccess:async()=>owner?{ok:true,identity:{id:identity}}:{ok:false,reason:'invalid_token'}},'@/lib/security/request-guard':guard,'@/lib/agent-manager/chat-pictures-server':{readChatRequest:r=>r.json()},'./inventory-evidence':{isInventoryRemovalQuestion:q=>/deleted inventory/.test(q),readInventoryEvidence:async()=>inventoryEvidence}},async(url,options)=>{calls.push({url,options});return Response.json({answer:{text:'Synthetic transport check',sources:[]}});});
  assert.equal((await bridge.permanentAgentRoute('ask')).status,401);assert.equal(calls.length,0);owner=true;
  const bad=new Request('https://jumpingjaxllc.com/api/admin/agents/ask',{method:'POST',headers:{origin:'https://outside.example','content-type':'application/json'},body:'{}'});
  assert.equal((await bridge.permanentAgentRoute('ask',bad)).status,403);assert.equal(calls.length,0);
@@ -26,6 +27,9 @@ test('production bridge preserves exact authenticated-owner mapping and denies u
  assert.equal((await bridge.permanentAgentRoute('ask',good)).status,200);assert.equal(calls[0].options.headers['X-Jumping-Jax-Owner'],hash('existing-authorized-workspace'));assert.equal(calls[0].options.redirect,'error');
  identity='different-owner';await bridge.permanentAgentRoute('projects');assert.equal(calls.at(-1).options.headers['X-Jumping-Jax-Owner'],hash('different-owner'));
  assert.equal(calls.at(-1).url.pathname,'/api/internal/jumping-jax/projects');
+ const inventoryRequest=new Request('https://jumpingjaxllc.com/api/admin/agents/ask',{method:'POST',headers:{origin:'https://jumpingjaxllc.com','content-type':'application/json'},body:JSON.stringify({action:'ask',question:'Why is deleted inventory showing?',inventoryEvidence:{status:'forged'}})});
+ assert.equal((await bridge.permanentAgentRoute('ask',inventoryRequest)).status,200);
+ assert.deepEqual(JSON.parse(calls.at(-1).options.body).inventoryEvidence,inventoryEvidence);
 });
 test('Vercel runtime check requires the service credential and returns only read-only status metadata',async()=>{
  const env={COMMAND_CENTER_JAX_ORIGIN:'https://scoped.example:10000',COMMAND_CENTER_JAX_TOKEN:'synthetic_'+ 'a'.repeat(48),VERCEL:'1',VERCEL_REGION:'test',VERCEL_GIT_COMMIT_SHA:'b'.repeat(40)};

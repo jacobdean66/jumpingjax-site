@@ -180,6 +180,7 @@ export default async function RentalCategoryPage({ params }: Props) {
   const copy = CATEGORY_COPY[category];
   const seo = CATEGORY_SEO_COPY[category];
   const rentals = await loadWebsiteRentalsInCategory(category);
+  if (rentals.length === 0) notFound();
   const categoryPath = `/rentals/${category}`;
 
   return (

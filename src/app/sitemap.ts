@@ -19,7 +19,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/privacy",
     "/data-deletion",
     "/ads",
-    ...CATEGORY_IDS.map((category) => `/rentals/${category}`),
+    ...CATEGORY_IDS.filter((category) => rentals.some((rental) => rental.categoryId === category))
+      .map((category) => `/rentals/${category}`),
     ...rentals.map((rental) => rentalDetailPath(rental)),
   ];
 

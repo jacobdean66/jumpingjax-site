@@ -3,6 +3,7 @@ import { getPermanentAgentConnection, permanentAgentOwnerScope } from "./permane
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
 import { readChatRequest } from "@/lib/agent-manager/chat-pictures-server";
 import { privateJson, safeOwnerAuthError, validateOwnerPost } from "@/lib/security/request-guard";
+import { isInventoryRemovalQuestion, readInventoryEvidence } from "./inventory-evidence";
 
 const routes = {
   ask: "/api/internal/jumping-jax/ask",
@@ -28,7 +29,12 @@ export async function permanentAgentRoute(area: keyof typeof routes, request?: R
     const rejected = validateOwnerPost(browserRequest);
     if (rejected) return rejected;
     try {
-      body = JSON.stringify(await readChatRequest(request, 14000));
+      const payload = await readChatRequest(request, 14000) as Record<string, unknown>;
+      if (area === "ask" && payload.action === "ask" && typeof payload.question === "string" &&
+          isInventoryRemovalQuestion(payload.question)) {
+        payload.inventoryEvidence = await readInventoryEvidence(payload.question);
+      }
+      body = JSON.stringify(payload);
     } catch {
       return privateJson({ error: "Invalid Permanent Agent request." }, 400);
     }

@@ -15,6 +15,11 @@ export async function POST(req: NextRequest) {
   try {
     const count = await syncCurrentRentalInventory();
     revalidatePath("/admin/inventory");
+    revalidatePath("/rentals");
+    revalidatePath("/rentals/[category]", "page");
+    revalidatePath("/rentals/[category]/[slug]", "page");
+    revalidatePath("/booking");
+    revalidatePath("/sitemap.xml");
     return NextResponse.redirect(
       new URL(
         `/admin/inventory?token=${encodeURIComponent(token)}&message=${encodeURIComponent(`Synced ${count} rental items`)}`,
