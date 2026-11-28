@@ -16,6 +16,11 @@ export async function POST(request: Request) {
     const { data: owner, error } = await createServiceRoleClient().from("admin_staff_users")
       .select("id,username,display_name,role,is_active").eq("id", "owner").maybeSingle();
     if (error || !owner || owner.is_active !== true || owner.role !== "owner") return reply(403, { error: "An active owner account is required." });
+    const { data: settings, error: settingsError } = await createServiceRoleClient().from("agent_manager_settings")
+      .select("emergency_stop").eq("singleton", true).single();
+    if (settingsError || settings?.emergency_stop !== false) return reply(503, { error: "The agent emergency stop is active or could not be verified." });
+    const input = await request.json().catch(() => ({}));
+    if (input?.action === "check") return reply(200, { allowed: true, readOnly: true });
     const expires = Date.now() + 30 * 60 * 1000;
     const value = createAdminSessionValue({ id: owner.id, username: owner.username, name: "Receptionist browser", role: "owner", readOnly: true, agentExpiresAt: expires });
     if (!value) return reply(503, { error: "Browser signing is unavailable." });
