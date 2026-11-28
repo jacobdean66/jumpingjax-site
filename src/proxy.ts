@@ -1,5 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { ADMIN_SESSION_COOKIE, verifyAdminSessionValue } from "@/lib/admin/delivery-auth";
+
 import { CANONICAL_PRODUCTION_SITE_URL } from "@/lib/site-url";
 
 const LEGACY_PUBLIC_HOSTS = new Set([
@@ -26,6 +28,12 @@ const SENSITIVE_QUERY_PARAMETERS = new Set([
 ]);
 
 export function proxy(request: NextRequest) {
+  if (!["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    const session = verifyAdminSessionValue(request.cookies.get(ADMIN_SESSION_COOKIE)?.value);
+    if (session.ok && session.identity.readOnly === true) {
+      return NextResponse.json({ error: "This agent browser session permits reading and local form filling. Submission requires the booking approval workflow." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    }
+  }
   const legacyAdminToken = request.nextUrl.searchParams.get("token");
   if (
     request.nextUrl.pathname.startsWith("/admin") &&
