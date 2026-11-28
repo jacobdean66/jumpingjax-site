@@ -44,7 +44,9 @@ export async function POST(request: Request) {
       load: loadDocument, send: deliverDocument,
     }));
     return reply(400, { error: "Choose search, preview or send." });
-  } catch {
-    return reply(409, { error: "The document request could not be verified. Review the booking, document and recipient before retrying the same request." });
+  } catch (error) {
+    const message = error instanceof Error && /^(Choose a|No existing|The document|The booking|A prior|Prior email|Confirm the)/.test(error.message)
+      ? error.message : "The document request could not be verified. Review the booking, document and recipient before retrying the same request.";
+    return reply(409, { error: message });
   }
 }
