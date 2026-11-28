@@ -385,7 +385,9 @@ export async function loadAdminInventoryItems(): Promise<AdminInventoryItem[]> {
 
   if (!primary.error) {
     return attachAdminMedia(
-      ((primary.data ?? []) as unknown as InventoryRow[]).map(rowToInventoryItem),
+      ((primary.data ?? []) as unknown as InventoryRow[])
+        .filter((row) => row.source !== "admin-deleted")
+        .map(rowToInventoryItem),
     );
   }
 
@@ -401,7 +403,9 @@ export async function loadAdminInventoryItems(): Promise<AdminInventoryItem[]> {
 
   if (legacy.error) throw new Error(legacy.error.message);
   return attachAdminMedia(
-    ((legacy.data ?? []) as unknown as InventoryRow[]).map(rowToInventoryItem),
+    ((legacy.data ?? []) as unknown as InventoryRow[])
+      .filter((row) => row.source !== "admin-deleted")
+      .map(rowToInventoryItem),
   );
 }
 
@@ -412,7 +416,7 @@ export async function syncCurrentRentalInventory(): Promise<number> {
   // Preserve phone/admin uploads so Sync cannot blank public photos.
   const { data: existingRows, error: existingError } = await supabase
     .from("rental_inventory_items")
-    .select("slug, image_src, image_alt, source");
+    .select("slug, image_src, image_alt, source, is_active, public_visible");
   if (existingError) throw new Error(existingError.message);
 
   const existingBySlug = new Map(
@@ -421,13 +425,25 @@ export async function syncCurrentRentalInventory(): Promise<number> {
       image_src: string | null;
       image_alt: string | null;
       source: string | null;
+      is_active: boolean | null;
+      public_visible: boolean | null;
     }>).map((row) => [row.slug, row]),
   );
 
-  const mergedRows = rows.map((row) => {
+  // A code sync may refresh an existing item, but must never recreate a
+  // previously deleted item or introduce an unapproved public rental.
+  const mergedRows = rows.filter((row) => {
+    const existing = existingBySlug.get(String(row.slug ?? ""));
+    return existing && existing.source !== "admin-deleted";
+  }).map((row) => {
     const slug = String(row.slug ?? "");
     const existing = existingBySlug.get(slug);
     const catalogImageSrc = String(row.image_src ?? "");
+    const visibility = {
+      is_active: existing?.is_active === true,
+      public_visible: existing?.public_visible === true,
+      source: existing?.source ?? "admin",
+    };
     if (
       !shouldPreserveInventoryImageOnSync({
         existingImageSrc: existing?.image_src,
@@ -435,10 +451,11 @@ export async function syncCurrentRentalInventory(): Promise<number> {
         catalogImageSrc,
       })
     ) {
-      return row;
+      return { ...row, ...visibility };
     }
     return {
       ...row,
+      ...visibility,
       image_src: existing?.image_src?.trim() || catalogImageSrc,
       image_alt:
         existing?.image_alt?.trim() ||
@@ -446,6 +463,7 @@ export async function syncCurrentRentalInventory(): Promise<number> {
     };
   });
 
+  if (mergedRows.length === 0) return 0;
   const { error } = await supabase
     .from("rental_inventory_items")
     .upsert(mergedRows, { onConflict: "slug" });
@@ -628,17 +646,20 @@ export async function approveInventoryItemsForWebsite(
   };
 }
 
-export async function deleteInventoryItem(id: string): Promise<void> {
+export async function deleteInventoryItem(id: string): Promise<{ categoryId: string; slug: string }> {
   const cleanId = id.trim();
   if (!cleanId) {
     throw new Error("Inventory item id is required.");
   }
 
   const supabase = createServiceRoleClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("rental_inventory_items")
-    .delete()
-    .eq("id", cleanId);
+    .update({ is_active: false, public_visible: false, source: "admin-deleted" })
+    .eq("id", cleanId)
+    .select("category_id, slug")
+    .single();
 
   if (error) throw new Error(error.message);
+  return { categoryId: String(data.category_id), slug: String(data.slug) };
 }

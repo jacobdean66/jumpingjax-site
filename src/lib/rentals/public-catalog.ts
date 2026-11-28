@@ -1,5 +1,4 @@
 import {
-  RENTALS,
   isCategoryId,
   type Rental,
   type RentalCategoryId,
@@ -52,56 +51,15 @@ export function inventoryRowToRental(row: PublicCatalogRow): Rental | null {
   };
 }
 
-/**
- * Merge the code catalog with inventory visibility.
- * - public_visible items replace/add to the website catalog
- * - non-public inventory rows are removed from the website catalog
- * - admin inventory itself is never filtered by this helper
- *
- * Safe rollout: if inventory has rows but none are approved yet, keep the
- * static catalog so the public site is not wiped before Sync/Approve.
- */
+/** Only approved inventory rows may appear on the public website. */
 export function mergeWebsiteRentals(
-  staticRentals: readonly Rental[],
   inventoryRows: readonly PublicCatalogRow[],
 ): Rental[] {
-  if (inventoryRows.length === 0) {
-    return [...staticRentals];
-  }
-
-  const anyApproved = inventoryRows.some(
-    (row) => row.public_visible === true && row.is_active !== false,
-  );
-  if (!anyApproved) {
-    return [...staticRentals];
-  }
-
-  const bySlug = new Map(staticRentals.map((rental) => [rental.slug, rental]));
-  const hiddenSlugs = new Set<string>();
-
-  for (const row of inventoryRows) {
-    const slug = row.slug.trim();
-    if (!slug) continue;
-
-    const approved =
-      row.public_visible === true && row.is_active !== false;
-    if (!approved) {
-      hiddenSlugs.add(slug);
-      continue;
-    }
-
-    const rental = inventoryRowToRental(row);
-    if (rental) {
-      bySlug.set(slug, rental);
-      hiddenSlugs.delete(slug);
-    }
-  }
-
-  for (const slug of hiddenSlugs) {
-    bySlug.delete(slug);
-  }
-
-  return [...bySlug.values()].sort((a, b) => {
+  return inventoryRows
+    .filter((row) => row.public_visible === true && row.is_active !== false)
+    .map(inventoryRowToRental)
+    .filter((rental): rental is Rental => rental !== null)
+    .sort((a, b) => {
     if (a.categoryId === b.categoryId) {
       return a.title.localeCompare(b.title);
     }
@@ -110,7 +68,7 @@ export function mergeWebsiteRentals(
 }
 
 async function loadInventoryCatalogRows(): Promise<PublicCatalogRow[]> {
-  if (!isSupabaseServiceConfigured()) return [];
+  if (!isSupabaseServiceConfigured()) throw new Error("Rental catalog database is not configured");
 
   try {
     const supabase = createServiceRoleClient();
@@ -134,22 +92,20 @@ async function loadInventoryCatalogRows(): Promise<PublicCatalogRow[]> {
       );
 
     if (error) {
-      console.error("[public-catalog] inventory load failed", error.message);
-      return [];
+      throw error;
     }
 
     return (data ?? []) as unknown as PublicCatalogRow[];
   } catch (error) {
     console.error("[public-catalog] inventory load failed", error);
-    return [];
+    throw new Error("Rental catalog database is unavailable");
   }
 }
 
 /** Website-facing rental catalog driven by inventory public approval. */
 export async function loadWebsiteRentals(): Promise<Rental[]> {
   const rows = await loadInventoryCatalogRows();
-  if (rows.length === 0) return [...RENTALS];
-  return mergeWebsiteRentals(RENTALS, rows);
+  return mergeWebsiteRentals(rows);
 }
 
 export async function loadWebsiteRentalsInCategory(

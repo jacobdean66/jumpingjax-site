@@ -6,8 +6,8 @@ import { rentalQuestions } from "@/data/service-questions";
 import {
   CATEGORY_BROWSE_ORDER,
   CATEGORY_COPY,
-  categoryPreviewRental,
 } from "@/data/rentals";
+import { loadWebsiteRentals } from "@/lib/rentals/public-catalog";
 import {
   DEFAULT_SITE_SETTINGS,
   loadSiteSettings,
@@ -27,6 +27,11 @@ export const dynamic = "force-dynamic";
 export const metadata = generateRentalsMetadata();
 
 export default async function RentalsPage() {
+  const rentals = await loadWebsiteRentals();
+  const visibleCategories = CATEGORY_BROWSE_ORDER.filter((category) =>
+    rentals.some((rental) => rental.categoryId === category));
+  const previewFor = (category: (typeof CATEGORY_BROWSE_ORDER)[number]) =>
+    rentals.find((rental) => rental.categoryId === category);
   let settings = DEFAULT_SITE_SETTINGS;
   try {
     settings = await loadSiteSettings();
@@ -50,10 +55,10 @@ export default async function RentalsPage() {
             "Jumping Jax rental categories",
             "Rental categories available from Jumping Jax in Greenwood, SC.",
             "/rentals",
-            CATEGORY_BROWSE_ORDER.map((id) => ({
+            visibleCategories.map((id) => ({
               name: CATEGORY_COPY[id].title,
               path: `/rentals/${id}`,
-              image: categoryPreviewRental(id)?.imageSrc,
+              image: previewFor(id)?.imageSrc,
             })),
           ),
         ])}
@@ -78,9 +83,9 @@ export default async function RentalsPage() {
         <div id="rental-categories" className="mt-8 scroll-mt-5">
           <RentalPromotionNotice />
         <div className="grid gap-6 sm:grid-cols-2 sm:gap-7 lg:grid-cols-3 lg:gap-8">
-          {CATEGORY_BROWSE_ORDER.map((id, index) => {
+          {visibleCategories.map((id, index) => {
             const copy = CATEGORY_COPY[id];
-            const preview = categoryPreviewRental(id);
+            const preview = previewFor(id);
             return (
               <Link
                 key={id}

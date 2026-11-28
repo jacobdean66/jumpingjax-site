@@ -14,8 +14,13 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    await deleteInventoryItem(id);
+    const deleted = await deleteInventoryItem(id);
     revalidatePath("/admin/inventory");
+    revalidatePath("/rentals");
+    revalidatePath(`/rentals/${deleted.categoryId}`);
+    revalidatePath(`/rentals/${deleted.categoryId}/${deleted.slug}`);
+    revalidatePath("/booking");
+    revalidatePath("/sitemap.xml");
     return NextResponse.redirect(
       new URL(
         `/admin/inventory?token=${encodeURIComponent(token)}&message=${encodeURIComponent("Inventory item deleted")}`,
