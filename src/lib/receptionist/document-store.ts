@@ -91,7 +91,7 @@ export async function searchBookings(input: { kind?: unknown; field?: unknown; q
   if (input.field === "id") query = query.eq("id", input.query.trim());
   else query = query.ilike(input.field === "email" ? email : "customer_name", "%" + input.query.trim().replace(/[%_\\]/g, "\\$&") + "%");
   // Past and cancelled bookings remain searchable.
-  const { data, error } = await query.order(rental ? "event_date" : "start_time", { ascending: false }).order("id").limit(21);
+  const { data, error } = await query.order(rental ? "event_date" : "start_time", { ascending: false }).order("id").limit(21).returns<Record<string, unknown>[]>();
   if (error) throw Error("Booking search is unavailable.");
   return { matches: (data ?? []).slice(0, 20).map(row => ({ ...row, id: String(row.id) })), more: (data?.length ?? 0) > 20, kind: input.kind };
 }
