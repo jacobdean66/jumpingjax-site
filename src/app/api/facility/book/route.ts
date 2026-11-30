@@ -1,3 +1,6 @@
+import { facilityAutomationAccess, finalizeFacilityBooking } from "@/lib/receptionist/automatic-confirmation";
+import { createApprovalToken } from "@/lib/bookings/approval-token";
+import { POST as confirmFacilityBooking } from "@/app/api/facility/confirm/route";
 import { NextRequest, NextResponse } from "next/server";
 import { validateCustomerOffer } from "@/lib/analytics/customer-offer-store";
 import { facilityGoogleDiscount } from "@/lib/analytics/customer-offer";
@@ -116,12 +119,25 @@ function buildAbsoluteAdminInvitationLink(
 }
 
 export async function POST(req: NextRequest) {
+  const automation = facilityAutomationAccess(req, process.env);
+  if (automation.rejection) return NextResponse.json({ error: automation.rejection.error }, { status: automation.rejection.status });
+  async function admitAutomation() {
+    const client = createServiceRoleClient();
+    const { data: owner, error: ownerError } = await client.from("admin_staff_users").select("id,role,is_active").eq("id", "owner").maybeSingle();
+    const { data: settings, error: settingsError } = await client.from("agent_manager_settings").select("emergency_stop").eq("singleton", true).single();
+    return !ownerError && !settingsError && owner?.role === "owner" && owner.is_active === true && settings?.emergency_stop === false;
+  }
   const limited = rateLimit(req, {
     scope: "facility-booking",
     limit: 8,
     windowMs: 60 * 60 * 1000,
   });
   if (limited) return limited;
+  if (automation.automated) {
+    try { if (!await admitAutomation()) return NextResponse.json({ error: "Owner access or emergency-stop admission could not be verified." }, { status: 503 }); }
+    catch { return NextResponse.json({ error: "Automatic booking admission is unavailable." }, { status: 503 }); }
+  }
+
 
   const contentLength = Number(req.headers.get("content-length") ?? "0");
   if (Number.isFinite(contentLength) && contentLength > 64 * 1024) {
@@ -731,6 +747,27 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (automation.automated) {
+      const outcome = await finalizeFacilityBooking({
+        bookingId: String(bookingId),
+        loadStatus: async id => {
+          const { data: saved, error: statusError } = await supabase.from("facility_bookings").select("status").eq("id", id).maybeSingle();
+          if (statusError) throw Error("Booking status unavailable");
+          return saved?.status ?? null;
+        },
+        loadSideEffects: async id => {
+          const { data: saved, error: workflowError } = await supabase.from("booking_integration_workflows").select("calendar_status,decision_email_status").eq("booking_kind", "facility").eq("booking_id", id).maybeSingle();
+          if (workflowError) throw Error("Booking integration status unavailable");
+          return saved;
+        },
+        confirm: async id => {
+          if (!await admitAutomation()) throw Error("Automatic booking admission changed");
+          const token = createApprovalToken({ bookingKind: "facility", bookingId: id, action: "confirm" });
+          return confirmFacilityBooking(new Request("https://jumpingjaxllc.com/api/facility/confirm?token=" + encodeURIComponent(token), { method: "POST" }));
+        },
+      });
+      return NextResponse.json({ success: true, id: bookingId, emailsSent, ...outcome });
+    }
     return NextResponse.json({ success: true, id: bookingId, emailsSent });
   } catch {
     return NextResponse.json(
