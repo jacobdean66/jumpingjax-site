@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {createHmac} from 'node:crypto';import fs from 'node:fs';
-import {facilityAutomationAccess,finalizeFacilityBooking} from './automatic-confirmation';
+import {facilityAutomationAccess,finalizeFacilityBooking,reviewedFacilityTotalMatches} from './automatic-confirmation';
 const key='synthetic-secret-only',token=createHmac('sha256',key).update('jumpingjax-receptionist-booking-submit-v1').digest('base64url'),id='11111111-1111-4111-8111-111111111111';
 const request=(header?:string)=>new Request('https://example.test/api/facility/book',{headers:header===undefined?{}:{'x-jjx-receptionist-submit':header}});
 test('public checkout unchanged, presented invalid credentials and disabled automation fail before any write',()=>{
@@ -30,3 +30,5 @@ test('HTTP success alone never proves customer email or calendar delivery',async
 test('a purpose-only preview credential needs no production shared secret and malformed configuration never falls back',()=>{
  const scoped={RECEPTIONIST_BOOKING_SUBMIT_TOKEN:token};assert.equal(facilityAutomationAccess(request(token),scoped).rejection?.status,503);assert.equal(facilityAutomationAccess(request(token),{...scoped,RECEPTIONIST_FACILITY_AUTO_CONFIRM_ENABLED:'1'}).automated,true);assert.equal(facilityAutomationAccess(request(token),{COMMAND_CENTER_JAX_TOKEN:key,RECEPTIONIST_BOOKING_SUBMIT_TOKEN:'invalid',RECEPTIONIST_FACILITY_AUTO_CONFIRM_ENABLED:'1'}).rejection?.status,401);
 });
+
+test('automatic confirmation requires the exact reviewed server quote, including free parties',()=>{assert.equal(reviewedFacilityTotalMatches(0,0),true);assert.equal(reviewedFacilityTotalMatches(149.8,149.8),true);for(const reviewed of [undefined,null,'149.80',-1,NaN,Infinity,149.801,150])assert.equal(reviewedFacilityTotalMatches(reviewed,149.8),false);});

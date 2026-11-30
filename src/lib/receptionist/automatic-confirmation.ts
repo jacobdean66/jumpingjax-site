@@ -50,3 +50,9 @@ export async function finalizeFacilityBooking(input: {
     return after === "pending" ? { ...unknown, bookingStatus: "pending" } : unknown;
   } catch { return unknown; }
 }
+
+export function reviewedFacilityTotalMatches(reviewed: unknown, current: number): boolean {
+  if (typeof reviewed !== "number" || !Number.isFinite(reviewed) || reviewed < 0 || !Number.isFinite(current) || current < 0) return false;
+  const cents = Math.round(reviewed * 100);
+  return Number.isSafeInteger(cents) && Math.abs(reviewed * 100 - cents) < 0.000001 && cents === Math.round(current * 100);
+}

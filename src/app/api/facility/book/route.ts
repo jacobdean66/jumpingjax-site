@@ -1,4 +1,4 @@
-import { facilityAutomationAccess, finalizeFacilityBooking } from "@/lib/receptionist/automatic-confirmation";
+import { facilityAutomationAccess, finalizeFacilityBooking, reviewedFacilityTotalMatches } from "@/lib/receptionist/automatic-confirmation";
 import { createApprovalToken } from "@/lib/bookings/approval-token";
 import { POST as confirmFacilityBooking } from "@/app/api/facility/confirm/route";
 import { NextRequest, NextResponse } from "next/server";
@@ -304,6 +304,10 @@ export async function POST(req: NextRequest) {
         { error: "Facility pricing is not configured for this party option" },
         { status: 400 },
       );
+    }
+
+    if (automation.automated && !reviewedFacilityTotalMatches(body.total, pricing.total)) {
+      return NextResponse.json({ error: "Review the current party total with the customer before booking; the saved quote is missing or has changed.", code: "quote_refresh_required", total: pricing.total }, { status: 409 });
     }
 
     const pricingLines = [...formatFacilityPricingLines(pricing),...(googleCode ? [`Google code: ${googleCode}. Savings: $${googleDiscount.toFixed(2)} on the base party package; add-ons excluded.`] : [])];
