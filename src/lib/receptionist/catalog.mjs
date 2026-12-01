@@ -65,8 +65,8 @@ export function readPublicCatalog(snapshot,{tenantId,now=Date.now()}={}){
 }
 
 /** Fixed HTTPS host and bounded JSON response; no website admin credential or browser session. */
-export async function fetchPublicCatalog({tenantId,fetchImpl=fetch,now=Date.now(),timeoutMs=1500}={}){
-  if(tenantId!==TENANT||!Number.isSafeInteger(timeoutMs)||timeoutMs<100||timeoutMs>5000)
+export async function fetchPublicCatalog({tenantId,fetchImpl=fetch,clock=Date.now,timeoutMs=1500}={}){
+  if(tenantId!==TENANT||typeof clock!=='function'||!Number.isSafeInteger(timeoutMs)||timeoutMs<100||timeoutMs>5000)
     throw new TypeError('Fixed tenant catalog request required');
   const response=await fetchImpl(`${ORIGIN}/api/receptionist/catalog`,{
     method:'GET',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(timeoutMs)});
@@ -74,7 +74,11 @@ export async function fetchPublicCatalog({tenantId,fetchImpl=fetch,now=Date.now(
     throw new Error('Website catalog unavailable');
   const bytes=Buffer.from(await response.arrayBuffer());
   if(bytes.length<2||bytes.length>100_000)throw new Error('Website catalog response invalid');
-  return readPublicCatalog(JSON.parse(bytes.toString('utf8')),{tenantId,now});
+  // The website creates observedAt after the request begins. Validate against
+  // receipt time, then retain the signed snapshot for downstream readers.
+  const snapshot=JSON.parse(bytes.toString('utf8'));
+  readPublicCatalog(snapshot,{tenantId,now:clock()});
+  return snapshot;
 }
 
 /** The phone can browse examples and ask for an event date; a listing is not a free slot. */
