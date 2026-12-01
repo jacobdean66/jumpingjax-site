@@ -75,7 +75,7 @@ export async function fetchPublicCatalog({tenantId,fetchImpl=fetch,clock=Date.no
   const bytes=Buffer.from(await response.arrayBuffer());
   if(bytes.length<2||bytes.length>100_000)throw new Error('Website catalog response invalid');
   // The website creates observedAt after the request begins. Validate against
-  // receipt time, then retain the signed snapshot for downstream readers.
+  // receipt time, then retain the validated snapshot for downstream readers.
   const snapshot=JSON.parse(bytes.toString('utf8'));
   readPublicCatalog(snapshot,{tenantId,now:clock()});
   return snapshot;
