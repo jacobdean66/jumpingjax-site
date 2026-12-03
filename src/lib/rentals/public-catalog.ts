@@ -23,6 +23,9 @@ type PublicCatalogRow = {
   setup_requirements: string[] | null;
   public_visible: boolean | null;
   is_active: boolean | null;
+  length_ft?: number | string | null;
+  width_ft?: number | string | null;
+  height_ft?: number | string | null;
 };
 
 function numberValue(value: number | string | null | undefined): number {
@@ -48,6 +51,11 @@ export function inventoryRowToRental(row: PublicCatalogRow): Rental | null {
     imageAlt: row.image_alt ?? title,
     ageRecommendation: row.age_recommendation ?? "",
     setupRequirements: row.setup_requirements ?? [],
+    dimensions: {
+      lengthFt: row.length_ft == null ? null : numberValue(row.length_ft),
+      widthFt: row.width_ft == null ? null : numberValue(row.width_ft),
+      heightFt: row.height_ft == null ? null : numberValue(row.height_ft),
+    },
   };
 }
 
@@ -88,6 +96,9 @@ async function loadInventoryCatalogRows(): Promise<PublicCatalogRow[]> {
           "setup_requirements",
           "public_visible",
           "is_active",
+          "length_ft",
+          "width_ft",
+          "height_ft",
         ].join(", "),
       );
 
