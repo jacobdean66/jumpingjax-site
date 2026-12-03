@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  ...(process.env.NEXT_OUTPUT_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   outputFileTracingIncludes: {
     "/api/admin/agents/supervisor-chat": ["./.generated/agent-repository-index.json"],
     "/api/facility/invitations/themes/*": ["./public/invitation-library/**/*.png"],
