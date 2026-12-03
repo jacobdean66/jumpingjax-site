@@ -27,10 +27,24 @@ import {
 import { sendBookingOperationalAlert } from "@/lib/bookings/operational-alert";
 import { sendDurableBookingEmail } from "@/lib/bookings/durable-email";
 import { runRoutePlannerAgent } from "@/lib/admin/route-planner-agent";
+import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  // This purpose-scoped credential only defers autonomous planning for a
+  // pending receptionist request. It grants no booking or price override.
+  const receptionistRequest = req.headers.has("x-jjx-receptionist-submit");
+  if (receptionistRequest) {
+    const supplied = req.headers.get("x-jjx-receptionist-submit") ?? "";
+    const shared = process.env.COMMAND_CENTER_JAX_TOKEN?.trim();
+    const expected = shared
+      ? createHmac("sha256", shared).update("jumpingjax-receptionist-booking-submit-v1").digest("base64url")
+      : null;
+    if (!expected || !/^[A-Za-z0-9_-]{43}$/.test(supplied) || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
+      return NextResponse.json({ ok: false, error: "Invalid receptionist submission credential." }, { status: 401 });
+    }
+  }
   const limited = rateLimit(req, {
     scope: "rental-booking",
     limit: 8,
@@ -54,6 +68,9 @@ export async function POST(req: Request) {
   }
 
   if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid booking request." }, { status: 400 });
+  if (receptionistRequest && body.agreement_sign_later !== true) {
+    return NextResponse.json({ ok: false, error: "Receptionist requests require the customer signing-link workflow." }, { status: 400 });
+  }
   const prepared = await prepareRentalBooking(body);
   if (prepared instanceof Response) return prepared;
   const { input, lineItems, notes } = prepared;
@@ -102,13 +119,17 @@ export async function POST(req: Request) {
   const workflowSupabase = createServiceRoleClient();
   await initializeBookingWorkflow(workflowSupabase, "rental", result.id);
 
-  after(() =>
-    runRoutePlannerAgent({
-      bookingId: result.id,
-      eventDates: [eventDateYmd],
-      trigger: "rental.created",
-    }),
-  );
+  // Normal public checkout and later staff-confirmed planning are unchanged.
+  // The receptionist's pending request must not launch unbudgeted Maps work.
+  if (!receptionistRequest) {
+    after(() =>
+      runRoutePlannerAgent({
+        bookingId: result.id,
+        eventDates: [eventDateYmd],
+        trigger: "rental.created",
+      }),
+    );
+  }
 
   if (signLater) {
     const { data: persisted, error: lookupError } = await workflowSupabase.from("bookings").select("customer_email,customer_name,event_date").eq("id", result.id).single();
