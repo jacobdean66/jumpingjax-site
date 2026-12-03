@@ -83,3 +83,23 @@ await test("owner route API exposes a bounded, failure-isolated bulk backfill", 
 });
 
 console.log("all route planner agent tests passed");
+
+await test("disabled paid Maps uses local estimates for automatic planning", async () => {
+  const previous = process.env.ROUTE_PLANNER_PAID_MAPS_ENABLED;
+  process.env.ROUTE_PLANNER_PAID_MAPS_ENABLED = "false";
+  let localEstimateCalls = 0;
+  try {
+    await runRoutePlannerAgent({ bookingId: "synthetic", eventDates: ["2026-12-10"], trigger: "rental.created" }, {
+      autoPlan: async (date, _options, deps) => {
+        assert.ok(deps?.loadMatrix);
+        assert.equal((await deps.loadMatrix(["shop", "event"])).size, 0);
+        localEstimateCalls++;
+        return { date: date ?? "", plannedCount: 1 };
+      },
+    });
+    assert.equal(localEstimateCalls, 1);
+  } finally {
+    if (previous === undefined) delete process.env.ROUTE_PLANNER_PAID_MAPS_ENABLED;
+    else process.env.ROUTE_PLANNER_PAID_MAPS_ENABLED = previous;
+  }
+});
