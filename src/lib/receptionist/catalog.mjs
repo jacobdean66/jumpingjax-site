@@ -5,8 +5,44 @@ const ORIGIN='https://jumpingjaxllc.com';
 const CATEGORY=new Set(['bounce-houses','combos','inflatable-games','obstacle-courses','slides','water-slides','foam-parties','accessories','yard-games']);
 const SLUG=/^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const AGE_MS=5*60_000;
+export const CATALOG_MAX_BYTES=256_000;
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const iso=value=>Number.isFinite(Date.parse(value))&&new Date(value).toISOString()===value;
+
+/** Optional, canonical website-public details. Never infer measurements from prose. */
+function publicDetails(item){
+  const details={};
+  for(const [field,limit] of [['description',4000],['ageRecommendation',400]]){
+    const value=item[field];if(value===undefined||value===null)continue;
+    if(typeof value!=='string'||value.length>limit||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value))throw new TypeError('Invalid public catalog detail');
+    details[field]=value.trim();
+  }
+  if(item.setupRequirements!==undefined&&item.setupRequirements!==null){
+    if(!Array.isArray(item.setupRequirements)||item.setupRequirements.length>20||
+       item.setupRequirements.some(value=>typeof value!=='string'||value.length>400||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)))throw new TypeError('Invalid public setup requirements');
+    details.setupRequirements=item.setupRequirements.map(value=>value.trim()).filter(Boolean);
+  }
+  if(item.dimensions!==undefined&&item.dimensions!==null){
+    if(typeof item.dimensions!=='object'||Array.isArray(item.dimensions))throw new TypeError('Invalid labeled rental dimensions');
+    const dimensions={};
+    for(const field of ['lengthFt','widthFt','heightFt']){
+      const value=item.dimensions[field];
+      if(value===undefined||value===null)dimensions[field]=null;
+      else if(typeof value==='number'&&Number.isFinite(value)&&value>0&&value<=1000)dimensions[field]=value;
+      else throw new TypeError('Invalid labeled rental dimensions');
+    }
+    details.dimensions=dimensions;
+  }
+  const image=item.imageUrl??item.imageSrc;
+  if(image!==undefined&&image!==null&&image!==''){
+    if(typeof image!=='string'||image.length>2048)throw new TypeError('Invalid public image URL');
+    let url;try{url=new URL(image,ORIGIN);}catch{throw new TypeError('Invalid public image URL');}
+    if(url.protocol!=='https:'||url.username||url.password||url.hash||
+       [...url.searchParams.keys()].some(key=>/token|secret|signature|api.?key|password|session/i.test(key)))throw new TypeError('Invalid public image URL');
+    details.imageUrl=url.href;
+  }
+  return details;
+}
 
 /** Project only website-public rental fields. Static catalog prices are not verified current quotes. */
 export function projectPublicCatalog({tenantId,items,observedAt,now=Date.now()}={}){
@@ -32,13 +68,15 @@ export function projectPublicCatalog({tenantId,items,observedAt,now=Date.now()}=
     rentals.push({id,categoryId:category,slug,title:item.title.trim(),
       shortDescription:item.shortDescription.trim(),url:`${ORIGIN}/rentals/${category}/${slug}`,
       listedStartingPriceUsd:price,priceBasis:price===null?null:'website-listed-starting-price',
-      sourceMode:item.sourceMode});
+      sourceMode:item.sourceMode,...publicDetails(item)});
   }
   rentals.sort((a,b)=>a.categoryId.localeCompare(b.categoryId)||a.title.localeCompare(b.title));
   const body={schema:1,tenantId:TENANT,source:'jumping-jax-public-rental-catalog',
     sourceUrl:`${ORIGIN}/rentals`,observedAt,expiresAt:new Date(Date.parse(observedAt)+AGE_MS).toISOString(),
     availabilityVerified:false,bookingConfirmed:false,items:rentals};
-  return {...body,digest:hash(body)};
+  const snapshot={...body,digest:hash(body)};
+  if(Buffer.byteLength(JSON.stringify(snapshot))>CATALOG_MAX_BYTES)throw new TypeError('Public catalog exceeds bounded detail capacity');
+  return snapshot;
 }
 
 export function readPublicCatalog(snapshot,{tenantId,now=Date.now()}={}){
@@ -50,6 +88,7 @@ export function readPublicCatalog(snapshot,{tenantId,now=Date.now()}={}){
     Date.parse(snapshot.observedAt)>now||Date.parse(snapshot.expiresAt)<=now||
     !Array.isArray(snapshot.items)||snapshot.items.length>200)
     throw new Error('Current tenant public catalog unavailable');
+  if(Buffer.byteLength(JSON.stringify(snapshot))>CATALOG_MAX_BYTES)throw new Error('Public catalog exceeds bounded detail capacity');
   const {digest,...body}=snapshot;
   if(!/^[a-f0-9]{64}$/.test(digest??'')||hash(body)!==digest)
     throw new Error('Public catalog integrity failed');
@@ -60,6 +99,7 @@ export function readPublicCatalog(snapshot,{tenantId,now=Date.now()}={}){
       !['approved-inventory','public-static-fallback'].includes(item.sourceMode)||
       (item.sourceMode==='public-static-fallback'&&item.listedStartingPriceUsd!==null))
       throw new Error('Invalid public catalog item');
+    publicDetails(item);
   }
   return body;
 }
@@ -72,8 +112,11 @@ export async function fetchPublicCatalog({tenantId,fetchImpl=fetch,clock=Date.no
     method:'GET',headers:{Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(timeoutMs)});
   if(!response.ok||!/^application\/json(?:;|$)/i.test(response.headers.get('content-type')??''))
     throw new Error('Website catalog unavailable');
-  const bytes=Buffer.from(await response.arrayBuffer());
-  if(bytes.length<2||bytes.length>100_000)throw new Error('Website catalog response invalid');
+  if(!response.body)throw new Error('Website catalog response invalid');
+  const chunks=[];let size=0;
+  for await(const chunk of response.body){size+=chunk.length;if(size>CATALOG_MAX_BYTES)throw new Error('Website catalog response invalid');chunks.push(Buffer.from(chunk));}
+  const bytes=Buffer.concat(chunks,size);
+  if(bytes.length<2)throw new Error('Website catalog response invalid');
   // The website creates observedAt after the request begins. Validate against
   // receipt time, then retain the validated snapshot for downstream readers.
   const snapshot=JSON.parse(bytes.toString('utf8'));
