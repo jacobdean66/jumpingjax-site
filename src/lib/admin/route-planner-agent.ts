@@ -43,9 +43,12 @@ export async function runRoutePlannerAgent(
   const results: RoutePlannerAgentResult[] = [];
   for (const date of dates) {
     try {
-      const result: AutoPlanResult = await autoPlan(date, {
-        selectedDates: [date],
-      });
+      const useLocalEstimates = process.env.ROUTE_PLANNER_PAID_MAPS_ENABLED === "false";
+      const result: AutoPlanResult = await autoPlan(
+        date,
+        { selectedDates: [date] },
+        useLocalEstimates ? { loadMatrix: async () => new Map() } : undefined,
+      );
       results.push({
         date,
         ok: true,
