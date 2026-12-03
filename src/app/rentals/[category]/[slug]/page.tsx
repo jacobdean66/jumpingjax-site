@@ -130,6 +130,19 @@ export default async function RentalDetailPage({ params }: Props) {
 
         <div className="mt-5"><RentalPromotionNotice dark /></div>
 
+        {rental.dimensions && Object.values(rental.dimensions).some((value) => value != null) && (
+          <section className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
+            <h2 className="text-sm font-black uppercase tracking-wide text-cyan-200">Dimensions</h2>
+            <p className="mt-3 text-base text-slate-200">
+              {[
+                ["Length", rental.dimensions.lengthFt],
+                ["Width", rental.dimensions.widthFt],
+                ["Height", rental.dimensions.heightFt],
+              ].filter((entry) => entry[1] != null).map(([label, value]) => `${label}: ${value} ft`).join(" · ")}
+            </p>
+          </section>
+        )}
+
         <section className="mt-8 rounded-2xl border border-white/10 bg-white/5 p-5 sm:p-6">
           <h2 className="text-sm font-black uppercase tracking-wide text-cyan-200">
             Pricing

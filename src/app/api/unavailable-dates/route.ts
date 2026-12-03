@@ -12,10 +12,36 @@ import {
 } from "@/lib/bookings/unavailableDates";
 import { RENTAL_INVENTORY_BLOCKING_STATUSES } from "@/lib/bookings/rental-lifecycle";
 import { isSupabaseServiceConfigured } from "@/lib/supabase/admin";
-import { getWebsiteRentalBySlug } from "@/lib/rentals/public-catalog";
+import { getWebsiteRentalBySlug, loadWebsiteRentals } from "@/lib/rentals/public-catalog";
+import { toYMD } from "@/lib/mockBooking";
+import { parseBatchRentalRequest, readBatchRentalHolds } from "@/lib/bookings/unavailable-batch";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
+  if (searchParams.has("rental_items")) {
+    try {
+      const request = parseBatchRentalRequest(searchParams);
+      if (!isSupabaseServiceConfigured()) throw Error("Calendar database is unavailable");
+      const { winStart, winEnd } = defaultAvailabilityWindow(6);
+      const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+      const result = await readBatchRentalHolds({ ...request, window: { start: toYMD(winStart), end: toYMD(winEnd) } }, {
+        loadApprovedSlugs: async () => (await loadWebsiteRentals()).map(rental => rental.slug),
+        loadRows: async ({ from, to, statuses, limit }) => {
+          const { data, error, count } = await supabase.from("bookings")
+            .select("event_date,span_days,status,rental_item,booking_rental_items(rental_item)", { count: "exact" })
+            .in("status", [...statuses]).gte("event_date", from).lte("event_date", to)
+            .order("id", { ascending: true }).limit(limit);
+          if (error) throw Error("Calendar booking read is unavailable");
+          return { rows: data ?? [], count };
+        },
+      });
+      return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+      const invalid = error instanceof Error && /^(A bounded rental_items|Invalid batch rental date|A valid public rental)/.test(error.message);
+      return NextResponse.json({ error: invalid ? "invalid_batch_calendar_request" : "availability_unavailable" },
+        { status: invalid ? 400 : 503, headers: { "Cache-Control": "no-store" } });
+    }
+  }
   const rental_item = searchParams.get("rental_item")?.trim();
   const rental = rental_item
     ? await getWebsiteRentalBySlug(rental_item)
