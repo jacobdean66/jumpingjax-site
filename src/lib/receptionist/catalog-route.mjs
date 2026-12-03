@@ -13,7 +13,9 @@ export function createCatalogGet({loadWebsiteRentals,clock=Date.now}={}){
       // The current loader returns only public-approved inventory rows.
       // Omit zero or invalid prices rather than inventing a current quote.
       const items=publicItems.map(item=>({categoryId:item.categoryId,slug:item.slug,
-        title:item.title,shortDescription:item.shortDescription??'',sourceMode:'approved-inventory',
+        title:item.title,shortDescription:item.shortDescription??'',description:item.description,
+        ageRecommendation:item.ageRecommendation,setupRequirements:item.setupRequirements,
+        dimensions:item.dimensions,imageSrc:item.imageSrc,sourceMode:'approved-inventory',
         startingPrice:Number.isFinite(item.startingPrice)&&item.startingPrice>0?item.startingPrice:null,
         publicVisible:true,active:true}));
       const catalog=projectPublicCatalog({tenantId:'jumping-jax',items,observedAt,now:clock()});
