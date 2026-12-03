@@ -10,7 +10,7 @@ This branch prepares a container image for a **non-production** Jumping Jax site
 
 ## Release gates
 
-1. Compare this branch with current GitHub `main`; this local branch starts at `f63c995` from the local release checkout and may be behind GitHub.
+1. Compare this branch with current GitHub `main` before merge; the staging branch may be behind new production commits. Keep this PR draft until isolated end-to-end acceptance and owner-approved production cutover.
 2. Create a separate Supabase project. Review every repository migration against a fresh database and apply only an explicit, ordered plan. The recorded production history diverges from local files (`docs/supabase-migration-history-audit-2026-09-28.md`), so never bulk-push to production or infer safety from object presence.
 3. Configure staging-only Supabase URL, browser key, service role, admin credentials/session secret, and canonical staging URL. Verify no runtime variable resolves to production Supabase or `jumpingjaxllc.com` for writes.
 4. Audit outbound paths before exercising them: Resend email, Google Calendar/Ads/Maps, Stripe/payment routes, Meta/WhatsApp, Trigger.dev, OpenAI and other model providers, web push, and phone or receptionist bridges. Use test accounts, inert recipients, and disabled feature gates where available.
