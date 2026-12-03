@@ -52,6 +52,7 @@ export type Rental = {
   media?: RentalMedia[];
   ageRecommendation: string;
   setupRequirements: string[];
+  dimensions?: { lengthFt: number | null; widthFt: number | null; heightFt: number | null };
 };
 
 export const CATEGORY_COPY: Record<
