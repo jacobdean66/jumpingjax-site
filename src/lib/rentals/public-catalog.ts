@@ -4,6 +4,7 @@ import {
   type RentalCategoryId,
   type RentalMedia,
 } from "@/data/rentals";
+import { OWNER_DIMENSIONS } from "@/data/owner-dimensions";
 import { normalizeRentalMedia } from "@/lib/admin/inventory-media";
 import {
   isSupabaseServiceConfigured,
@@ -51,7 +52,7 @@ export function inventoryRowToRental(row: PublicCatalogRow): Rental | null {
     imageAlt: row.image_alt ?? title,
     ageRecommendation: row.age_recommendation ?? "",
     setupRequirements: row.setup_requirements ?? [],
-    dimensions: {
+    dimensions: OWNER_DIMENSIONS[slug] ?? {
       lengthFt: row.length_ft == null ? null : numberValue(row.length_ft),
       widthFt: row.width_ft == null ? null : numberValue(row.width_ft),
       heightFt: row.height_ft == null ? null : numberValue(row.height_ft),
