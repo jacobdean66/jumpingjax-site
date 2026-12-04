@@ -106,5 +106,7 @@ test("website, booking, and security failures become owner-visible issues", () =
 test("watch fingerprints are stable and summaries promise zero business writes", () => {
   const value = snapshot();
   assert.equal(supervisorWatchKey(value), supervisorWatchKey(value));
+  assert.equal(supervisorWatchKey(value), supervisorWatchKey(snapshot({ generatedAt: "2026-09-01T12:04:59.000Z" })));
+  assert.notEqual(supervisorWatchKey(value), supervisorWatchKey(snapshot({ generatedAt: "2026-09-01T12:05:00.000Z" })));
   assert.match(supervisorWatchSummary(value), /No booking, calendar, payment, customer message, content, code, or deployment was changed/);
 });
