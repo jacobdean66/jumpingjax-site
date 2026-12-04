@@ -20,8 +20,9 @@ export function PermanentAgentSummary({ variant = "standard" }: { variant?: "sta
     }
     void refresh();
     const onFocus = () => { void refresh(); };
+    const timer = window.setInterval(() => { void refresh(); }, 60_000);
     window.addEventListener("focus", onFocus);
-    return () => { controller.abort(); window.removeEventListener("focus", onFocus); };
+    return () => { controller.abort(); window.clearInterval(timer); window.removeEventListener("focus", onFocus); };
   }, []);
   const surface = variant === "home" ? "ah-panel ah-focus-detail" : variant === "route" ? "rp-panel rp-task-meta" : "rounded-xl border border-slate-200 bg-white text-slate-700";
   return <aside aria-label="Permanent Agent status" className={`${surface} mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs`}>
