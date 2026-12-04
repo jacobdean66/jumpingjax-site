@@ -32,7 +32,8 @@ export async function fetchSearchConsoleReport(input: {
     status: "not_connected", message: "Connect Search Console to load organic search performance.",
     since: dates.since, until: dates.until, fetchedAt: null, property: null, totals: null, sitemaps: null, sitemapMessage: null,
   };
-  if (!input.config.oauthReady || !input.refreshToken) return base;
+  if (!input.config.oauthReady || !input.refreshToken || input.config.stagingTargetsReady === false) return base;
+  const allowedProperties = input.config.stagingOnly ? [input.config.searchConsoleProperty!] : properties;
   const request = input.fetcher || fetch;
   try {
     const tokenResponse = await request("https://oauth2.googleapis.com/token", {
@@ -56,8 +57,9 @@ export async function fetchSearchConsoleReport(input: {
     const sites = await query("sites");
     if (sites.siteEntry !== undefined && !Array.isArray(sites.siteEntry)) throw new Error("Invalid properties");
     const accessible = (sites.siteEntry as Json[] || []).map(object).filter(site => site.permissionLevel !== "siteUnverifiedUser");
-    const property = properties.find(candidate => accessible.some(site => site.siteUrl === candidate));
+    const property = allowedProperties.find(candidate => accessible.some(site => site.siteUrl === candidate));
     if (!property) throw new ReportError("permission_required");
+    const sitemapHost = property.startsWith("sc-domain:") ? property.slice("sc-domain:".length) : new URL(property).hostname;
     const path = `sites/${encodeURIComponent(property)}`;
     const [performanceResult, sitemapResult] = await Promise.allSettled([
       query(`${path}/searchAnalytics/query`, { startDate: dates.since, endDate: dates.until, type: "web", dataState: "final", rowLimit: 1 }),
@@ -80,7 +82,7 @@ export async function fetchSearchConsoleReport(input: {
       if (entries === undefined || Array.isArray(entries)) {
         try {
           sitemaps = ((entries || []) as unknown[]).map(object).filter(entry => {
-            try { const url = new URL(String(entry.path)); return url.protocol === "https:" && url.hostname === "jumpingjaxllc.com"; } catch { return false; }
+            try { const url = new URL(String(entry.path)); return url.protocol === "https:" && url.hostname === sitemapHost; } catch { return false; }
           }).map(entry => ({ path: String(entry.path), lastDownloaded: typeof entry.lastDownloaded === "string" && Number.isFinite(Date.parse(entry.lastDownloaded)) ? entry.lastDownloaded : null,
             pending: entry.isPending === true, errors: number(entry.errors ?? 0), warnings: number(entry.warnings ?? 0) }));
         } catch { sitemaps = null; }

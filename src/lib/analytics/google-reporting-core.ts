@@ -8,7 +8,8 @@ export const GOOGLE_REPORTING_PRESETS = ["last_7d", "last_30d", "today"] as cons
 type Preset = typeof GOOGLE_REPORTING_PRESETS[number];
 type Env = Record<string, string | undefined>;
 type Json = Record<string, unknown>;
-export type GoogleReportingConfig = { clientId: string; clientSecret: string; loginCustomerId: string; oauthReady: boolean };
+export type GoogleReportingConfig = { clientId: string; clientSecret: string; loginCustomerId: string; oauthReady: boolean;
+  customerId?: string; campaignId?: string; conversionId?: string; searchConsoleProperty?: string; stagingTargetsReady?: boolean; stagingOnly?: boolean };
 export type GoogleAdsReport = {
   freshness?: ReportFreshness;
   status: "connected" | "not_connected" | "reconnect" | "permission_required" | "unavailable";
@@ -29,7 +30,22 @@ export function googleReportingConfig(env: Env): GoogleReportingConfig {
   const clientId = (env.GOOGLE_ADS_CLIENT_ID || env.GOOGLE_CLIENT_ID || "").trim();
   const clientSecret = (env.GOOGLE_ADS_CLIENT_SECRET || env.GOOGLE_CLIENT_SECRET || "").trim();
   const loginCustomerId = (env.GOOGLE_ADS_LOGIN_CUSTOMER_ID || "").replaceAll("-", "").trim();
-  return { clientId, clientSecret, loginCustomerId, oauthReady: Boolean(clientId && clientSecret) };
+  const staging = Boolean(env.JUMPINGJAX_STAGING_SITE_URL?.trim());
+  const customerId = staging ? env.JJX_STAGING_GOOGLE_ADS_CUSTOMER_ID?.trim() || "" : GOOGLE_REPORTING_CUSTOMER_ID;
+  const campaignId = staging ? env.JJX_STAGING_GOOGLE_ADS_CAMPAIGN_ID?.trim() || "" : GOOGLE_REPORTING_CAMPAIGN_ID;
+  const conversionId = staging ? env.JJX_STAGING_GOOGLE_ADS_CONVERSION_ID?.trim() || "" : GOOGLE_REPORTING_CONVERSION_ID;
+  const searchConsoleProperty = staging ? env.JJX_STAGING_SEARCH_CONSOLE_PROPERTY?.trim() || "" : "https://jumpingjaxllc.com/";
+  let stagingPropertyHost = "";
+  try {
+    const property = new URL(searchConsoleProperty);
+    if (property.protocol === "https:" && property.href === `https://${property.hostname}/`) stagingPropertyHost = property.hostname;
+  } catch { /* Missing or malformed staging property fails closed below. */ }
+  const stagingTargetsReady = !staging || (/^\d{10}$/.test(customerId) && /^\d{1,20}$/.test(campaignId) &&
+    /^\d{1,20}$/.test(conversionId) && customerId !== GOOGLE_REPORTING_CUSTOMER_ID &&
+    campaignId !== GOOGLE_REPORTING_CAMPAIGN_ID && conversionId !== GOOGLE_REPORTING_CONVERSION_ID &&
+    Boolean(stagingPropertyHost) && stagingPropertyHost !== 'jumpingjaxllc.com');
+  return { clientId, clientSecret, loginCustomerId, oauthReady: Boolean(clientId && clientSecret) && stagingTargetsReady,
+    customerId, campaignId, conversionId, searchConsoleProperty, stagingTargetsReady, stagingOnly: staging };
 }
 
 export function googleReportingDates(preset: string | undefined, now = new Date(), timeZone = "America/New_York") {
@@ -65,13 +81,17 @@ export async function fetchGoogleAdsReport(input: {
   campaignId?: string; trafficOnly?: boolean;
 }): Promise<GoogleAdsReport> {
   const now = input.now || new Date();
-  const campaignId = input.campaignId ?? GOOGLE_REPORTING_CAMPAIGN_ID;
+  const customerId = input.config.customerId ?? GOOGLE_REPORTING_CUSTOMER_ID;
+  const campaignId = input.campaignId ?? input.config.campaignId ?? GOOGLE_REPORTING_CAMPAIGN_ID;
+  const conversionId = input.config.conversionId ?? GOOGLE_REPORTING_CONVERSION_ID;
   const base: GoogleAdsReport = {
     status: "not_connected", message: "Connect Karen’s Google Ads account to load performance. No live results have been fetched.",
-    fetchedAt: null, ...googleReportingDates(input.preset, now), customerId: GOOGLE_REPORTING_CUSTOMER_ID,
+    fetchedAt: null, ...googleReportingDates(input.preset, now), customerId,
     campaignId, campaign: null, currency: "USD", timeZone: "America/New_York", totals: null,
   };
-  if (!/^\d{1,20}$/.test(campaignId) || BigInt(campaignId) > BigInt("9223372036854775807")) return { ...base, status: "unavailable", message: "The saved campaign ID is invalid." };
+  if (!/^\d{1,20}$/.test(campaignId) || BigInt(campaignId) > BigInt("9223372036854775807") ||
+      !/^\d{10}$/.test(customerId) || !/^\d{1,20}$/.test(conversionId) || !input.config.stagingTargetsReady && input.config.stagingTargetsReady !== undefined)
+    return { ...base, status: "unavailable", message: "The reporting account configuration needs attention." };
   if (!input.config.oauthReady || !input.refreshToken) return base;
   if (input.config.loginCustomerId && !/^\d{10}$/.test(input.config.loginCustomerId)) return { ...base, status: "unavailable", message: "The reporting account configuration needs attention." };
   const request = input.fetcher || fetch;
@@ -87,7 +107,7 @@ export async function fetchGoogleAdsReport(input: {
     const headers: Record<string, string> = { Authorization: `Bearer ${token.access_token}`, "Content-Type": "application/json" };
     if (input.config.loginCustomerId) headers["login-customer-id"] = input.config.loginCustomerId;
     async function query(gaql: string): Promise<Json[]> {
-      const response = await request(`https://googleads.googleapis.com/v26/customers/${GOOGLE_REPORTING_CUSTOMER_ID}/googleAds:searchStream`, {
+      const response = await request(`https://googleads.googleapis.com/v26/customers/${customerId}/googleAds:searchStream`, {
         method: "POST", headers, body: JSON.stringify({ query: gaql }), cache: "no-store", signal: AbortSignal.timeout(15_000),
       });
       const data: unknown = await response.json();
@@ -101,7 +121,7 @@ export async function fetchGoogleAdsReport(input: {
     }
     const accountRows = await query("SELECT customer.id, customer.currency_code, customer.time_zone FROM customer LIMIT 1");
     const account = object(accountRows[0]?.customer);
-    if (String(account.id) !== GOOGLE_REPORTING_CUSTOMER_ID || typeof account.currencyCode !== "string" || typeof account.timeZone !== "string") throw new Error("invalid_account");
+    if (String(account.id) !== customerId || typeof account.currencyCode !== "string" || typeof account.timeZone !== "string") throw new Error("invalid_account");
     const dates = googleReportingDates(input.preset, now, account.timeZone);
     const campaignRows = await query(`SELECT campaign.id, campaign.name, campaign.status, campaign_budget.amount_micros FROM campaign WHERE campaign.id = ${campaignId}`);
     const row = campaignRows[0];
@@ -110,7 +130,7 @@ export async function fetchGoogleAdsReport(input: {
     const filter = `campaign.id = ${campaignId} AND segments.date BETWEEN '${dates.since}' AND '${dates.until}'`;
     const [traffic, leads] = await Promise.all([
       query(`SELECT metrics.impressions, metrics.clicks, metrics.cost_micros FROM campaign WHERE ${filter}`),
-      input.trafficOnly ? Promise.resolve([]) : query(`SELECT segments.conversion_action, metrics.conversions FROM campaign WHERE ${filter} AND segments.conversion_action = 'customers/${GOOGLE_REPORTING_CUSTOMER_ID}/conversionActions/${GOOGLE_REPORTING_CONVERSION_ID}'`),
+      input.trafficOnly ? Promise.resolve([]) : query(`SELECT segments.conversion_action, metrics.conversions FROM campaign WHERE ${filter} AND segments.conversion_action = 'customers/${customerId}/conversionActions/${conversionId}'`),
     ]);
     const impressions = traffic.reduce((sum, entry) => sum + measure(object(entry.metrics).impressions), 0);
     const clicks = traffic.reduce((sum, entry) => sum + measure(object(entry.metrics).clicks), 0);
