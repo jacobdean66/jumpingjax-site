@@ -1,11 +1,11 @@
 import Link from "next/link";
 
-import { DailyReportActivity } from "@/components/open-play/DailyReportActivity";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { businessDayYmdFromInstant } from "@/lib/open-play/business-day";
 import { getOpenPlayDailyReport } from "@/lib/open-play/report-service";
 import { AdminAuthError, AdminNav } from "../_components";
 import { PrintButton } from "../PrintButton";
+import { WhosHereLive } from "./WhosHereLive";
 
 export const dynamic = "force-dynamic";
 
@@ -40,14 +40,7 @@ export default async function WhosHerePage() {
         </div>
 
         <AdminNav token="" role={auth.role} active="open-play" />
-        {report ? (
-          <DailyReportActivity report={report} />
-        ) : (
-          <section className="rounded-2xl border border-rose-200 bg-white p-6">
-            <h2 className="text-xl font-black">Unable to load today&apos;s check-ins</h2>
-            <p className="mt-2 font-semibold text-slate-600">Please go back and try again.</p>
-          </section>
-        )}
+        <WhosHereLive initialReport={report} />
       </div>
     </main>
   );
