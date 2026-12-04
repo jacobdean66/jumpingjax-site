@@ -19,6 +19,7 @@ const ORIGINAL_ENV = {
   NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL,
   VERCEL_URL: process.env.VERCEL_URL,
   VERCEL_BRANCH_URL: process.env.VERCEL_BRANCH_URL,
+  JUMPINGJAX_STAGING_SITE_URL: process.env.JUMPINGJAX_STAGING_SITE_URL,
   APPROVAL_TOKEN_SECRET: process.env.APPROVAL_TOKEN_SECRET,
 };
 
@@ -45,6 +46,52 @@ test("production URL resolution is HTTPS and pinned to the apex .com", () => {
   );
   assert.match(resolveEmailSiteUrl(), /^https:\/\//);
   assert.doesNotMatch(resolveEmailSiteUrl(), /\.net|vercel\.app|localhost/);
+});
+
+test("Coolify staging uses only its explicitly trusted HTTPS origin", () => {
+  (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+  delete process.env.VERCEL_ENV;
+  process.env.JUMPINGJAX_STAGING_SITE_URL = "https://jjx-staging.185.183.52.5.sslip.io";
+  assert.equal(resolveEmailSiteUrl("https://untrusted.example/booking"), "https://jjx-staging.185.183.52.5.sslip.io");
+  process.env.APPROVAL_TOKEN_SECRET = "test-only-approval-secret-that-is-over-32-characters";
+  assert.ok(rentalConfirmLink(resolveEmailSiteUrl(), "synthetic-booking", "confirm")
+    .startsWith("https://jjx-staging.185.183.52.5.sslip.io/api/rentals/confirm?token="));
+  for (const invalid of [
+    "http://jjx-staging.185.183.52.5.sslip.io",
+    "https://jjx-staging.185.183.52.5.sslip.io.attacker.example",
+    "https://user@jjx-staging.185.183.52.5.sslip.io",
+    "https://jjx-staging.185.183.52.5.sslip.io/other",
+  ]) {
+    process.env.JUMPINGJAX_STAGING_SITE_URL = invalid;
+    assert.equal(resolveEmailSiteUrl(), CANONICAL_PRODUCTION_SITE_URL);
+  }
+  process.env.JUMPINGJAX_STAGING_SITE_URL = "https://jjx-staging.185.183.52.5.sslip.io";
+  process.env.VERCEL_ENV = "production";
+  assert.equal(resolveEmailSiteUrl(), CANONICAL_PRODUCTION_SITE_URL);
+  process.env.VERCEL_ENV = "preview";
+  process.env.VERCEL_URL = "jumpingjax-preview.vercel.app";
+  assert.equal(resolveEmailSiteUrl(), "https://jumpingjax-preview.vercel.app");
+});
+
+test("Coolify PR preview links stay on its bounded protected PR origin", () => {
+  (process.env as Record<string, string | undefined>).NODE_ENV = "production";
+  delete process.env.VERCEL_ENV;
+  process.env.JUMPINGJAX_STAGING_SITE_URL = "https://252.jjx-staging.185.183.52.5.sslip.io";
+  process.env.APPROVAL_TOKEN_SECRET = "test-only-approval-secret-that-is-over-32-characters";
+  assert.equal(resolveEmailSiteUrl(), "https://252.jjx-staging.185.183.52.5.sslip.io");
+  assert.ok(rentalConfirmLink(resolveEmailSiteUrl(), "synthetic-preview", "confirm")
+    .startsWith("https://252.jjx-staging.185.183.52.5.sslip.io/api/rentals/confirm?token="));
+  for (const invalid of [
+    "https://0.jjx-staging.185.183.52.5.sslip.io",
+    "https://2147483648.jjx-staging.185.183.52.5.sslip.io",
+    "https://252.jjx-staging.185.183.52.5.sslip.io:443",
+    "https://252.jjx-staging.185.183.52.5.sslip.io/path",
+    "https://user@252.jjx-staging.185.183.52.5.sslip.io",
+    "https://252.jjx-staging.185.183.52.5.sslip.io.evil.example",
+  ]) {
+    process.env.JUMPINGJAX_STAGING_SITE_URL = invalid;
+    assert.equal(resolveEmailSiteUrl(), CANONICAL_PRODUCTION_SITE_URL);
+  }
 });
 
 test("local development can use localhost", () => {

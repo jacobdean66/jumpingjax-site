@@ -6,7 +6,11 @@ import { sendDurableBookingEmail } from "./durable-email.ts";
 for (const scenario of ["invalid address", "authentication", "quota", "rate limit", "outage", "status write"] as const) {
   test(`durable email handles ${scenario} without duplicates or a false success`, async context => {
     const previous = process.env.RESEND_API_KEY;
+    const previousEnvironment = process.env.VERCEL_ENV;
+    const previousSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
     process.env.RESEND_API_KEY = "test-key";
+    process.env.VERCEL_ENV = "production";
+    process.env.NEXT_PUBLIC_SITE_URL = "https://jumpingjaxllc.com";
     let row: Record<string, unknown> | undefined;
     let attempts = 0;
     const bodies: unknown[] = [];
@@ -48,6 +52,8 @@ for (const scenario of ["invalid address", "authentication", "quota", "rate limi
       assert.doesNotMatch(String(row!.last_error_class), /secret details/);
     } finally {
       if (previous === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = previous;
+      if (previousEnvironment === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = previousEnvironment;
+      if (previousSiteUrl === undefined) delete process.env.NEXT_PUBLIC_SITE_URL; else process.env.NEXT_PUBLIC_SITE_URL = previousSiteUrl;
     }
   });
 }

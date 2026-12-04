@@ -4,6 +4,7 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 import ts from "typescript";
 import * as payments from "./booking-payments";
+import { bookingPaymentReferenceConflictMessage } from "./booking-payment-reference-conflict";
 
 const bookingId = "11111111-1111-4111-8111-111111111111";
 type Row = Record<string, unknown>;
@@ -58,6 +59,7 @@ function harness(legacy: Row[] = []) {
     "@/lib/admin/session": { verifyAdminAccess: async () => ({ ok: true, identity: { name: "Test staff" } }) },
     "@/lib/bookings/durable-email": { sendDurableBookingEmail: async (input: Row) => { emails.push(input); return { error: null }; } },
     "@/lib/payments/booking-payments": payments,
+    "@/lib/payments/booking-payment-reference-conflict": { bookingPaymentReferenceConflictMessage },
     "@/lib/rate-limit": { rateLimit: () => null },
     "@/lib/supabase/admin": { createServiceRoleClient: () => db },
   };
