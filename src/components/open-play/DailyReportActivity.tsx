@@ -413,7 +413,7 @@ export function DailyReportActivity({ report }: Props) {
         className="scroll-mt-4 rounded-2xl border border-dashed border-slate-300 bg-white p-4"
       >
         <h2 id="daily-report-activity-heading" className="text-xl font-black text-slate-950">
-          Today&apos;s check-ins
+          Check-ins for {formatBirthday(report.businessDayYmd)}
         </h2>
         <p className="mt-2 text-sm font-semibold text-slate-500">
           No guests are checked in for this date.
@@ -458,7 +458,7 @@ export function DailyReportActivity({ report }: Props) {
       className="scroll-mt-4 space-y-3 print:space-y-2"
     >
       <h2 id="daily-report-activity-heading" className="text-xl font-black text-slate-950">
-        Today&apos;s check-ins
+        Check-ins for {formatBirthday(report.businessDayYmd)}
       </h2>
       <p className="text-sm font-semibold text-slate-600 print:hidden">
         {checkedIn.length} participant{checkedIn.length === 1 ? "" : "s"} · tap a name for details.
