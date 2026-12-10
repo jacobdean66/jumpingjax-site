@@ -255,6 +255,7 @@ function RentalCard({ booking, agreements, removalStatus = "unavailable" }: { bo
             <Detail label="Surface" value={booking.setupSurface ?? "Not set"} />
             <Detail label="Access" value={booking.setupAccess ?? "Not set"} />
             <Detail label="Notes" value={booking.setupNotes ?? "None"} />
+            <Detail label="Setup photo" value={<a href={`/api/admin/rentals/${encodeURIComponent(booking.id)}/setup-photo`} target="_blank" rel="noreferrer" className="text-cyan-900 underline">View attached photo</a>} />
           </div>
         </section>
       </div>
