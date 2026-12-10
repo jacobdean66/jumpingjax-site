@@ -1,4 +1,5 @@
 "use client";
+import { RentalSetupPhoto } from "./RentalSetupPhoto";
 import { RentalAgreementCheckout, type CheckoutAgreement } from "./RentalAgreementCheckout";
 
 import Link from "next/link";
@@ -371,6 +372,9 @@ export function RentalBookingPanel({
   const [signLater, setSignLater] = useState(false);
   const [signingEmailSent, setSigningEmailSent] = useState<boolean | null>(null);
   const [agreementRefresh, setAgreementRefresh] = useState(0);
+  const [setupPhoto, setSetupPhoto] = useState<File | null>(null);
+  const [setupPhotoPreparing, setSetupPhotoPreparing] = useState(false);
+  const [setupPhotoResult, setSetupPhotoResult] = useState<"saved" | "unavailable" | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [successId, setSuccessId] = useState<string | null>(null);
   const [restoredSuccessId, setRestoredSuccessId] = useState<string | null>(null);
@@ -381,6 +385,7 @@ export function RentalBookingPanel({
     setSuccessId(null);
     setRestoredSuccessId(null);
     setSubmitEmailsSent(null);
+    setSetupPhotoResult(null);
     setSigningEmailSent(null);
     setAgreementPath(null);
   };
@@ -749,7 +754,7 @@ export function RentalBookingPanel({
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (isSubmitting) return;
+    if (isSubmitting || (step === 4 && setupPhotoPreparing)) return;
     if (step < 4) { continueStep(); return; }
     for (const target of [1, 2, 3] as RentalCheckoutStep[]) {
       const errors = errorsForStep(target);
@@ -770,12 +775,16 @@ export function RentalBookingPanel({
     submitIdempotencyKey.current ??= crypto.randomUUID();
 
     try {
+      const payload = JSON.stringify({ ...bookingPayload, idempotency_key: submitIdempotencyKey.current, agreement_sign_later: signLater, agreement_signer_name: agreement?.signerName, agreement_acknowledged: agreement?.acknowledged, agreement_preview_token: agreement?.previewToken });
+      const form = setupPhoto ? new FormData() : null;
+      if (form && setupPhoto) {
+        form.set("booking", payload);
+        form.set("setup_photo", setupPhoto, "setup-photo");
+      }
       const res = await fetch("/api/book", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ ...bookingPayload, idempotency_key: submitIdempotencyKey.current, agreement_sign_later: signLater, agreement_signer_name: agreement?.signerName, agreement_acknowledged: agreement?.acknowledged, agreement_preview_token: agreement?.previewToken }),
+        headers: form ? undefined : { "Content-Type": "application/json" },
+        body: form ?? payload,
       });
 
       const data: unknown = await res.json().catch(() => null);
@@ -818,6 +827,8 @@ export function RentalBookingPanel({
           value: totalAmount ?? 0,
         });
         setSubmitEmailsSent(emailsSent);
+        setSetupPhotoResult(!setupPhoto ? null : data && typeof data === "object" && "setupPhotoStatus" in data && (data.setupPhotoStatus === "saved" || data.setupPhotoStatus === "existing") ? "saved" : "unavailable");
+        setSetupPhoto(null);
         if (data && typeof data === "object" && "signedAgreementPath" in data && typeof data.signedAgreementPath === "string") setAgreementPath(data.signedAgreementPath);
         if (data && typeof data === "object" && "signingAgreementPath" in data && typeof data.signingAgreementPath === "string") setAgreementPath(data.signingAgreementPath);
         if (signLater && data && typeof data === "object" && "agreementEmailSent" in data && !("signedAgreementPath" in data && data.signedAgreementPath)) setSigningEmailSent(data.agreementEmailSent === true);
@@ -876,6 +887,8 @@ export function RentalBookingPanel({
             </p>
             {signingEmailSent !== null && <p className="mt-3 text-sm font-bold text-cyan-100">{signingEmailSent ? "The agreement signing link was emailed to the customer. The agreement remains unsigned until the customer signs." : "The request was saved, but the signing link could not be emailed. Open the rental in the dashboard to prepare or resend it."}</p>}
             {agreementPath ? <a href={agreementPath} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-full bg-white px-5 py-3 text-sm font-black text-slate-950">{signingEmailSent !== null ? "Open customer signing link" : "View your signed rental agreement"}</a> : null}
+            {setupPhotoResult === "saved" && <p className="mt-3 text-sm text-cyan-100">Your setup photo was saved with your request.</p>}
+            {setupPhotoResult === "unavailable" && <p className="mt-3 rounded-xl border border-amber-400/35 p-3 text-sm text-amber-100">Your request was saved, but the optional setup photo couldn’t be saved. Please don’t submit again. Contact Jumping Jax with your booking request ID if you’d like to share the photo.</p>}
             {submitEmailsSent === false && (
               <p className="mt-3 rounded-xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-sm leading-relaxed text-amber-100">
                 Your request was saved, but we could not send a confirmation
@@ -1229,6 +1242,7 @@ export function RentalBookingPanel({
               {signLater && promotionDiscount === 0 && <p className="mt-3 text-cyan-100">We will email the signing link to {customer.customerEmail || "the customer's email"}. The agreement stays unsigned until the customer signs it.</p>}
             </div>
             {!signLater && <RentalAgreementCheckout key={`${bookingFingerprint}:${agreementRefresh}`} payload={bookingPayload} requestFingerprint={bookingFingerprint} enabled={!reserveReason} onChange={setAgreement} />}
+            {step === 4 && <RentalSetupPhoto photo={setupPhoto} setPhoto={setSetupPhoto} setPreparing={setSetupPhotoPreparing} />}
                 </div>
             <div className="mt-8 flex flex-col gap-3 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-slate-400 sm:max-w-xs">
@@ -1239,7 +1253,7 @@ export function RentalBookingPanel({
               <button
                 type={step === 4 ? "submit" : "button"}
                 onClick={step < 4 ? continueStep : undefined}
-                disabled={step === 4 ? submitBlocked : isSubmitting}
+                disabled={step === 4 ? submitBlocked || setupPhotoPreparing : isSubmitting}
                 className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-cyan-400 px-6 py-3 text-sm font-black text-black shadow-lg shadow-cyan-950/25 transition hover:bg-cyan-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-h-14 sm:text-base"
               >
                 {isSubmitting ? "Sending…" : step === 4 ? "Submit request" : "Continue"}
@@ -1257,7 +1271,7 @@ export function RentalBookingPanel({
         disabledReason={step < 4 ? `Step ${step} of 4: ${["Your information", "Delivery and setup", "Timing and payment"][step - 1]}` : reserveReason ?? (!agreementReady ? "Review and sign the rental agreement to continue." : undefined)}
         buttonLabel={step < 4 ? "Continue" : isSubmitting ? "Sending…" : "Submit request"}
         onContinue={step < 4 ? continueStep : undefined}
-        submitDisabled={step === 4 ? submitBlocked : isSubmitting}
+        submitDisabled={step === 4 ? submitBlocked || setupPhotoPreparing : isSubmitting}
       />
       </fieldset>
     </form>
