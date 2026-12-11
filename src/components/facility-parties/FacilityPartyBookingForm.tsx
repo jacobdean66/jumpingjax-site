@@ -545,6 +545,7 @@ export function FacilityPartyBookingForm({
         },
         body: JSON.stringify({
           idempotency_key: submitIdempotencyKey.current,
+          total: pricingPreview.total,
           promotion_code: googleCode,
           ...(canEditTotal && staffTotal.trim() ? { staff_total: staffTotal, staff_total_reason: staffTotalReason.trim() } : {}),
           party_kind: request.kind,
