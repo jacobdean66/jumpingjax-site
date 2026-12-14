@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 
 import { getResendFromAddress } from "@/lib/email/resend";
+import { outboundEmailKey } from "@/lib/email/staging-send-policy";
 import type { BookingWorkflowKind, WorkflowStep } from "./workflow-state";
 
 export async function sendBookingOperationalAlert(input: {
@@ -9,7 +10,7 @@ export async function sendBookingOperationalAlert(input: {
   step: WorkflowStep | "pending_24h" | "pending_48h";
   safeErrorClass: string;
 }) {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const apiKey = outboundEmailKey("jacobdean1166@gmail.com");
   if (!apiKey) return false;
   try {
     const resend = new Resend(apiKey);

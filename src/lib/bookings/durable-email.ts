@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getResendFromAddress } from "@/lib/email/resend";
+import { isRestrictedEmailRuntime, outboundEmailKey } from "@/lib/email/staging-send-policy";
 import { isValidEmailAddress } from "@/lib/email/address";
 import { classifyEmailProviderError } from "@/lib/email/provider-error";
 import type { BookingWorkflowKind } from "./workflow-state";
@@ -19,6 +20,9 @@ export type DurableEmailInput = {
 };
 
 export async function sendDurableBookingEmail(input: DurableEmailInput) {
+  if (isRestrictedEmailRuntime() && !outboundEmailKey(input.to)) {
+    return { error: { code: "staging_email_suppressed" } };
+  }
   const row = {
     message_key: input.messageKey,
     booking_kind: input.kind,
@@ -50,10 +54,11 @@ export async function sendDurableBookingEmail(input: DurableEmailInput) {
     return { error: { code: "customer_email_invalid" } };
   }
 
-  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const apiKey = outboundEmailKey(stored.recipient);
   if (!apiKey) {
-    await mark(input.supabase, input.messageKey, "failed", "email_not_configured");
-    return { error: { code: "email_not_configured" } };
+    const code = isRestrictedEmailRuntime() ? "staging_email_suppressed" : "email_not_configured";
+    await mark(input.supabase, input.messageKey, "failed", code);
+    return { error: { code } };
   }
 
   const resend = new Resend(apiKey);

@@ -1,3 +1,4 @@
+import { isCatalogReaderConfigured, readCatalogInventory, readCatalogMedia } from "@/lib/supabase/catalog-reader";
 import {
   isCategoryId,
   type Rental,
@@ -77,6 +78,7 @@ export function mergeWebsiteRentals(
 }
 
 async function loadInventoryCatalogRows(): Promise<PublicCatalogRow[]> {
+  if (isCatalogReaderConfigured()) return await readCatalogInventory() as unknown as PublicCatalogRow[];
   if (!isSupabaseServiceConfigured()) throw new Error("Rental catalog database is not configured");
 
   try {
@@ -157,6 +159,18 @@ async function loadRentalDetailMedia(rental: Rental): Promise<RentalMedia[]> {
     imageSrc: rental.imageSrc,
     imageAlt: rental.imageAlt,
   };
+  if (isCatalogReaderConfigured()) {
+    try {
+      const rows = await readCatalogMedia(rental.slug) as unknown as PublicMediaRow[];
+      return normalizeRentalMedia(rows.map((row) => ({
+        id: row.id, mediaType: row.media_type, url: row.url, altText: row.alt_text ?? "",
+        caption: row.caption ?? "", sortOrder: row.sort_order ?? 0,
+        isCover: row.is_cover === true, posterUrl: row.poster_url,
+      })), fallback);
+    } catch {
+      return normalizeRentalMedia([], fallback);
+    }
+  }
   if (!isSupabaseServiceConfigured()) return normalizeRentalMedia([], fallback);
   try {
     const supabase = createServiceRoleClient();
