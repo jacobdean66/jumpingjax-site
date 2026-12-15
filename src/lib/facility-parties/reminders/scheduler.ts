@@ -121,10 +121,29 @@ export async function schedulePartyReminders(
           .eq("id", party.id)
           .eq("start_time", party.start_time)
           .eq("end_time", party.end_time)
+          .eq("readable_date", party.readable_date)
+          .eq("readable_time", party.readable_time)
           .in("status", ["approved", "confirmed"])
           .maybeSingle();
         if (active.error || current.error) throw Error();
+        // Family changes made after the batch lookup must cancel stale mail.
+        let unchanged = true;
+        if (!host) {
+          const latest = await db
+            .from("facility_party_responses")
+            .select("decision,people")
+            .eq("booking_id", party.id)
+            .eq("owner_hash", sub.owner_hash)
+            .limit(1);
+          if (latest.error) throw Error();
+          const currentReply = latest.data[0];
+          unchanged =
+            currentReply?.decision === reply?.decision &&
+            JSON.stringify(currentReply?.people) ===
+              JSON.stringify(reply?.people);
+        }
         if (
+          unchanged &&
           active.data &&
           current.data &&
           (!host || current.data.email?.trim().toLowerCase() === sub.recipient)
@@ -176,7 +195,7 @@ export async function schedulePartyReminders(
             status === "failed"
               ? "Check email delivery"
               : status === "skipped"
-                ? "Booking or preferences changed"
+                ? "Booking, RSVP or preferences changed"
                 : null,
         })
         .eq("delivery_key", key);
