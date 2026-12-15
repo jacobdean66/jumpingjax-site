@@ -437,6 +437,16 @@ export async function updateSocialPostImageGenerationStatus(
   return mapSocialPostRow(data);
 }
 
+export async function saveScenePrompt(post: SocialPost, prompt: string) {
+  const { data, error } = await createServiceRoleClient().from("social_posts")
+    .update({ prompt, approved_image_url: null })
+    .eq("id", post.id).eq("updated_at", post.updated_at)
+    .eq("status", "draft").is("media_url", null)
+    .select(SOCIAL_POST_SELECT).maybeSingle<SocialPost>();
+  if (error) throw new Error(error.message);
+  return data ? mapSocialPostRow(data) : null;
+}
+
 export async function acceptSocialPostGeneratedImage(id: string, expectedUrl?: string): Promise<SocialPost> {
   const post = await getSocialPostById(id);
   if (!post) throw new Error("Social post not found.");
@@ -455,6 +465,7 @@ export async function acceptSocialPostGeneratedImage(id: string, expectedUrl?: s
     })
     .eq("id", id)
     .eq("generated_image_url", expectedUrl ?? post.generated_image_url)
+    .eq("updated_at", post.updated_at)
     .select(SOCIAL_POST_SELECT)
     .single<SocialPost>();
 

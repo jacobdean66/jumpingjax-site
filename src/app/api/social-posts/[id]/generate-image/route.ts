@@ -1,3 +1,4 @@
+import { correctedImageDirection, samePostFrame, sceneCorrection } from "@/lib/social-posts/scene-correction";
 import { scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
@@ -55,6 +56,7 @@ type RouteContext = {
 type GenerateImageRequest = {
   token?: string;
   finalImagePrompt?: string;
+  editFrame?: string;
   imageDirectionPreset?: string | null;
   sourceImageUrl?: string | null;
   mode?: "edit" | "generate" | null;
@@ -161,11 +163,19 @@ export async function POST(req: NextRequest, context: RouteContext) {
       return NextResponse.json({ error: "Reload this draft and review the selected photo and prompt before rendering." }, { status: 409 });
     }
 
+    const playScene = post.media_type === "video" && post.goal?.startsWith(scenePrefix);
+    const editFrame = body.editFrame;
+    if (editFrame !== undefined && (!playScene || !sceneCorrection(generationPrompt) ||
+      post.image_generation_status !== "succeeded" || !editFrame || editFrame !== post.generated_image_url ||
+      !samePostFrame(editFrame, id, process.env.NEXT_PUBLIC_SUPABASE_URL))) {
+      return NextResponse.json({ error: "The frame changed. Reload to review the latest image." }, { status: 409 });
+    }
+    const providerPrompt = playScene ? correctedImageDirection(generationPrompt) : generationPrompt;
     let compliance;
     try {
       const posts = await listSocialPosts();
       compliance = evaluateEditedPromptCompliance({
-        prompt: generationPrompt,
+        prompt: providerPrompt,
         caption: post.caption,
         title: post.title,
         campaignId: post.campaign_id,
@@ -206,14 +216,14 @@ export async function POST(req: NextRequest, context: RouteContext) {
         });
     const providerSourceImageUrl = invitationArtwork
       ? null
-      : resolvedSourceImageUrl;
+      : editFrame ?? resolvedSourceImageUrl;
 
     fingerprint = buildImageGenerationFingerprint({
       postId: id,
       prompt: generationPrompt,
       preset,
       mode,
-      assetId: assetResolved.asset?.url ?? null,
+      assetId: editFrame ?? assetResolved.asset?.url ?? null,
       aspectRatio: mediaFormat.aspectRatio,
     });
     const idempotencyKey = normalizeIdempotencyKey(
@@ -247,7 +257,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     idemStoreKey = idem.storeKey;
 
     const result = await startImageGeneration({
-      prompt: generationPrompt,
+      prompt: providerPrompt,
       sourceImageUrl: providerSourceImageUrl,
       mode,
       aspectRatio: mediaFormat.replicateAspectRatio,
@@ -289,7 +299,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
         createdBy: "image_director",
         metadata: {
           mode,
-          source_image_url: resolvedSourceImageUrl,
+          source_image_url: providerSourceImageUrl,
           post_placement: post.post_placement,
           format_variant_id: mediaFormat.variantId,
           aspect_ratio: mediaFormat.aspectRatio,
