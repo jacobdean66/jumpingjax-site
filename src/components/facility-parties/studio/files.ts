@@ -56,8 +56,8 @@ export async function renderBoard(board: HTMLElement) {
   ctx.drawImage(qr, 1900, 1040, 440, 440);
   return canvas;
 }
-export async function exportCard(board: HTMLElement, format: string, expected:string) {
-  const canvas=await renderBoard(board);
+export async function exportCard(board: HTMLElement|HTMLCanvasElement, format: string, expected:string) {
+  const canvas=board instanceof HTMLCanvasElement ? board : await renderBoard(board);
   const {decode}=await import("../measure");
   if(!expected||!decode(canvas,expected)) throw Error("The QR could not be verified. Reload the invitation and retry.");
   if (format === "pptx") {

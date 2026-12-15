@@ -1,3 +1,4 @@
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { privateJson } from "@/lib/security/request-guard";
 import { loadFacilityPartyGuests } from "@/lib/facility-parties/check-in-service";
@@ -12,10 +13,23 @@ export async function GET(
   const { id } = await params;
   if (!isUuid(id)) return privateJson({ error: "Invalid booking." }, 400);
   try {
-    return privateJson(
-      await partyRoster(id, await loadFacilityPartyGuests(id)),
-    );
+    const [roster, deliveryAlerts] = await Promise.all([
+      loadFacilityPartyGuests(id).then((guests) => partyRoster(id, guests)),
+      reminderAlerts(id).catch(() => null),
+    ]);
+    return privateJson({ ...roster, deliveryAlerts });
   } catch {
     return privateJson({ error: "Guest list is unavailable." }, 503);
   }
+}
+
+// Failure information is staff-only. Keep the roster available during a mail outage.
+async function reminderAlerts(id: string) {
+  const cutoff = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const { count, error } = await createServiceRoleClient()
+    .from("facility_party_deliveries")
+    .select("delivery_key", { count: "exact", head: true })
+    .eq("booking_id", id)
+    .or("status.eq.failed,and(status.eq.sending,created_at.lt." + cutoff + ")");
+  return error ? null : count;
 }

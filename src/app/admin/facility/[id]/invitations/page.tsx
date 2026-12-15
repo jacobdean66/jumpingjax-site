@@ -223,7 +223,7 @@ export default async function FacilityInvitationsPage({
       {editor}
       <section className="invite-actions mx-auto mt-5 max-w-3xl print:hidden">
         <h2 className="mb-3 text-lg font-bold text-slate-950">Saved invitation</h2>
-<QualityGate id={data.id} revision={revision} original={original} card={{snapshot:storedSnapshot,...display,qrUrl,waiverUrl}}>
+<QualityGate key={revision+layout} paper={layout==="single"?undefined:"letter"} id={data.id} revision={revision} original={original} card={{snapshot:storedSnapshot,...display,qrUrl,waiverUrl}}>
         <div className="invite-print-row grid grid-cols-2 gap-2 sm:grid-cols-3">
           <PrintButton
             label="Print invitations"

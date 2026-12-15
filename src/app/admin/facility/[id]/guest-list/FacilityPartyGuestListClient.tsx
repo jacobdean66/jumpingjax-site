@@ -33,7 +33,7 @@ export function FacilityPartyGuestListClient({
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [rosterData,setRoster]=useState<ReturnType<typeof roster>>();
+  const [rosterData,setRoster]=useState<ReturnType<typeof roster>&{deliveryAlerts:number|null}>();
   const [offline,setOffline]=useState(false);
   useEffect(()=>{
    if(pendingId)return;
@@ -95,6 +95,10 @@ export function FacilityPartyGuestListClient({
 
   return (
     <section className="mt-6 space-y-4">
+      {rosterData?.deliveryAlerts===null&&<p role="status">Reminder status unavailable. Guest list updates are still active.</p>}
+      {Boolean(rosterData?.deliveryAlerts)&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-950">
+        {rosterData?.deliveryAlerts} reminder {rosterData?.deliveryAlerts===1?"delivery needs":"deliveries need"} review. Check failed messages and any still sending after 15 minutes in the history below.
+      </p>}
       <PartyReminders id={bookingId} staff/>
       {offline&&<p role="alert">Live updates paused. Retrying…</p>}
       {rosterData&&<>

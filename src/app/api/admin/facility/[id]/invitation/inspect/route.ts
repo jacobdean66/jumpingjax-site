@@ -22,6 +22,7 @@ const schema = z.object({
     .max(3500000)
     .regex(/^data:image\/jpeg;base64,\/9j\//),
   ai: z.boolean(),
+  format:z.enum(["single","letter","legal"]).default("single"),
 });
 export async function POST(
   req: Request,
@@ -121,12 +122,14 @@ export async function POST(
   if (
     !ai &&
     prior?.revision === revision &&
+    prior.format===input.data.format &&
     prior.facts === invitationRevision(original)
   )
     vision = prior.vision;
   const result = inspect(card, original, o, vision);
   const inspection = {
     ...result,
+    format:input.data.format,
     revision,
     checked: new Date().toISOString(),
     facts: invitationRevision(original),

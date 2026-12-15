@@ -10,6 +10,10 @@ import {
   type Facts,
   type Report,
 } from "@/lib/facility-parties/invitations/quality";
+import {
+  sheetSize,
+  type Paper,
+} from "@/lib/facility-parties/invitations/print-size";
 import { defaultDesign } from "@/lib/facility-parties/invitations/details";
 
 const button =
@@ -21,6 +25,7 @@ export function QualityGate({
   id,
   children,
   blocked = [],
+  paper,
 }: {
   card: Card;
   original?: Facts;
@@ -28,7 +33,9 @@ export function QualityGate({
   id: string;
   children: ReactNode;
   blocked?: string[];
+  paper?: Paper;
 }) {
+  const size = paper ? sheetSize(card.snapshot, paper) : undefined;
   const board = useRef<HTMLDivElement>(null);
   const [report, set] = useState<Report>(),
     [message, say] = useState(""),
@@ -57,6 +64,7 @@ export function QualityGate({
         const { o, canvas } = await measure(
           board.current,
           card.waiverUrl ?? "",
+          size?.cardWidth,
         );
         if (disposed) return;
         let result = inspect(card, original ?? card, o);
@@ -68,6 +76,7 @@ export function QualityGate({
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
                 revision,
+                format: paper ?? "single",
                 o,
                 ai: request.ai,
                 jpeg: canvas.toDataURL("image/jpeg", 0.94),
@@ -97,7 +106,7 @@ export function QualityGate({
       clearTimeout(timer);
       abort.abort();
     };
-  }, [request, id, revision, card, original, staff]);
+  }, [request, id, revision, card, original, staff, paper, size?.cardWidth]);
   function check(ai = false) {
     wait(true);
     say("");
@@ -141,8 +150,25 @@ export function QualityGate({
           pointerEvents: "none",
         }}
       >
-        <div ref={board} data-release-board={id}>
-          <PartyInvitationCard {...card} />
+        <div
+          ref={board}
+          data-release-board={id}
+          style={
+            size
+              ? {
+                  width: size.cardWidth + "in",
+                  height: size.cardHeight + "in",
+                  overflow: "hidden",
+                }
+              : undefined
+          }
+        >
+          <PartyInvitationCard
+            {...card}
+            sheetMode={!!size}
+            compact={!!size}
+            sheetReadable={!!size}
+          />
         </div>
       </div>
       <div className="mx-auto my-2 max-w-3xl text-sm text-slate-800 print:hidden">
@@ -189,6 +215,15 @@ export function QualityGate({
                 <p key={t}>{t}</p>
               ))}
               <p>
+                {size
+                  ? "Four per sheet · " +
+                    size.trimWidth.toFixed(2) +
+                    " × " +
+                    size.trimHeight.toFixed(2) +
+                    " in"
+                  : "Single invitation"}
+              </p>
+              <p>
                 Estimated trim clearance {(report.margin * 100).toFixed(1)}% ·
                 Sampled contrast{" "}
                 {report.contrast === null
@@ -196,7 +231,7 @@ export function QualityGate({
                   : report.contrast + ":1"}{" "}
                 · Artwork{" "}
                 {report.resolution
-                  ? report.resolution + " PPI at 6 inches"
+                  ? report.resolution + " PPI at print size"
                   : "resolution unavailable"}
               </p>
               {report.vision ? (

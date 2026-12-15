@@ -1,3 +1,4 @@
+import {sheetSize} from "@/lib/facility-parties/invitations/print-size";
 import { QualityGate } from "@/components/facility-parties/QualityGate";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -23,7 +24,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
   const view = await loadFacilityInvitationView(id);
   if (!view) notFound();
   if (invitationNeedsArtworkConfirmation(view.snapshot)) return <main className="min-h-screen bg-white px-4 py-6"><InvitationArtworkRequired themeText={view.snapshot.sourceText} /></main>;
-  const portrait = Boolean(view.snapshot.approvedPrint) || (!view.snapshot.studio && !view.snapshot.confirmedTheme && ["princess-royal", "racing-cars"].includes(view.snapshot.themeId));
+  const {portrait,trimWidth,trimHeight}=sheetSize(view.snapshot,paperSize);
   const agentResult = runInvitationAgent({
     action: "view-sheet",
     sourceText: view.snapshot.sourceText,
@@ -37,7 +38,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
 
   return (
     <main className="min-h-screen bg-white px-4 py-6 text-slate-950">
-<QualityGate card={view} id={view.bookingId} blocked={view.releaseErrors}>
+<QualityGate key={paperSize} paper={paperSize} card={view} id={view.bookingId} blocked={view.releaseErrors}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div>
           <p className="text-xs font-black uppercase tracking-[0.16em] text-pink-700">
@@ -46,7 +47,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
           <p className="mt-1 text-sm font-bold text-slate-700">
             {view.snapshot.approvedPrint ? "Approved invitation · Letter portrait · four per sheet" : paperSize === "legal"
               ? "Legal landscape · four exact 4 × 6 invitations"
-              : "Letter landscape · fills the full sheet · four 5.5 × 4.25 invitations"}
+              : `Letter landscape · four ${trimWidth} × ${trimHeight} inch invitations`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
