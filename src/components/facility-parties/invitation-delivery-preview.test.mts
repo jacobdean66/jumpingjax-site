@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { InvitationDeliveryPreview } from "./InvitationDeliveryPreview.tsx";
 import { InvitationSheet } from "./InvitationSheet.tsx";
+import { PartyInvitationCard } from "./PartyInvitationCard.tsx";
 import { AdminShell } from "../../app/admin/_components.tsx";
 import { PrintButton } from "../../app/admin/PrintButton.tsx";
 import { buildInvitationSnapshot } from "../../lib/facility-parties/invitations/snapshot.ts";
@@ -19,6 +20,21 @@ const formFields = {
   dateLabel: "Friday, Oct 3",
   timeLabel: "4:00 PM - 5:30 PM",
 };
+
+test("generic invitation layouts show the edited greeting and birthday line without repeating the default age", () => {
+  for (const [optionIndex, greeting] of ["You’re invited", "Your VIP pass", "Party alert"].entries()) {
+    const render = (details?: { greeting: string; ageLine: string }) =>
+      renderToStaticMarkup(createElement(PartyInvitationCard, { ...formFields, snapshot: { ...snapshot, optionIndex, details } }));
+    const original = render();
+    assert.ok(original.includes(greeting));
+    assert.match(original, /Milo is turning 6!/);
+    const edited = render({ greeting: "Join the party!", ageLine: "Level {age} unlocked!" });
+    assert.match(edited, /Join the party!/);
+    assert.match(edited, /Milo/);
+    assert.match(edited, /Level 6 unlocked!/);
+    assert.doesNotMatch(edited, /is turning|\{age\}/);
+  }
+});
 
 test("confirmed invitations keep party headings in print and fit four cards within printer margins", () => {
   const confirmedSnapshot = {...snapshot, confirmedTheme: {

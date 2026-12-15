@@ -1,4 +1,4 @@
-import { InvitationDetailsEditor } from "@/components/facility-parties/InvitationDetailsEditor";
+import { EditInvitationButton, InvitationDetailsEditor } from "@/components/facility-parties/InvitationDetailsEditor";
 import { invitationRevision } from "@/lib/facility-parties/invitations/admin-save";
 import type { InvitationDetails } from "@/lib/facility-parties/invitations/details";
 import Link from "next/link";
@@ -33,7 +33,7 @@ import { buildInvitationEmailDraft } from "@/lib/facility-parties/invitations/co
 import {
   facilityInvitationShareUrl,
   facilityInvitationSheetShareUrl,
-  resolveInvitationSnapshot,
+  resolveEditorSnapshot,
 } from "@/lib/facility-parties/invitations/snapshot";
 import { CANONICAL_PRODUCTION_SITE_URL } from "@/lib/site-url";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
@@ -42,7 +42,7 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ layout?: string; token?: string; correction?: string; theme?: string }>;
+  searchParams?: Promise<{ edit?: string; layout?: string; token?: string; correction?: string; theme?: string }>;
 };
 
 type FacilityInvitationRow = {
@@ -155,12 +155,12 @@ export default async function FacilityInvitationsPage({
   const sheetHref = `/admin/facility/${encodeURIComponent(
     data.id,
   )}/invitations?layout=sheet${tokenQuery}`;
-  const storedSnapshot = resolveInvitationSnapshot({
+  const { snapshot: storedSnapshot, needsNewPicture } = resolveEditorSnapshot({
     partyTheme: data.party_theme,
     stored: data.invitation,
     colorHint: `${clean(data.balloon_colors)} ${clean(data.table_cloth_colors)}`,
   });
-  storedSnapshot.approvedPrint = storedSnapshot.confirmedTheme ? undefined : resolveApprovedPrint(data.invitation, {
+  storedSnapshot.approvedPrint = needsNewPicture || storedSnapshot.confirmedTheme ? undefined : resolveApprovedPrint(data.invitation, {
     bookingId: data.id, childName: clean(data.child_name) || "Birthday Star", childAge: clean(data.child_age),
     customerPhone: clean(data.phone), dateLabel: clean(data.readable_date), timeLabel: clean(data.readable_time),
     themeText: clean(data.party_theme), rsvpUrl: waiverUrl,
@@ -192,12 +192,16 @@ export default async function FacilityInvitationsPage({
   agentResult.snapshot.customHeadline = storedSnapshot.customHeadline;
   const correction = correctionRequestSchema.safeParse({ message: resolvedSearch?.correction });
 
-  const editor = <div>
-    <InvitationDetailsEditor key={revision} bookingId={data.id} revision={revision} snapshot={storedSnapshot} {...original} waiverUrl={waiverUrl} />
+  const editor = <InvitationDetailsEditor key={data.id} initiallyOpen={resolvedSearch?.edit === "details"} bookingId={data.id} revision={revision} snapshot={storedSnapshot} {...original} waiverUrl={waiverUrl}>
+    {needsNewPicture && <p role="alert" className="rounded-xl bg-amber-50 p-4 font-bold text-amber-950">The saved picture needs confirmation for this theme. You can edit the details now. Choose a picture below before printing or sharing.</p>}
     <InvitationCorrectionEditor key={JSON.stringify([data.id, correction.success ? correction.data.message : ""])} bookingId={data.id} initialRequest={correction.success ? correction.data.message : ""} snapshot={storedSnapshot} {...display} waiverUrl={waiverUrl} />
     <AdminInvitationEditor key={JSON.stringify([data.id, resolvedSearch?.theme])} bookingId={data.id} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0, 160)) || clean(data.party_theme)} {...display} snapshot={storedSnapshot} waiverUrl={waiverUrl} />
-  </div>;
-  if (invitationNeedsArtworkConfirmation(agentResult.snapshot)) return <AdminShell><AdminHeader eyebrow="Facility Invitations" title={`${clean(data.child_name) || "Birthday"} invitations`} /><AdminNav token="" role={auth.role} active="facility" />{editor}<Link href={`/admin/facility#booking-${encodeURIComponent(data.id)}`} className="font-bold text-sky-700 underline">Back to party</Link></AdminShell>;
+    {!needsNewPicture && !invitationNeedsArtworkConfirmation(storedSnapshot) && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <h2 className="text-xl font-black text-slate-950">Saved invitation</h2>
+      <EditInvitationButton />
+    </div>}
+  </InvitationDetailsEditor>;
+  if (needsNewPicture || invitationNeedsArtworkConfirmation(agentResult.snapshot)) return <AdminShell><AdminHeader eyebrow="Facility Invitations" title={`${clean(data.child_name) || "Birthday"} invitations`} /><AdminNav token="" role={auth.role} active="facility" />{editor}<Link href={`/admin/facility#booking-${encodeURIComponent(data.id)}`} className="font-bold text-sky-700 underline">Back to party</Link></AdminShell>;
 
   return (
     <AdminShell>

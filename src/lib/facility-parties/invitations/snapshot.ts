@@ -116,6 +116,20 @@ export function isInvitationSnapshot(value: unknown): value is InvitationSnapsho
   );
 }
 
+export class InvitationThemeMismatch extends Error {}
+
+/** Keep the staff editor accessible without showing stale artwork or changing the stored selection. */
+export function resolveEditorSnapshot(input: Parameters<typeof resolveInvitationSnapshot>[0]) {
+  try {
+    return { snapshot: resolveInvitationSnapshot(input), needsNewPicture: false };
+  } catch (error) {
+    if (!(error instanceof InvitationThemeMismatch)) throw error;
+    const saved = input.stored as Partial<InvitationSnapshot>;
+    const stored = { details: saved.details, customHeadline: saved.customHeadline };
+    return { snapshot: resolveInvitationSnapshot({ ...input, stored }), needsNewPicture: true };
+  }
+}
+
 export function resolveInvitationSnapshot(input: {
   partyTheme: string | null | undefined;
   stored?: unknown;
@@ -140,7 +154,7 @@ function resolveBaseInvitationSnapshot(input: {
   if (storedTheme !== undefined) {
     const parsed = confirmedThemeSchema.safeParse(storedTheme);
     if (!parsed.success || parsed.data.label !== (input.partyTheme ?? '').trim()) {
-      throw new Error('The confirmed invitation picture needs attention. Please confirm the theme again; your saved selection has been preserved.');
+      throw new InvitationThemeMismatch('The confirmed invitation picture needs attention. Please confirm the theme again; your saved selection has been preserved.');
     }
   }
   if (storedTheme !== undefined) {

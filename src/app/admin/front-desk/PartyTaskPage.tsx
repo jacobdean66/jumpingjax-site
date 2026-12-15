@@ -48,7 +48,16 @@ export async function PartyTaskPage({ task, searchParams }: { task: "deposits" |
           {task === "deposits" ? <>
             <p className="mt-1 text-xs text-slate-600">{booking.total === null ? "Balance not set" : `Remaining balance: ${formatCents(remainingBookingBalanceCents(booking.total, sumBookingPaymentCents(booking.paymentEntries)) ?? 0)}`}</p>
             <div className="mt-3">{active ? <BookingPaymentButton bookingId={booking.id} kind="facility" customerName={booking.customerName} customerEmail={booking.email} balanceCents={remainingBookingBalanceCents(booking.total, sumBookingPaymentCents(booking.paymentEntries))} depositRecorded={deposit === "paid"} /> : <p className="text-sm font-semibold">Payment collection is unavailable for this party status.</p>}</div>
-          </> : <Link href={correction ? invitationCorrectionHref(correction, booking.id) : `/admin/facility/${encodeURIComponent(booking.id)}/invitations`} prefetch={false} className="mt-3 inline-flex min-h-11 items-center rounded-full bg-slate-950 px-4 py-2 text-sm font-black text-white">{correction ? "Correct this invitation" : "Make / Print Invitations"}</Link>}
+          </> : <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={correction ? invitationCorrectionHref(correction, booking.id) : `/admin/facility/${encodeURIComponent(booking.id)}/invitations`} prefetch={false} className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-4 py-2 text-sm font-black text-white">{correction ? "Correct this invitation" : "Make / Print Invitations"}</Link>
+            {active && <Link
+              href={`/admin/facility/${encodeURIComponent(booking.id)}/invitations?edit=details#invitation-details`}
+              prefetch={false}
+              className="inline-flex min-h-11 items-center rounded-full bg-sky-800 px-4 py-2 text-sm font-black text-white hover:bg-sky-900"
+            >
+              Edit invitation details
+            </Link>}
+          </div>}
           <Link href={`/admin/facility?view=${view}#booking-${encodeURIComponent(booking.id)}`} className="mt-3 block text-sm font-bold text-sky-700 underline">View party details</Link>
         </article>;
       })}

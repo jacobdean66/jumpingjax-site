@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PrintButton } from "@/app/admin/PrintButton";
@@ -38,7 +39,23 @@ export default async function AdminFacilityInvitationPage({
 
   const view = await loadFacilityInvitationView(id);
   if (!view) notFound();
-  if (invitationNeedsArtworkConfirmation(view.snapshot)) return <AdminShell><AdminHeader eyebrow="Facility Admin" title="Invitation picture needs confirmation" /><AdminNav token={token} role={auth.role} active="facility" /><InvitationArtworkRequired themeText={view.snapshot.sourceText} bookingId={view.bookingId} /></AdminShell>;
+  const editDetails = (
+    <Link
+      href={`/admin/facility/${encodeURIComponent(view.bookingId)}/invitations?edit=details#invitation-details`}
+      prefetch={false}
+      className="inline-flex items-center rounded-full bg-sky-800 px-4 py-2 text-sm font-black text-white hover:bg-sky-900"
+    >
+      Edit invitation details
+    </Link>
+  );
+  if (invitationNeedsArtworkConfirmation(view.snapshot)) return (
+    <AdminShell>
+      <AdminHeader eyebrow="Facility Admin" title="Invitation picture needs confirmation" />
+      <AdminNav token={token} role={auth.role} active="facility" />
+      <div className="my-5 print:hidden">{editDetails}</div>
+      <InvitationArtworkRequired themeText={view.snapshot.sourceText} bookingId={view.bookingId} />
+    </AdminShell>
+  );
   const sheet = resolved?.sheet === "1";
   const agentResult = runInvitationAgent({
     action: sheet ? "view-sheet" : "view-single",
@@ -59,6 +76,7 @@ export default async function AdminFacilityInvitationPage({
       />
       <AdminNav token={token} role={auth.role} active="facility" />
       <div className="mt-5 flex flex-wrap gap-2 print:hidden">
+        {editDetails}
         <PrintButton
           label={sheet ? "Print 4-per-page sheet" : "Print invitation"}
           invitation={{

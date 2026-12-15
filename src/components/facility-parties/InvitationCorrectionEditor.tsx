@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
+import { EditInvitationButton } from "./InvitationDetailsEditor";
 import { useRouter } from "next/navigation";
 import { useInvitationPicture, pictureReference } from "./useInvitationPicture";
 import { InvitationThemeSearch } from "./InvitationThemeSearch";
@@ -47,7 +48,10 @@ export function InvitationCorrectionEditor({ bookingId, initialRequest = "", ...
   const pictureReady = Boolean(design || (!upload.picture && !plan?.artworkQuery && card.snapshot.confirmedTheme));
   const changed = headline !== (card.snapshot.customHeadline ?? "") || optionIndex !== card.snapshot.optionIndex || Boolean(design);
   return <section className="my-6 rounded-2xl border border-indigo-200 bg-white p-5 print:hidden" aria-label="Invitation Agent corrections">
-    <h2 className="text-xl font-bold text-slate-950">Fix this invitation</h2>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-xl font-bold text-slate-950">Fix this invitation</h2>
+      <EditInvitationButton />
+    </div>
     <p className="mt-2 text-slate-700">Tell the Invitation Agent what to change. Review the preview, then save when it looks right.</p>
     <a className="mt-3 inline-block font-bold text-sky-800 underline" href="#create-invitation">Add a picture or screenshot</a>
     <label className="mt-4 block font-bold text-slate-900">What should change?<textarea className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" maxLength={800} rows={3} value={message} disabled={busy} onPaste={event => {
