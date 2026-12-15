@@ -3,16 +3,18 @@
 import { useState } from "react";
 
 export function InvitationShareActions({
+  guestPath,
   title,
   message,
 }: {
+  guestPath?: string;
   title: string;
   message: string;
 }) {
   const [status, setStatus] = useState("");
 
   function currentUrl(): string {
-    return window.location.href;
+    return guestPath ? new URL(guestPath, window.location.origin).href : window.location.href;
   }
 
   async function copyLink() {

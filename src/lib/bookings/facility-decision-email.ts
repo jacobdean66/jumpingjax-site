@@ -1,3 +1,4 @@
+import { buildHostGuestListUrl } from "@/lib/facility-parties/host-guest-list";
 import { formatStoredFacilityAddons } from "@/lib/facility-parties/addons";
 import { facilityPricingFromBooking, type FacilityBookingCalendarFields } from "@/lib/facility-parties/calendar-description";
 import { formatFacilityPricingLines } from "@/lib/facility-parties/pricing";
@@ -45,6 +46,13 @@ export function buildFacilityDecisionEmail(booking: FacilityBookingCalendarField
   let html = `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#0f172a"><div style="max-width:640px;margin:auto;padding:24px"><div style="white-space:pre-line;line-height:1.6">${escapeHtml(text)}</div>${waiverUrl ? `<p><a href="${escapeHtml(waiverUrl)}" style="display:inline-block;padding:12px 18px;background:#0369a1;color:white;text-decoration:none;border-radius:10px">RSVP &amp; guest list</a></p>` : ""}</div></body></html>`;
   if (snapshot) {
     try { html = buildFullInvitationEmailHtml({ snapshot, siteUrl, plainText: text, ...copy }); } catch { /* Keep the receipt if an optional rendering asset fails. */ }
+  }
+  if(action==="confirm" && (process.env.INVITATION_THEME_TOKEN_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY)){
+    const host=buildHostGuestListUrl(siteUrl,booking.id);
+    const panel='<div style="padding:20px;text-align:center;background:#eef2ff"><a style="color:#075985;font-weight:bold" href="'+escapeHtml(host)+'">Your private party dashboard and guest list</a><p>Keep this email private. Share only the guest invitation.</p></div>';
+    html=html.replace("Forward this email or use","Use");
+    html=html.includes("<body")?html.replace(/<body[^>]*>/,m=>m+panel):panel+html;
+    return {subject:"Your Jumping Jax facility booking is confirmed",text:text+"\n\nPrivate party dashboard and guest list (do not forward): "+host,html};
   }
   return { subject: action === "confirm" ? "Your Jumping Jax facility booking is confirmed" : "Your Jumping Jax facility booking request", text, html };
 }

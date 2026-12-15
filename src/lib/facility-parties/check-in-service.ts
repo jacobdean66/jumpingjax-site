@@ -187,6 +187,13 @@ export async function loadPublicFacilityParty(
     time: cleanPartyCheckInText(booking.readable_time),
     isPartyDay: booking.readable_date === businessDayYmdFromInstant(evaluationAt),
     guestListVisible,
+    ...(allowPendingHost && guestListVisible ? {host:{
+      pending:booking.status==="pending",
+      adults:guests.filter(g=>g.role?.startsWith("adult")).length,
+      children:guests.filter(g=>g.role==="child").length,
+      validWaivers:guests.filter(g=>g.waiverExpiresOn && booking.readable_date && g.waiverExpiresOn>booking.readable_date).length,
+      review:guests.filter(g=>!g.waiverExpiresOn || !booking.readable_date || g.waiverExpiresOn<=booking.readable_date).map(g=>publicGuestName(g.firstName,g.lastName))
+    }}:{}),
     expectedGuests: guests.filter(guest => !guest.checkedInAt).map(guest => ({
       id: guest.id,
       displayName: publicGuestName(guest.firstName, guest.lastName),

@@ -664,7 +664,7 @@ export async function POST(req: NextRequest) {
           })
         : undefined;
       const safeHostUrl = hostGuestListUrl.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
-      const hostEmailSection = `<p style="font-family:Arial,sans-serif"><a href="${safeHostUrl}" style="display:inline-block;padding:12px 18px;background:#0369a1;color:white;border-radius:12px;text-decoration:none;font-weight:bold">View your party guest list</a><br>Keep this host link for yourself. You can view your list before choosing invitations.</p>`;
+      const hostEmailSection = `<p style="font-family:Arial,sans-serif"><a href="${safeHostUrl}" style="display:inline-block;padding:12px 18px;background:#0369a1;color:white;border-radius:12px;text-decoration:none;font-weight:bold">View your party guest list &amp; dashboard</a><br>Keep this host link for yourself. You can view your list before choosing invitations.</p>`;
       const receiptInvitationHtml = invitationEmailHtml?.replace("Forward this email or use", "Use");
       const customerEmailHtml = receiptInvitationHtml
         ? receiptInvitationHtml.includes("</body>")
