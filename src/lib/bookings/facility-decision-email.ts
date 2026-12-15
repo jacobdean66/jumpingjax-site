@@ -25,6 +25,7 @@ export function buildFacilityDecisionEmail(booking: FacilityBookingCalendarField
   const copy = {
     childName: booking.child_name, childAge: booking.child_age, customerPhone: booking.phone,
     dateLabel: booking.readable_date, timeLabel: booking.readable_time, themeText: booking.party_theme,
+    ...snapshot?.details,
     invitationUrl: action === "confirm" ? facilityInvitationShareUrl(siteUrl, booking.id) : "",
     printableUrl: action === "confirm" ? facilityInvitationSheetShareUrl(siteUrl, booking.id) : "", waiverUrl,
   };

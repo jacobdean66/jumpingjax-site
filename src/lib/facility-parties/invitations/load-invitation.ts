@@ -91,6 +91,7 @@ export async function loadFacilityInvitationView(
     customerPhone: data.phone?.trim() || "",
     dateLabel: data.readable_date?.trim() || "",
     timeLabel: data.readable_time?.trim() || "",
+    ...snapshot.details,
     partyLabel: data.party_label,
     snapshot,
     waiverUrl,

@@ -79,7 +79,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
         {view.snapshot.confirmedTheme ? " White backgrounds save ink while keeping your character picture and RSVP QR code." : ""}
       </p>
       <InvitationSheet
-        snapshot={agentResult.snapshot}
+        snapshot={view.snapshot}
         childName={view.childName}
         childAge={view.childAge}
         customerPhone={view.customerPhone}

@@ -43,7 +43,7 @@ export function InvitationCorrectionEditor({ bookingId, initialRequest = "", ...
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Please try again."); }
     finally { setBusy(false); lock.current = false; }
   }
-  const preview = { ...invitationSnapshotFromChoice(design?.sourceText ?? card.snapshot.sourceText, optionIndex, 0, card.snapshot.colorHint, design?.theme ?? card.snapshot.confirmedTheme), customHeadline: headline };
+  const preview = { ...invitationSnapshotFromChoice(design?.sourceText ?? card.snapshot.sourceText, optionIndex, 0, card.snapshot.colorHint, design?.theme ?? card.snapshot.confirmedTheme), details: card.snapshot.details, customHeadline: headline };
   const pictureReady = Boolean(design || (!upload.picture && !plan?.artworkQuery && card.snapshot.confirmedTheme));
   const changed = headline !== (card.snapshot.customHeadline ?? "") || optionIndex !== card.snapshot.optionIndex || Boolean(design);
   return <section className="my-6 rounded-2xl border border-indigo-200 bg-white p-5 print:hidden" aria-label="Invitation Agent corrections">

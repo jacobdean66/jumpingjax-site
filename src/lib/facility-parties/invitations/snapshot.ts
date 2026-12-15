@@ -1,3 +1,4 @@
+import { detailsSchema, type InvitationDetails } from "./details";
 import {
   clampInvitationOptionIndex,
   listInvitationOptions,
@@ -23,6 +24,7 @@ export type InvitationSnapshot = InvitationMatch & {
   colorHint: string;
   confirmedTheme?: ConfirmedInvitationTheme;
   customHeadline?: string;
+  details?: InvitationDetails;
 };
 
 export const FACILITY_INVITATION_VENUE = {
@@ -121,6 +123,8 @@ export function resolveInvitationSnapshot(input: {
 }): InvitationSnapshot {
   const snapshot = resolveBaseInvitationSnapshot(input);
   const saved = input.stored && typeof input.stored === "object" ? input.stored as Record<string, unknown> : {};
+  const details = detailsSchema.safeParse(saved.details);
+  snapshot.details = details.success ? details.data : undefined;
   const headline = invitationHeadlineSchema.safeParse(saved.customHeadline);
   if (headline.success) snapshot.customHeadline = headline.data;
   return snapshot;

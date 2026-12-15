@@ -1,6 +1,7 @@
+import type { InvitationDetails } from "./details";
 import { FACILITY_INVITATION_VENUE } from "./snapshot";
 
-export type InvitationCopyInput = {
+export type InvitationCopyInput = Omit<InvitationDetails, "childName" | "childAge" | "customerPhone" | "dateLabel" | "timeLabel"> & {
   childName?: string | null;
   childAge?: string | null;
   customerPhone?: string | null;
@@ -63,7 +64,7 @@ export function buildInvitationCopy(input: InvitationCopyInput): InvitationCopy 
       : `Celebrate with ${childName}!`),
     dateLabel: clean(input.dateLabel) || "Date coming soon",
     timeLabel: clean(input.timeLabel) || "Time coming soon",
-    venueLine: `${FACILITY_INVITATION_VENUE.name} - ${FACILITY_INVITATION_VENUE.address} - ${FACILITY_INVITATION_VENUE.phone}`,
+    venueLine: [input.venueName ?? FACILITY_INVITATION_VENUE.name, input.address ?? FACILITY_INVITATION_VENUE.address, input.venuePhone ?? FACILITY_INVITATION_VENUE.phone].filter(Boolean).join(" - "),
     customerPhone: clean(input.customerPhone),
   };
 }
@@ -77,12 +78,12 @@ export function buildInvitationEmailDraft(input: InvitationCopyInput): {
     ? `${copy.childName}'s ${copy.ageLabel} birthday`
     : `${copy.childName}'s birthday`;
   const lines = [
-    `You're invited to celebrate ${birthday} at Jumping Jax!`,
+    `You're invited to celebrate ${birthday} at ${input.venueName ?? "Jumping Jax"}!`,
     "",
     `Date: ${copy.dateLabel}`,
     `Time: ${copy.timeLabel}`,
     `Location: ${copy.venueLine}`,
-    copy.customerPhone ? `Party contact: ${copy.customerPhone}` : null,
+    copy.customerPhone ? `${input.contactLabel ?? "Party contact"}: ${copy.customerPhone}` : null,
     "",
     input.invitationUrl ? `View the invitation: ${clean(input.invitationUrl)}` : null,
     input.printableUrl ? `Download or print invitations: ${clean(input.printableUrl)}` : null,
@@ -93,7 +94,7 @@ export function buildInvitationEmailDraft(input: InvitationCopyInput): {
   ].filter((line): line is string => line !== null);
 
   return {
-    subject: `You're invited: ${birthday} at Jumping Jax`,
+    subject: `You're invited: ${birthday} at ${input.venueName ?? "Jumping Jax"}`,
     body: lines.join("\n"),
   };
 }
@@ -109,7 +110,7 @@ export function buildCustomerInvitationEmailSection(
     `Date: ${copy.dateLabel}`,
     `Time: ${copy.timeLabel}`,
     `Location: ${copy.venueLine}`,
-    copy.customerPhone ? `Party contact: ${copy.customerPhone}` : "",
+    copy.customerPhone ? `${input.contactLabel ?? "Party contact"}: ${copy.customerPhone}` : "",
     input.invitationUrl ? `View and share invitation: ${clean(input.invitationUrl)}` : "",
     input.printableUrl ? `Printable invitations: ${clean(input.printableUrl)}` : "",
     input.waiverUrl ? `Guest check-in and waiver: ${clean(input.waiverUrl)}` : "",

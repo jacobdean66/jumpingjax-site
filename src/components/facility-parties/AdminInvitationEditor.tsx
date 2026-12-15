@@ -6,10 +6,10 @@ import { useInvitationPicture } from "./useInvitationPicture";
 import { InvitationThemeSearch } from "./InvitationThemeSearch";
 import { PartyInvitationCard } from "./PartyInvitationCard";
 import type { ThemeDesign } from "@/lib/facility-parties/invitations/theme-search";
-import { invitationSnapshotFromChoice } from "@/lib/facility-parties/invitations/snapshot";
+import { invitationSnapshotFromChoice, type InvitationSnapshot } from "@/lib/facility-parties/invitations/snapshot";
 
 export function AdminInvitationEditor(props: {
-  bookingId: string; themeText: string; childName: string; childAge: string;
+  snapshot?: InvitationSnapshot; bookingId: string; themeText: string; childName: string; childAge: string;
   customerPhone: string; dateLabel: string; timeLabel: string; waiverUrl: string;
 }) {
   const router = useRouter();
@@ -43,7 +43,7 @@ export function AdminInvitationEditor(props: {
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         {["Spotlight", "Portrait", "Banner"].map((label, index) => <div key={label} className="min-w-0">
           <label className="mb-2 flex items-center gap-2 font-bold text-slate-950"><input type="radio" name="invitation-layout" checked={optionIndex === index} disabled={busy} onChange={() => setOptionIndex(index)} />{label}</label>
-          <PartyInvitationCard {...props} snapshot={invitationSnapshotFromChoice(design.sourceText, index, 0, "", design.theme)} />
+          <PartyInvitationCard {...props} snapshot={{ ...invitationSnapshotFromChoice(design.sourceText, index, 0, "", design.theme), details: props.snapshot?.details, customHeadline: props.snapshot?.customHeadline }} />
         </div>)}
       </div>
       <button type="button" onClick={() => void save()} disabled={busy} className="mt-4 rounded-xl bg-sky-700 px-5 py-3 font-black text-white disabled:opacity-50">{busy ? "Saving invitation…" : "Save invitations to this party"}</button>
