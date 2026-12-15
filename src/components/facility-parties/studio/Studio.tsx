@@ -22,7 +22,13 @@ import { cutout, exportCard, template, download } from "./files";
 import { readThemeResponse } from "@/lib/facility-parties/invitations/theme-response";
 import "./studio.css";
 
-type Props = PartyInvitationCardProps & { bookingId: string; revision: string };
+type Props = PartyInvitationCardProps & {
+  bookingId: string;
+  revision: string;
+  selection?: ThemeDesign | null;
+  optionIndex?: number;
+  onSaved?: () => void;
+};
 type Frame = { p: Project; picture?: ThemeDesign };
 type Point = [number, number];
 const clamp = (v: number, min: number, max: number) =>
@@ -66,6 +72,7 @@ function initial(props: Props) {
 export default function Studio(props: Props) {
   const modal = useRef<HTMLDialogElement>(null);
   const router = useRouter();
+  const [lastSelection, setLastSelection] = useState<ThemeDesign | null>(null);
   const [history, setHistory] = useState<Frame[]>(() => [
     { p: initial(props) },
   ]);
@@ -169,7 +176,7 @@ export default function Studio(props: Props) {
         ? {
             confirmationToken: picture.confirmationToken,
             sourceText: picture.sourceText,
-            optionIndex: 0,
+            optionIndex: props.optionIndex ?? props.snapshot.optionIndex,
             expectedRevision: props.revision,
             studio: p,
           }
@@ -191,6 +198,7 @@ export default function Studio(props: Props) {
     );
     await readThemeResponse(response);
     modal.current?.close();
+    props.onSaved?.();
     say(
       clear
         ? "Standard layout restored."
@@ -226,6 +234,24 @@ export default function Studio(props: Props) {
     }
     input.clear();
   }
+  // Accept a new confirmation once, keeping the other layers and the undo stack.
+  const selection = props.selection ?? null;
+  if (selection !== lastSelection) {
+    setLastSelection(selection);
+    if (selection) {
+      applyPhoto(selection);
+      label(selection.sourceText);
+      show(false);
+      magnify(1);
+    } else if (lastSelection) {
+      setHistory(history.map(frame => frame.picture === lastSelection ? { p: frame.p } : frame));
+      label(props.snapshot.sourceText || "Birthday");
+    }
+  }
+  useEffect(() => {
+    if (selection && !modal.current?.open) modal.current?.showModal();
+  }, [selection]);
+
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<{
     start: Point;
@@ -1011,7 +1037,7 @@ export default function Studio(props: Props) {
     <>
       <button
         type="button"
-        className="mb-3 mr-3 rounded-xl bg-indigo-700 px-5 py-3 font-bold text-white"
+        className={selection || !needs ? "mt-3 min-h-12 w-full rounded-xl bg-indigo-700 px-4 py-3 font-bold text-white hover:bg-indigo-800" : "mt-3 min-h-11 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-slate-700"}
         onClick={() => {
           modal.current?.showModal();
           say("");

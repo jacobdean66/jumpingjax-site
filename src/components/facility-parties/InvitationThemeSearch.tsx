@@ -117,13 +117,13 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
   const shown = selected ? [selected] : result?.candidates ?? [];
   return (
     <section className="mt-3 rounded-xl border border-cyan-300/30 bg-[#071326] p-4" aria-label="Find your invitation theme">
-      <p className="text-sm text-slate-200">Find a show, character, movie, game, team, or any party theme. Check the picture before we make your invitations.</p>
+      <p className="text-sm text-slate-200">Search for a theme or add your own picture.</p>
       {uploadInput ? <div className="mt-3 rounded-xl border border-dashed border-cyan-300 p-4 text-white"
         onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (!busy) uploadInput.choose(event.dataTransfer.files[0]); }}>
         {!query.trim() ? <p>Enter your party theme above to continue.</p> : null}
         <input hidden ref={picker} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { if (!busy) uploadInput.choose(event.target.files?.[0]); event.target.value = ""; }} />
         <button type="button" className={button} disabled={!!busy} onClick={() => picker.current?.click()}>{picture ? "Replace picture" : "+ Add picture"}</button>
-        <p className="mt-2 text-sm">Choose, drop or paste a picture in the theme box. JPG, PNG or WebP up to 4 MB.</p>
+        <p className="mt-2 text-sm">Drop or paste a JPG, PNG or WebP up to 4 MB.</p>
         {uploadInput.error ? <p role="alert" className="text-rose-200">{uploadInput.error}</p> : null}
         {picture ? <>
           <img key={picture.url} className="my-3 h-48 w-full rounded-lg bg-white object-contain" src={picture.url} alt={uploadInput.inspire ? "Design reference" : "Your invitation picture"} onError={() => { uploadInput.clear(); setError("This picture could not be opened."); }} />
@@ -140,9 +140,9 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
           {uploadInput.inspire && !busy ? <InvitationInspiration key={picture.url} input={uploadInput} theme={query} onConfirmed={onConfirmed} /> : null}
         </> : null}
       </div> : null}
-      {!picture && !result && !selected ? <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || query.trim().length < 2} onClick={() => void search()}>Search themes and characters</button> : null}
+      {!picture && !result && !selected ? <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || query.trim().length < 2} onClick={() => void search()}>Search theme pictures</button> : null}
       <div aria-live="polite">
-        {busy ? <p className="mt-3 text-sm font-bold text-cyan-100">{busy === "search" ? slow ? "This search is taking longer. The supervisor is checking saved artwork; the search will stop if it cannot finish." : "Finding matching themes and pictures…" : "Saving your chosen picture and making your invitation…"}</p> : null}
+        {busy ? <p className="mt-3 text-sm font-bold text-cyan-100">{busy === "search" ? slow ? "This search is taking longer. The supervisor is checking saved artwork; the search will stop if it cannot finish." : "Finding matching themes and pictures…" : "Preparing your picture…"}</p> : null}
         {busy ? <button type="button" className="mt-2 text-sm font-bold text-cyan-200 underline" onClick={() => { sequence.current += 1; pending.current?.abort(); setBusy(null); setSlow(false); }}>Cancel {busy === "search" ? "search" : "confirmation"}</button> : null}
         {error ? <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p> : null}
         {!picture && result ? <p className="mt-4 font-bold text-white">{selected ? "Is this the right character or theme?" : result.candidates.length ? "Which picture matches the theme you want? Select a picture to check it, or add details below." : result.question}</p> : null}

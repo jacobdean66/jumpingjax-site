@@ -1,4 +1,6 @@
-import { EditInvitationButton, InvitationDetailsEditor } from "@/components/facility-parties/InvitationDetailsEditor";
+import "./invitations.css";
+import { CalendarDays } from "lucide-react";
+import { AdminMotionToggle } from "@/app/admin/AdminExperience";
 import { invitationRevision } from "@/lib/facility-parties/invitations/admin-save";
 import type { InvitationDetails } from "@/lib/facility-parties/invitations/details";
 import Link from "next/link";
@@ -191,30 +193,34 @@ export default async function FacilityInvitationsPage({
   agentResult.snapshot.customHeadline = storedSnapshot.customHeadline;
   const correction = correctionRequestSchema.safeParse({ message: resolvedSearch?.correction });
 
-  const editor = <InvitationDetailsEditor key={data.id} initiallyOpen={resolvedSearch?.edit === "details"} bookingId={data.id} revision={revision} snapshot={storedSnapshot} {...original} waiverUrl={waiverUrl}>
-    {needsNewPicture && <p role="alert" className="rounded-xl bg-amber-50 p-4 font-bold text-amber-950">The saved picture needs confirmation for this theme. You can edit the details now. Choose a picture below before printing or sharing.</p>}
-    <AdminInvitationEditor key={JSON.stringify([data.id, resolvedSearch?.theme])} bookingId={data.id} initialRequest={correction.success ? correction.data.message : ""} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0, 160)) || clean(data.party_theme)} {...display} snapshot={storedSnapshot} waiverUrl={waiverUrl} />
-    {!needsNewPicture && !invitationNeedsArtworkConfirmation(storedSnapshot) && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
-      <h2 className="text-xl font-black text-slate-950">Saved invitation</h2>
-      <EditInvitationButton />
-    </div>}
-  </InvitationDetailsEditor>;
-  if (needsNewPicture || invitationNeedsArtworkConfirmation(agentResult.snapshot)) return <AdminShell><AdminHeader eyebrow="Facility Invitations" title={`${clean(data.child_name) || "Birthday"} invitations`} /><AdminNav token="" role={auth.role} active="facility" />{editor}<Link href={`/admin/facility#booking-${encodeURIComponent(data.id)}`} className="font-bold text-sky-700 underline">Back to party</Link></AdminShell>;
+  const editor = <div className="invite-home mx-auto max-w-3xl print:hidden">
+    <div className="flex items-center justify-between gap-2 text-sm font-bold text-sky-800">
+      <Link className="inline-flex min-h-11 items-center gap-2" href="/admin/front-desk/invitations"><span aria-hidden>←</span> Invitations</Link>
+      <Link className="inline-flex min-h-11 items-center" href={`/admin/facility#booking-${encodeURIComponent(data.id)}`}>View party</Link>
+    </div>
+    <div className="mb-5 mt-3">
+      <h1 className="text-3xl font-black tracking-tight break-words text-slate-950">{display.childName}</h1>
+      <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-600"><CalendarDays size={16} aria-hidden/>{[display.dateLabel,display.timeLabel].filter(Boolean).join(" · ")}</p>
+    </div>
+    {needsNewPicture && <p role="alert" className="mb-4 border-l-2 border-amber-500 pl-3 text-sm text-slate-700">Choose a new picture to match the party theme.</p>}
+    <AdminInvitationEditor key={JSON.stringify([data.id,resolvedSearch?.theme])} bookingId={data.id} revision={revision}
+      initiallyOpen={resolvedSearch?.edit==="details"} startSearch={Boolean(resolvedSearch?.theme || needsNewPicture)}
+      initialRequest={correction.success ? correction.data.message : ""} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0,160)) || clean(data.party_theme)}
+      {...original} snapshot={storedSnapshot} waiverUrl={waiverUrl} />
+  </div>;
+  const menu = <details className="mx-auto mt-5 max-w-3xl text-sm print:hidden">
+    <summary className="cursor-pointer py-3 font-bold text-slate-700">Dashboard menu</summary>
+    <AdminMotionToggle />
+    <AdminNav token="" role={auth.role} active="facility" />
+  </details>;
+  if (needsNewPicture || invitationNeedsArtworkConfirmation(agentResult.snapshot)) return <AdminShell>{editor}{menu}</AdminShell>;
 
   return (
     <AdminShell>
-      <AdminHeader
-        eyebrow="Facility Invitations"
-        title={`${clean(data.child_name) || "Birthday"} invitations`}
-      >
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/api/facility/invitations/${encodeURIComponent(data.id)}/editable`}
-            download
-            className="rounded-full bg-sky-600 px-4 py-2 text-sm font-black text-white hover:bg-sky-700"
-          >
-            Download editable invitations
-          </Link>
+      {editor}
+      <section className="invite-actions mx-auto mt-5 max-w-3xl print:hidden">
+        <h2 className="mb-3 text-lg font-bold text-slate-950">Saved invitation</h2>
+        <div className="invite-print-row grid grid-cols-2 gap-2 sm:grid-cols-3">
           <PrintButton
             label="Print invitations"
             invitation={{
@@ -244,6 +250,11 @@ export default async function FacilityInvitationsPage({
           >
             4-up sheet
           </InvitationAgentLink>
+        </div>
+        <details className="mt-2">
+          <summary className="cursor-pointer py-3 text-sm font-bold text-sky-800">{emailHref ? "Download, email & guest list" : "Download & guest list"}</summary>
+          <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/api/facility/invitations/${encodeURIComponent(data.id)}/editable`} download className="rounded-full bg-sky-700 px-4 py-2 text-sm font-bold text-white">Download editable invitations</Link>
           {emailHref ? (
             <InvitationAgentLink
               href={emailHref}
@@ -261,18 +272,9 @@ export default async function FacilityInvitationsPage({
           >
             Guest list
           </Link>
-          <Link
-            href={`/admin/facility#booking-${encodeURIComponent(data.id)}`}
-            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-black text-slate-700 hover:bg-slate-50"
-          >
-            Back to facility
-          </Link>
-        </div>
-      </AdminHeader>
-      <AdminNav token="" role={auth.role} active="facility" />
-
-      {editor}
-
+          </div>
+        </details>
+      </section>
       <style>{`
         @media print {
           @page {
@@ -282,8 +284,8 @@ export default async function FacilityInvitationsPage({
         }
       `}</style>
 
-      <section className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 print:hidden">
-        <div className="grid gap-3 text-sm font-semibold text-slate-700 sm:grid-cols-2 lg:grid-cols-6">
+      <details className="mx-auto max-w-3xl print:hidden"><summary className="cursor-pointer py-3 text-sm font-bold text-slate-700">Delivery and party information</summary>
+        <div className="grid gap-3 text-sm font-semibold text-slate-700 sm:grid-cols-3">
           <p>
             <span className="block text-xs font-black uppercase text-slate-500">
               Customer
@@ -306,7 +308,7 @@ export default async function FacilityInvitationsPage({
             <span className="block text-xs font-black uppercase text-slate-500">
               Design
             </span>
-            {storedSnapshot.confirmedTheme ? ['Spotlight', 'Portrait', 'Banner'][storedSnapshot.optionIndex % 3] : invitationTemplateLabel(templateId)}
+            {storedSnapshot.studio ? "Custom design" : storedSnapshot.confirmedTheme ? ['Spotlight', 'Portrait', 'Banner'][storedSnapshot.optionIndex % 3] : invitationTemplateLabel(templateId)}
           </p>
           <p>
             <span className="block text-xs font-black uppercase text-slate-500">
@@ -334,7 +336,7 @@ export default async function FacilityInvitationsPage({
             Customer asked to pick these up at the office when they pay the deposit.
           </p>
         ) : null}
-      </section>
+      </details>
 
       <section className={layout === "single" ? "mx-auto mt-6 max-w-xl print:mt-0" : "mt-6 print:mt-0"}>
         {layout === "single" ? (
@@ -354,6 +356,7 @@ export default async function FacilityInvitationsPage({
           />
         )}
       </section>
+      {menu}
     </AdminShell>
   );
 }
