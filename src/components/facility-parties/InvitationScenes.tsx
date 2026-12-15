@@ -7,6 +7,7 @@ import type {
 } from "@/lib/facility-parties/invitations/theme-search";
 import { pictureReference, useInvitationPicture } from "./useInvitationPicture";
 import { InvitationThemeSearch } from "./InvitationThemeSearch";
+import {library,type SavedDesign} from "./studio/DesignLibrary";
 import { postArtwork } from "./InvitationInspiration";
 
 type Art = { path: string; label: string; design?: ThemeDesign };
@@ -71,11 +72,13 @@ function Picker({
 
 export function InvitationScenes({
   source,
+  restored,
   childAge,
   bookingId,
   onUse,
 }: {
   source: Art;
+  restored?:SavedDesign;
   childAge: string;
   bookingId: string;
   onUse: (d: ThemeDesign) => void;
@@ -92,6 +95,18 @@ export function InvitationScenes({
   const [seen, setSeen] = useState(source.path);
   const pending = useRef<AbortController | null>(null);
 
+  const panel=useRef<HTMLDetailsElement>(null);
+  const [opened,markOpened]=useState<SavedDesign>();
+  if(restored?.picture&&restored!==opened){
+   markOpened(restored);setSeen(source.path);
+   const item=artOf(restored.picture);
+   const recovered={...blank(),history:[item],cinematic:restored.meta.cinematic,hideAge:!!restored.meta.hiddenAge,age:restored.meta.hiddenAge?.toString(),previous:restored.meta.ideas??[]};
+   if(restored.sources&&restored.sources.length>1){
+    setTracks(restored.sources.map(d=>({...blank(),history:[artOf(d)]})));setMix(recovered);select(3);
+   }else{setTracks([recovered]);setMix(blank());select(0)}
+   pick(false);setError("");
+  }
+  useEffect(()=>{if(restored&&panel.current){panel.current.open=true;panel.current.scrollIntoView({block:"start"})}},[restored]);
   const allIdeas = useRef(new Set<string>());
   const combining = index === 3;
   const active = combining ? mix : tracks[index];
@@ -116,7 +131,7 @@ export function InvitationScenes({
     });
   }
   // External designer changes start a new first theme unless already selected from this workspace.
-  if (source.path !== seen) {
+  if ((!restored||restored===opened)&&source.path !== seen) {
     setSeen(source.path);
     if (![...tracks, mix].some((t) => latest(t)?.path === source.path)) {
       setTracks([
@@ -142,6 +157,11 @@ export function InvitationScenes({
       setTracks(tracks.map((t, i) => (i === index ? { ...t, ...change } : t)));
   }
   function accept(art: Art) {
+    if(art.design)void library(bookingId,{action:"store",kind:combining?"scene":"theme",picture:art.design,
+      prompt:active.concept||active.text,ideas:active.ideas,cinematic:active.cinematic,
+      hiddenAge:active.hideAge&&!missingAge?Number(age):undefined,
+      sources:(combining?parts:current?[current]:[]).map(a=>a.design??{saved:a.path})
+    }).catch(()=>setError("Accepted here, but the library backup failed. Use in designer and save."));
     update({
       ...blank(),
       preview: undefined,
@@ -257,13 +277,12 @@ export function InvitationScenes({
     }
   }
   return (
-    <details className="my-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-slate-950">
+    <details ref={panel} className="my-3 rounded-2xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-slate-950">
       <summary className="cursor-pointer py-2 font-bold text-indigo-900">
         Remix artwork · Add up to 3 themes
       </summary>
       <p className="my-2">
-        Edit each picture, then combine your favorites. Accepted versions stay
-        here while this page is open. Save your final choice in the designer.
+        Edit each picture, then combine your favorites. Find accepted artwork in the design library. Save your final choice in the designer.
       </p>
       <fieldset disabled={!!busy} className="min-w-0 space-y-3">
         <div className="grid grid-cols-3 gap-2">
