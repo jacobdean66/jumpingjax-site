@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import {FamilyNotes} from "@/components/facility-parties/FamilyNotes";
+import type {roster} from "@/lib/facility-parties/household";
+import { useMemo, useState, useEffect } from "react";
 
 import type { FacilityPartyGuest } from "@/lib/facility-parties/check-in";
 
@@ -29,6 +31,25 @@ export function FacilityPartyGuestListClient({
   const [guests, setGuests] = useState(initialGuests);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [rosterData,setRoster]=useState<ReturnType<typeof roster>>();
+  const [offline,setOffline]=useState(false);
+  useEffect(()=>{
+   if(pendingId)return;
+   const ctrl=new AbortController();
+   let timer:number;
+   async function load(){
+   try{
+    const res=await fetch("/api/admin/facility/"+encodeURIComponent(bookingId)+"/guest-list",{cache:"no-store",signal:ctrl.signal});
+    if(!res.ok)throw Error();
+    const data=await res.json();
+    if(!ctrl.signal.aborted){setRoster(data);setGuests(data.confirmed);setOffline(false)}
+   }catch{if(!ctrl.signal.aborted)setOffline(true)}
+   if(!ctrl.signal.aborted)timer=window.setTimeout(load,15000)
+   }
+   void load();
+   return ()=>{ctrl.abort();clearTimeout(timer)}
+  },[bookingId,pendingId]);
 
   const checkedInCount = useMemo(
     () => guests.filter((guest) => Boolean(guest.checkedInAt)).length,
@@ -73,12 +94,18 @@ export function FacilityPartyGuestListClient({
 
   return (
     <section className="mt-6 space-y-4">
+      {offline&&<p role="alert">Live updates paused. Retrying…</p>}
+      {rosterData&&<>
+       <FamilyNotes notes={rosterData.notes}/>
+       {rosterData.pending.length>0&&<div className="rounded-2xl bg-white p-4"><h2 className="font-bold">Awaiting waiver · {rosterData.pending.length}</h2>
+       {rosterData.pending.map(({id,person:p})=><p key={id}>{p.first} {p.last} · {p.role}</p>)}</div>}
+      </>}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-2xl font-black text-slate-950">Guest list</h2>
             <p className="mt-1 text-sm font-semibold text-slate-600">
-              {checkedInCount} of {guests.length} guests marked here.
+              {checkedInCount} of {guests.length+(rosterData?.pending.length??0)} guests marked here.
             </p>
           </div>
           <p className="rounded-full bg-cyan-50 px-4 py-2 text-sm font-black text-cyan-950">

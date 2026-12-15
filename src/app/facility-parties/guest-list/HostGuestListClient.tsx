@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import {FamilyNotes} from "@/components/facility-parties/FamilyNotes";
 import { PartyGuestList } from "../../facility-party-check-in/PartyGuestList";
 import type { PublicFacilityParty } from "@/lib/facility-parties/check-in";
 import { FACILITY_INVITATION_VENUE as venue } from "@/lib/facility-parties/invitations/snapshot";
@@ -194,6 +195,7 @@ export function HostGuestListClient({
               {host.pending && (
                 <p>Guests can RSVP once the party is confirmed.</p>
               )}
+              <FamilyNotes notes={host.notes??[]}/>
               <PartyGuestList party={party} />
             </section>
             {children}

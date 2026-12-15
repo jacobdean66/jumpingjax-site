@@ -1,5 +1,6 @@
 "use client";
 
+import {FamilyReply} from "./FamilyReply";
 import Link from "next/link";
 import { PartyGuestList } from "./PartyGuestList";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
@@ -193,6 +194,7 @@ export function PartyCheckInClient({
               <button type="button" aria-pressed={!atFacility} onClick={() => setAtFacility(false)} className={`rounded-2xl border-2 p-4 text-left font-black ${!atFacility ? "border-cyan-700 bg-cyan-100" : "border-slate-200 bg-white"}`}>I’m coming — RSVP</button>
               <button type="button" aria-pressed={atFacility} onClick={() => setAtFacility(true)} className={`rounded-2xl border-2 p-4 text-left font-black ${atFacility ? "border-emerald-700 bg-emerald-100" : "border-slate-200 bg-white"}`}>I’m here — check in</button>
             </fieldset> : <p className="mb-6 text-lg font-bold text-cyan-900">RSVP to let the host know you’re coming.</p>}
+            {party&&!atFacility&&<FamilyReply booking={bookingId} onUpdate={()=>void refreshParty(true)}/>}
             <h2 id="waiver-question" className="text-2xl font-black">Do you already have a valid Jumping Jax waiver?</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <button
