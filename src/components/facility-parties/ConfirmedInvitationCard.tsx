@@ -1,7 +1,8 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { birthdayLine } from "@/lib/facility-parties/invitations/details";
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { invitationPalette } from "@/lib/facility-parties/invitations/invitation-palette";
 import type { PartyInvitationCardProps } from './PartyInvitationCard';
 import { FACILITY_INVITATION_VENUE } from '@/lib/facility-parties/invitations/snapshot';
 import { InvitationQr } from './InvitationQr';
@@ -13,7 +14,15 @@ export function ConfirmedInvitationCard({ snapshot, childName, childAge, custome
   const details = snapshot.details;
   const theme = snapshot.confirmedTheme!;
   const variant = snapshot.optionIndex % 3;
-  return <article className={styles.frame} data-confirmed-theme-id={theme.id} data-confirmed-layout={['spotlight','portrait','banner'][variant]} data-sheet-mode={sheetMode ? 'true' : undefined}>
+  const palette = invitationPalette(theme.inspiration);
+  const colors = palette && {
+    "--party-primary": palette.primary,
+    "--party-secondary": palette.secondary,
+    "--party-ink": palette.ink,
+    "--party-paper": palette.paper,
+    "--party-wash": palette.wash,
+  } as CSSProperties;
+  return <article className={styles.frame} data-confirmed-theme-id={theme.id} data-confirmed-layout={['spotlight','portrait','banner'][variant]} data-sheet-mode={sheetMode ? 'true' : undefined} data-inspiration={palette && theme.inspiration?.pattern} style={colors}>
     <div className={[styles.card, styles[['spotlight','portrait','banner'][variant]], sheetMode ? styles.sheet : ''].join(' ')}>
       <div className={styles.heading}>
         <img src="/logo.png" alt="Jumping Jax" className={styles.logo} />

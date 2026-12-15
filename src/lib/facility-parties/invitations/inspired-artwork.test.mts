@@ -1,0 +1,117 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import sharp from "sharp";
+import { inspirationRequest, inspiredArtwork } from "./inspired-artwork";
+import { confirmInvitationTheme } from "./theme-search-service";
+import { readConfirmedTheme, readThemeSelection } from "./theme-token";
+import { approveCatalogTheme } from "./theme-asset-catalog";
+import { invitationSnapshotFromChoice } from "./snapshot";
+
+const makeImage = (background: string) =>
+  sharp({ create: { width: 320, height: 320, channels: 3, background } }).jpeg().toBuffer();
+const jpeg = (bytes: Buffer) => "data:image/jpeg;base64," + bytes.toString("base64");
+
+test("combine a pasted picture, theme and instructions, then require a signed preview before saving", async context => {
+  const env = {
+    ADMIN_SESSION_SECRET: "test-invitation-session-secret-at-least-32-characters",
+    INVITATION_THEME_TOKEN_SECRET: "test-invitation-theme-key-at-least-32-characters",
+    NEXT_PUBLIC_SUPABASE_URL: "https://inspiration-test.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "test", REPLICATE_API_TOKEN: "test", IMAGE_PROVIDER: "replicate",
+    AGENT_ALLOW_PROCESS_LOCAL_PROTECTION: "1", VERCEL: "", VERCEL_ENV: "",
+  };
+  const saved = new Map(Object.keys(env).map(key => [key, process.env[key]]));
+  Object.assign(process.env, env);
+  context.after(() => saved.forEach((value, key) => {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }));
+
+  const reference = jpeg(await makeImage("#8800cc"));
+  const artwork = await makeImage("#00ff00");
+  const brief = { theme: "Fortnite", description: "Use a llama with comic bursts", reference };
+  const generate = inspirationRequest.parse({ ...brief, action: "generate", requestId: randomUUID() });
+  assert.equal(inspirationRequest.safeParse({ ...generate, description: " " }).success, false);
+  assert.equal(inspirationRequest.safeParse({ ...generate, reference: "https://example.com/image.jpg" }).success, false);
+  let starts = 0, polls = 0, approvals = 0;
+  let output: string | null = null;
+  let stored: Buffer | undefined;
+  let asset: Record<string, unknown> | undefined;
+  context.mock.method(globalThis, "fetch", async (source: string | Request, init?: RequestInit) => {
+    const req = new Request(source, init);
+    const url = new URL(req.url);
+    if (url.hostname === "api.replicate.com") {
+      if (req.method === "POST") {
+        starts++;
+        const { input } = await req.json();
+        assert.match(input.input_image, /^data:image\/jpeg;base64,/);
+        assert.match(input.prompt, /Fortnite/);
+        assert.ok(input.prompt.includes(brief.description));
+        return Response.json({ id: "job1", status: "starting" });
+      }
+      assert.equal(url.pathname, "/v1/predictions/job1");
+      polls++;
+      return Response.json({ id: "job1", status: output ? "succeeded" : "processing", output });
+    }
+    assert.equal(url.hostname, "inspiration-test.supabase.co");
+    if (url.pathname.startsWith("/storage/v1/object/")) {
+      if (req.method === "POST") {
+        stored = Buffer.from(await req.arrayBuffer());
+        return Response.json({ Key: "test.png" });
+      }
+      return new Response(stored, { headers: { "content-type": "image/png" } });
+    }
+    assert.equal(url.pathname, "/rest/v1/invitation_theme_assets");
+    if (req.method === "POST") {
+      asset = await req.json();
+      return new Response(null, { status: 201 });
+    }
+    if (req.method === "PATCH") approvals++;
+    return Response.json(asset);
+  });
+
+  const staff = "staff1";
+  const first = await inspiredArtwork(generate, staff);
+  assert.equal(first.status, 202);
+  assert.deepEqual(await inspiredArtwork(generate, staff), first);
+  assert.equal(starts, 1);
+  const { ticket } = first.body as { ticket: string };
+  const status = { action: "status" as const, ticket };
+  assert.equal((await inspiredArtwork(status, "staff2")).status, 400);
+  assert.equal((await inspiredArtwork({ ...status, ticket: ticket + "x" }, staff)).status, 400);
+  assert.equal(polls, 0);
+  assert.equal((await inspiredArtwork(status, staff)).status, 202);
+  output = "https://example.com/untrusted.jpg";
+  await assert.rejects(inspiredArtwork(status, staff), /invalid_image_host/);
+  assert.equal(stored, undefined);
+  output = "https://images.replicate.delivery/signed/result.jpg";
+  const generated = await inspiredArtwork(status, staff, async url => {
+    assert.equal(url, output);
+    return makeImage("#FF0000");
+  });
+  assert.equal(generated.status, 200);
+  assert.equal(approvals, 0);
+  assert.equal(asset?.approval_status, "pending");
+  assert.ok(!JSON.stringify(asset).includes(brief.description));
+  const { candidate } = generated.body as { candidate: { selectionToken: string } };
+  const selection = readThemeSelection(candidate.selectionToken);
+  assert.equal(selection?.candidate.label, brief.theme);
+  assert.equal(selection?.candidate.inspiration?.pattern, "burst");
+  assert.match(selection?.candidate.inspiration?.primary ?? "", /^#8[78]0[01]C/);
+  const design = await confirmInvitationTheme({ selectionToken: candidate.selectionToken, confirmed: true },
+    { persist: (_url, choice) => approveCatalogTheme(choice) });
+  assert.equal(approvals, 1);
+  const theme = readConfirmedTheme(design.confirmationToken, brief.theme);
+  assert.ok(theme);
+  for (const index of [0, 1, 2]) {
+    const snapshot = invitationSnapshotFromChoice(brief.theme, index, 0, "", theme);
+    assert.deepEqual(snapshot.confirmedTheme?.inspiration, selection?.candidate.inspiration);
+  }
+
+  const styled = await inspiredArtwork({ ...brief, action: "style", artwork: jpeg(artwork) }, staff);
+  assert.equal(styled.status, 200);
+  assert.equal(starts, 1);
+  const [red, green, blue] = await sharp(stored).resize(1, 1).raw().toBuffer();
+  assert.ok(green > 250 && red < 5 && blue < 5, "the second picture is displayed instead of the purple reference");
+  assert.equal(approvals, 1);
+});

@@ -35,9 +35,9 @@ export async function stageCatalogTheme(candidate: ThemeCandidate): Promise<Them
   return registerArtwork(candidate, imagePath, false);
 }
 
-export function registerUpload(label: string, imagePath: string) {
+export function registerUpload(label: string, imagePath: string, inspiration?: ThemeCandidate["inspiration"]) {
   const url = 'https://jumpingjaxllc.com' + imagePath;
-  return registerArtwork({ id: 'upload', label, description: 'Uploaded invitation picture', imageUrl: url, sourceUrl: url }, imagePath, true);
+  return registerArtwork({ id: 'upload', label, inspiration, description: inspiration ? 'Custom invitation artwork' : 'Uploaded invitation picture', imageUrl: url, sourceUrl: url }, imagePath, true);
 }
 
 async function registerArtwork(candidate: ThemeCandidate, imagePath: string, upload: boolean): Promise<ThemeCandidate> {

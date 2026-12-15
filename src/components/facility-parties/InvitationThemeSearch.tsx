@@ -5,6 +5,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { useInvitationPicture } from "./useInvitationPicture";
+import { InvitationInspiration } from "./InvitationInspiration";
 import type { ThemeDesign, ThemeSearchCandidate, ThemeSearchResult } from "@/lib/facility-parties/invitations/theme-search";
 import { readThemeResponse } from "@/lib/facility-parties/invitations/theme-response";
 
@@ -106,9 +107,9 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
   }
 
   if (design) return (
-    <div className="mt-3 rounded-xl border border-emerald-300/40 bg-emerald-950/30 p-4" data-theme-confirmed="true">
+    <div className="mt-3 rounded-xl border border-emerald-300/40 bg-emerald-950 p-4" data-theme-confirmed="true">
       <p className="text-sm font-bold text-emerald-100">Confirmed theme: {design.theme.label}</p>
-      <p className="mt-1 text-sm text-slate-200">Your invitations will use the picture you chose.</p>
+      <p className="mt-1 text-sm text-slate-200">{design.theme.inspiration ? "Review the artwork and matching colors below before saving." : "Your invitations will use the picture you chose."}</p>
       <button type="button" className="mt-3 text-sm font-bold text-cyan-200 underline" onClick={onClear}>Change character or theme</button>
     </div>
   );
@@ -119,15 +120,24 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
       <p className="text-sm text-slate-200">Find a show, character, movie, game, team, or any party theme. Check the picture before we make your invitations.</p>
       {uploadInput ? <div className="mt-3 rounded-xl border border-dashed border-cyan-300 p-4 text-white"
         onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (!busy) uploadInput.choose(event.dataTransfer.files[0]); }}>
-        {!query.trim() ? <p>Enter a party theme above first.</p> : null}
+        {!query.trim() ? <p>Enter your party theme above to continue.</p> : null}
         <input hidden ref={picker} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { if (!busy) uploadInput.choose(event.target.files?.[0]); event.target.value = ""; }} />
-        <button type="button" className={button} disabled={!!busy || !query.trim()} onClick={() => picker.current?.click()}>{picture ? "Replace picture" : "+ Add picture"}</button>
-        <p className="mt-2 text-sm">Choose, drop or paste a picture in the theme box. JPG, PNG or WebP up to 4 MB. The whole picture will appear on the invitation.</p>
+        <button type="button" className={button} disabled={!!busy} onClick={() => picker.current?.click()}>{picture ? "Replace picture" : "+ Add picture"}</button>
+        <p className="mt-2 text-sm">Choose, drop or paste a picture in the theme box. JPG, PNG or WebP up to 4 MB.</p>
         {uploadInput.error ? <p role="alert" className="text-rose-200">{uploadInput.error}</p> : null}
         {picture ? <>
-          <img className="my-3 h-56 w-full rounded-lg bg-white object-contain" src={picture.url} alt="Your invitation picture" onError={() => { uploadInput?.clear(); setError("This picture could not be opened."); }} />
-          <button type="button" className={button} disabled={!!busy || !query.trim()} onClick={() => void upload()}>Use this picture</button>
-          <button type="button" className="ml-3 underline" disabled={!!busy} onClick={() => { uploadInput?.clear(); setError(null); }}>Remove</button>
+          <img key={picture.url} className="my-3 h-48 w-full rounded-lg bg-white object-contain" src={picture.url} alt={uploadInput.inspire ? "Design reference" : "Your invitation picture"} onError={() => { uploadInput.clear(); setError("This picture could not be opened."); }} />
+          <div className="flex flex-wrap items-center gap-3">
+            {uploadInput.inspire ? <>
+              <span className="font-bold text-cyan-100">Reference picture</span>
+              <button type="button" className="text-sm underline" onClick={() => { uploadInput.setInspire(false); setError(null); }}>Back to picture options</button>
+            </> : <>
+              <button type="button" className={button} disabled={!!busy} onClick={() => { uploadInput.setInspire(true); setError(null); }}>Use as inspiration</button>
+              <button type="button" className="rounded-xl border border-white/60 px-4 py-3 text-sm font-bold disabled:opacity-50" disabled={!!busy || !query.trim()} onClick={() => void upload()}>Use this picture</button>
+            </>}
+            <button type="button" className="text-sm underline" disabled={!!busy} onClick={() => { uploadInput.clear(); setError(null); }}>Remove</button>
+          </div>
+          {uploadInput.inspire && !busy ? <InvitationInspiration key={picture.url} input={uploadInput} theme={query} onConfirmed={onConfirmed} /> : null}
         </> : null}
       </div> : null}
       {!picture && !result && !selected ? <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || query.trim().length < 2} onClick={() => void search()}>Search themes and characters</button> : null}

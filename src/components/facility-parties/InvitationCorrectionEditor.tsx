@@ -9,7 +9,7 @@ import type { ThemeDesign } from "@/lib/facility-parties/invitations/theme-searc
 import { invitationSnapshotFromChoice } from "@/lib/facility-parties/invitations/snapshot";
 import type { InvitationCorrectionPlan } from "@/lib/facility-parties/invitations/correction";
 
-export function InvitationCorrectionEditor({ bookingId, initialRequest = "", ...card }: PartyInvitationCardProps & { bookingId: string; initialRequest?: string }) {
+export function InvitationCorrectionEditor({ bookingId, initialRequest = "", onInspire, ...card }: PartyInvitationCardProps & { bookingId: string; initialRequest?: string; onInspire: (file: File, description: string) => void }) {
   const router = useRouter();
   const upload = useInvitationPicture();
   const reference = useInvitationPicture();
@@ -35,7 +35,10 @@ export function InvitationCorrectionEditor({ bookingId, initialRequest = "", ...
       if (save) { setPlan(null); reference.clear(); upload.clear(); setSaved(true); router.refresh(); }
       else {
         upload.clear();
-        if (reference.picture) upload.choose(reference.picture.file);
+        if (reference.picture) {
+          upload.choose(reference.picture.file);
+          upload.setDescription(message);
+        }
         setPlan(body.plan); setRevision(body.baseRevision); setDesign(null);
         setHeadline(body.plan.headline ?? card.snapshot.customHeadline ?? "");
         setOptionIndex(body.plan.optionIndex ?? card.snapshot.optionIndex);
@@ -59,9 +62,10 @@ export function InvitationCorrectionEditor({ bookingId, initialRequest = "", ...
     }} onChange={event => { setMessage(event.target.value); setPlan(null); setError(""); }} placeholder={'For example: Make the message friendlier, try the banner layout, and find a dinosaur picture.'} /></label>
     <p className="text-sm text-slate-600">Paste a picture here with Ctrl+V, ⌘V or Paste. The agent will see it when you ask.</p>
     {reference.error ? <p role="alert" className="text-rose-800">{reference.error}</p> : null}
-    {reference.picture ? <div className="mt-2 flex items-center gap-3 rounded-xl bg-slate-100 p-3">
+    {reference.picture ? <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl bg-slate-100 p-3">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={reference.picture.url} alt="Pasted reference" className="h-28 w-32 object-contain" />
+      <button type="button" className="rounded-xl bg-sky-800 px-4 py-3 font-bold text-white" disabled={busy} onClick={() => reference.picture && onInspire(reference.picture.file, message)}>Use as inspiration</button>
       <button type="button" disabled={busy} className="font-bold text-sky-800 underline" onClick={() => { reference.clear(); upload.clear(); setPlan(null); }}>Remove picture</button>
     </div> : null}
     <button type="button" disabled={busy || (message.trim().length < 3 && !(reference.picture && !message.trim()))} onClick={() => void request(false)} className="mt-3 rounded-xl bg-indigo-800 px-5 py-3 font-bold text-white disabled:opacity-50">{busy ? "Working…" : "Ask Invitation Agent"}</button>
