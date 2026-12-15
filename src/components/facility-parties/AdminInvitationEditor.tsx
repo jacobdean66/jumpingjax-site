@@ -47,6 +47,8 @@ export function AdminInvitationEditor(props: {
   const [changingPicture, setSearching] = useState(Boolean(props.startSearch));
   const searching = needsPicture || changingPicture;
   const savedPicture = props.snapshot.confirmedTheme?.imagePath;
+  const [reference, setReference] = useState<{path:string;label:string}>();
+  const currentArt = reference?.path ?? design?.theme.imagePath ?? savedPicture;
 
   function inspire(file: File, description: string) {
     if (!upload.choose(file)) return;
@@ -119,6 +121,7 @@ export function AdminInvitationEditor(props: {
     }
   }
   function confirmPicture(next: ThemeDesign) {
+    setReference({path:next.theme.imagePath,label:next.theme.label});
     setDesign(next);
     setOptionIndex(0);
     setSaved(false);
@@ -126,6 +129,7 @@ export function AdminInvitationEditor(props: {
   }
 
   function finish() {
+    setReference(undefined);
     setDesign(null);
     upload.clear();
     setSaved(true);
@@ -195,6 +199,8 @@ export function AdminInvitationEditor(props: {
                 key={query}
                 query={query}
                 design={null}
+                bookingId={props.bookingId}
+                reference={currentArt}
                 onConfirmed={confirmPicture}
                 onClear={() => setDesign(null)}
               />
@@ -249,6 +255,7 @@ export function AdminInvitationEditor(props: {
           selection={design}
           optionIndex={optionIndex}
           onSaved={finish}
+          onReference={setReference}
         />
         {design && !props.snapshot.studio && (
           <details className="mt-3">
@@ -330,6 +337,8 @@ export function AdminInvitationEditor(props: {
           key={props.initialRequest}
           onInspire={inspire}
           onPicture={confirmPicture}
+          artwork={currentArt}
+          artworkLabel={reference?.label ?? design?.theme.label}
         />
       </details>
     </div>

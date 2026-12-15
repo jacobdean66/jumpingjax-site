@@ -176,7 +176,9 @@ function inspectedCandidates(response: unknown, evidence: Evidence[], input: Sea
     });
     if (candidates.length === 4) break;
   }
-  return { question: candidates.length ? text(answer.question, 400) ?? "Which picture matches the theme you want?" : clarification, candidates };
+  const question = text(answer.question, 400);
+  return { question: candidates.length ? question ?? "Which picture matches the theme you want?" :
+    input.refinements.length ? "I couldn’t verify a picture matching all those details. Try a character name, add a different clue, or clear the details to see the broader theme." : clarification, candidates };
 }
 
 export async function searchThemesWithChat(input: SearchInput, dependencies: SearchDependencies, signal = AbortSignal.timeout(150000)) {

@@ -15,6 +15,7 @@ import {
 import { invitationNeedsArtworkConfirmation } from "@/lib/facility-parties/invitations/artwork-policy";
 import type { ThemeDesign } from "@/lib/facility-parties/invitations/theme-search";
 import type { PartyInvitationCardProps } from "../PartyInvitationCard";
+import { InvitationAssistant } from "../InvitationAssistant";
 import { Artboard, photo, wording } from "./Artboard";
 import { useInvitationPicture } from "../useInvitationPicture";
 import { InvitationInspiration } from "../InvitationInspiration";
@@ -28,6 +29,7 @@ type Props = PartyInvitationCardProps & {
   selection?: ThemeDesign | null;
   optionIndex?: number;
   onSaved?: () => void;
+  onReference?: (value: {path:string;label:string}) => void;
 };
 type Frame = { p: Project; picture?: ThemeDesign };
 type Point = [number, number];
@@ -106,6 +108,8 @@ export default function Studio(props: Props) {
     },
   };
   const needs = invitationNeedsArtworkConfirmation(card.snapshot);
+  const mainPhoto = p.layers.findIndex(item => item.kind === "photo");
+  const photoIndex = l?.kind === "image" ? index : mainPhoto;
   if (needs) card.snapshot.confirmedTheme = undefined;
   const ready =
     !needs &&
@@ -1048,6 +1052,7 @@ export default function Studio(props: Props) {
       <dialog
         ref={modal}
         aria-label="Invitation designer"
+        onClose={() => { if(picture)props.onReference?.({path:picture.theme.imagePath,label:picture.theme.label}); }}
         className="jjx-studio"
         onCancel={(e) => {
           if (busy) e.preventDefault();
@@ -1152,15 +1157,22 @@ export default function Studio(props: Props) {
                 <button aria-pressed={grid} onClick={() => snap(!grid)}>
                   Snap
                 </button>
-                {zoom > 1 && <span>Scroll at edges</span>}
+                {!preview && <button type="button" aria-pressed={tool==="Agent"} onClick={()=>choose("Agent")}>Agent</button>}
               </footer>
             </section>
             {!preview && (
-              <aside key={tool}>
+              <aside key={tool} hidden={tool==="Agent"}>
                 <h2>{tool === "Select" ? "Properties" : tool}</h2>
                 {panels[tool]}
               </aside>
             )}
+            <aside hidden={preview || tool!=="Agent"}>
+              <h2>Invitation Agent</h2>
+              <p>Preview changes on the card. Undo to go back, or Save to keep them.</p>
+              <InvitationAssistant key={src && l?.kind==="image" ? src : photo(card)}
+                bookingId={props.bookingId} theme={card.snapshot.sourceText} src={l?.kind==="image"?src:photo(card)}
+                project={p} selected={index} photoIndex={photoIndex} onEdit={next=>commit(next)}/>
+            </aside>
           </main>
         </fieldset>
       </dialog>

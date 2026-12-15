@@ -3,6 +3,7 @@
 /* Search pictures come from arbitrary public sources; Next image optimization is intentionally not a remote proxy. */
 /* eslint-disable @next/next/no-img-element */
 
+import { InvitationAssistant } from "./InvitationAssistant";
 import { useEffect, useRef, useState } from "react";
 import type { useInvitationPicture } from "./useInvitationPicture";
 import { InvitationInspiration } from "./InvitationInspiration";
@@ -12,7 +13,8 @@ import { readThemeResponse } from "@/lib/facility-parties/invitations/theme-resp
 const button = "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Parent keys this by query, so editing the theme invalidates every in-flight result. */
-export function InvitationThemeSearch({ query, design, onConfirmed, onClear, uploadInput }: {
+export function InvitationThemeSearch({ query, design, onConfirmed, onClear, uploadInput, bookingId, reference }: {
+  bookingId?: string; reference?: string;
   uploadInput?: ReturnType<typeof useInvitationPicture>;
   query: string;
   design: ThemeDesign | null;
@@ -35,6 +37,8 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
   useEffect(() => () => { sequence.current += 1; pending.current?.abort(); }, []);
 
   const picture = uploadInput?.picture;
+  const focusSource = selected?.imagePath ?? reference;
+  const visual = Boolean(bookingId && focusSource);
   const picker = useRef<HTMLInputElement>(null);
 
   async function upload() {
@@ -74,9 +78,10 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
   }
 
   async function search(interpretation?: string) {
+    if(busy)return;
     const ticket = ++sequence.current;
     const extra = interpretation || detail.trim();
-    const nextDetails = extra ? [...refinements, extra].slice(-6) : refinements;
+    const nextDetails = extra ? [...new Set([...refinements, extra])].slice(-6) : refinements;
     setRefinements(nextDetails); setDetail("");
     setBusy("search"); setError(null); setSelected(null); setResult(null);
     try {
@@ -171,14 +176,15 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
           <button type="button" disabled={Boolean(busy)} className="rounded-xl border border-white/30 px-4 py-3 text-sm font-bold text-white" onClick={reject}>No, help me find it</button>
         </div>
       ) : null}
-      {result || refinements.length || error ? (
+      {visual && <div className="mt-3"><InvitationAssistant key={focusSource} bookingId={bookingId!} theme={query} src={focusSource} onSearch={term=>void search(term)}/></div>}
+      {!visual && (result || refinements.length || error) ? (
         <div className="mt-4">
-          <label className="block text-sm font-bold text-white" htmlFor="theme-search-detail">What should I look for?</label>
-          <input onPaste={uploadInput?.paste} ref={detailInput} id="theme-search-detail" value={detail} maxLength={300} disabled={Boolean(busy)} onChange={event => setDetail(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); if (!busy && detail.trim()) void search(); } }} placeholder="e.g. the purple-haired character from the movie" className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-slate-950" />
+          <label className="block text-sm font-bold text-white" htmlFor="theme-search-detail">What should I look for in “{query}”?</label>
+          <input onPaste={uploadInput?.paste} ref={detailInput} id="theme-search-detail" value={detail} maxLength={300} disabled={Boolean(busy)} onChange={event => setDetail(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); if (!busy && detail.trim()) void search(); } }} placeholder="Describe a character, object or color" className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-slate-950" />
           <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || !detail.trim()} onClick={() => void search()}>Search with these details</button>
-          {refinements.length ? <p className="mt-2 text-xs text-slate-300">Details so far: {refinements.join(" · ")}</p> : null}
         </div>
       ) : null}
+          {refinements.length ? <p className="mt-2 text-xs text-slate-300">Details so far: {refinements.join(" · ")} <button type="button" disabled={!!busy} className="underline" onClick={()=>{setRefinements([]); setResult(null); setSelected(null); setRejected([]);setError(null);}}>Clear details</button></p> : null}
       </>}
     </section>
   );
