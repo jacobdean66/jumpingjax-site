@@ -10,7 +10,7 @@ const endpoint = "/api/admin/facility/invitation-artwork/inspire";
 const button = "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 disabled:opacity-50";
 type Preview = { ticket: string } | { candidate: ThemeSearchCandidate };
 
-async function post(path: string, body: unknown, signal: AbortSignal) {
+export async function postArtwork(path: string, body: unknown, signal: AbortSignal) {
   const response = await fetch(path, {
     method: "POST", headers: { "content-type": "application/json" }, signal, body: JSON.stringify(body),
   });
@@ -44,7 +44,7 @@ export function InvitationInspiration({ input, theme, onConfirmed }: {
     setBusy(action); setError("");
     try {
       if (action === "confirm" && candidate && loaded) {
-        const design: ThemeDesign = await post("/api/facility/invitations/themes/confirm", {
+        const design: ThemeDesign = await postArtwork("/api/facility/invitations/themes/confirm", {
           selectionToken: candidate.selectionToken, confirmed: true,
         }, signal);
         if (!signal.aborted) onConfirmed(design);
@@ -55,14 +55,14 @@ export function InvitationInspiration({ input, theme, onConfirmed }: {
       let artwork;
       try { artwork = artworkUrl ? await pictureReference(artworkUrl, 1400) : undefined; }
       finally { if (artworkUrl) URL.revokeObjectURL(artworkUrl); }
-      let result: Preview = await post(endpoint, {
+      let result: Preview = await postArtwork(endpoint, {
         action, theme: theme.trim(), description: input.description.trim(), reference,
         ...(action === "generate" ? { requestId: crypto.randomUUID() } : { artwork }),
       }, signal);
       while ("ticket" in result) {
         await new Promise(resolve => setTimeout(resolve, 2000));
         signal.throwIfAborted();
-        result = await post(endpoint, { action: "status", ticket: result.ticket }, signal);
+        result = await postArtwork(endpoint, { action: "status", ticket: result.ticket }, signal);
       }
       if (!signal.aborted) { setLoaded(false); setCandidate(result.candidate); }
     } catch (cause) {

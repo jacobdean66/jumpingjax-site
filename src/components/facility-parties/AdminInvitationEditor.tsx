@@ -8,6 +8,7 @@ import { invitationNeedsArtworkConfirmation } from "@/lib/facility-parties/invit
 import { useRouter } from "next/navigation";
 import { pictureReference, useInvitationPicture } from "./useInvitationPicture";
 import { InvitationThemeSearch } from "./InvitationThemeSearch";
+import { InvitationScenes } from "./InvitationScenes";
 import { InvitationCorrectionEditor } from "./InvitationCorrectionEditor";
 import { PartyInvitationCard } from "./PartyInvitationCard";
 import type { ThemeDesign } from "@/lib/facility-parties/invitations/theme-search";
@@ -249,6 +250,7 @@ export function AdminInvitationEditor(props: {
             </div>
           </div>
         )}
+        {currentArt && <InvitationScenes bookingId={props.bookingId} source={{path:currentArt,label:reference?.label ?? design?.theme.label ?? props.snapshot.confirmedTheme?.label ?? query,design:design?.theme.imagePath===currentArt?design:undefined}} onUse={confirmPicture}/>}
         <Studio
           key={props.revision}
           {...display}
