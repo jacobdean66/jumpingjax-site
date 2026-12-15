@@ -100,7 +100,7 @@ export default function RootLayout({
             __html: `window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-if (!['/admin', '/api', '/rental-agreement', '/logistics', '/facility-parties/guest-list', '/facility-party-check-in', '/facility-parties/invitations'].some(path => window.location.pathname === path || window.location.pathname.startsWith(path + '/'))) {
+if (!['/admin', '/api', '/rental-agreement', '/logistics', '/facility-parties/guest-list', '/facility-parties/reminder-settings', '/facility-party-check-in', '/facility-parties/invitations'].some(path => window.location.pathname === path || window.location.pathname.startsWith(path + '/'))) {
   gtag('config', '${GA_MEASUREMENT_ID}');
   ${GOOGLE_ADS_TAG_ID ? `gtag('config', '${GOOGLE_ADS_TAG_ID}');` : ""}
 }`,

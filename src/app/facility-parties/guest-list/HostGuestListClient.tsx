@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
+import {PartyReminders} from "@/components/facility-parties/PartyReminders";
 import {FamilyNotes} from "@/components/facility-parties/FamilyNotes";
 import { PartyGuestList } from "../../facility-party-check-in/PartyGuestList";
 import type { PublicFacilityParty } from "@/lib/facility-parties/check-in";
@@ -199,6 +200,7 @@ export function HostGuestListClient({
               <PartyGuestList party={party} />
             </section>
             {children}
+            <PartyReminders id={bookingId} host={token}/>
           </>
         )}
       </div>

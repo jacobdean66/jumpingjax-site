@@ -52,6 +52,7 @@ export function SiteChrome() {
     pathname.startsWith("/rental-agreement/") ||
     pathname.startsWith("/check-in") ||
     pathname === "/facility-parties/guest-list" ||
+    pathname === "/facility-parties/reminder-settings" ||
     pathname === "/facility-party-check-in" ||
     pathname.startsWith("/facility-parties/invitations/") ||
     pathname.startsWith("/waiver") ||
