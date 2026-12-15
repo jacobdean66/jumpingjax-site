@@ -1,3 +1,4 @@
+import { invitationVisionModel } from "./vision-model";
 import OpenAI from "openai";
 import sharp from "sharp";
 import { withThemeProviderRetry } from "./provider-retry";
@@ -51,7 +52,7 @@ export async function searchInvitationThemesWithChat(rawInput: ThemeSearchReques
       }
       try {
         return await withThemeProviderRetry(() => client.chat.completions.create({
-          model: process.env.INVITATION_THEME_VISION_MODEL?.trim() || "gpt-5-mini",
+          model: invitationVisionModel(),
           reasoning_effort: "low",
           messages: [{ role: "system", content: `${VISION_INSTRUCTIONS}\n${INVITATION_ARTWORK_RULE}\nJudge the actual image, including non-graphic game character artwork, rather than rejecting a requested game solely because of its franchise rating.` }, { role: "user", content }],
           max_completion_tokens: 4000, store: false,

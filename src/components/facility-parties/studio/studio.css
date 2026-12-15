@@ -261,3 +261,8 @@ dialog.jjx-studio {
     display: block;
   }
 }
+.jjx-studio .inv-advice button { white-space: normal; color:#15234b; }
+.jjx-studio .inv-advice button:hover { color:white; }
+.jjx-studio .inv-advice textarea { font-size:16px; }
+.jjx-studio .inv-advice { overflow-wrap:anywhere; }
+.jjx-studio aside[hidden] {display:none}
