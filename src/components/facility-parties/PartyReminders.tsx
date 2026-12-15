@@ -11,6 +11,7 @@ type Log = {
   channel: string;
   created_at: string;
   reason?: string;
+  receipt?: string;
 };
 export function PartyReminders({
   id,
@@ -23,6 +24,9 @@ export function PartyReminders({
   staff?: boolean;
   proof?: string;
 }) {
+  const [sms, setSms] = useState(false),
+    [available, ready] = useState(false),
+    [agreed, agree] = useState(false);
   const [email, setEmail] = useState(""),
     [pin, setPin] = useState(""),
     [sent, setSent] = useState(false),
@@ -34,7 +38,7 @@ export function PartyReminders({
     events: Object.keys(reminders) as EventKey[],
     hour: 9,
   });
-  async function run(action: string) {
+  async function run(action: string, text = sms) {
     wait(true);
     say("");
     try {
@@ -43,12 +47,14 @@ export function PartyReminders({
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           action,
+          channel: text ? "sms" : "email",
           id,
           host,
           proof,
           ...(["request", "confirm"].includes(action)
             ? {
                 prefs,
+                consent: text && agreed ? true : undefined,
                 recipient: host ? undefined : email,
                 pin: action === "confirm" ? pin : undefined,
               }
@@ -57,6 +63,7 @@ export function PartyReminders({
       });
       const body = await res.json();
       if (!res.ok) throw Error(body.error || "Please try later.");
+      if (typeof body.smsReady === "boolean") ready(body.smsReady || !!body.textActive);
       if (action === "log") {
         show(body.logs);
         if (!body.logs.length) say("No reminders sent yet.");
@@ -67,11 +74,22 @@ export function PartyReminders({
       }
       if (action === "request") {
         setSent(true);
-        say("Enter the code sent to your email.");
+        say(
+          text
+            ? "Enter the code sent to your phone."
+            : "Enter the code sent to your email.",
+        );
       }
       if (action === "confirm" || action === "stop") {
         enable(action === "confirm");
-        say(action === "stop" ? "Reminders off." : "Email reminders on.");
+        say(
+          action === "stop"
+            ? "Reminders off."
+            : text
+              ? "Text reminders on."
+              : "Email reminders on.",
+        );
+        agree(false);
         setSent(false);
         setPin("");
       }
@@ -105,14 +123,29 @@ export function PartyReminders({
       className="my-3 rounded-2xl bg-white p-4 text-sm text-slate-950 shadow-sm"
     >
       <summary className="cursor-pointer py-2 text-base font-bold">
-        {staff ? "Reminder delivery history" : "Email reminders"}
+        {staff
+          ? "Reminder delivery history"
+          : available || sms
+            ? "Party reminders"
+            : "Email reminders"}
       </summary>
       {staff ? (
         <>
+          <p>
+            SignalWire texts{" "}
+            {available ? "available" : "off or awaiting connection"}
+          </p>
           {logs.map((l, i) => (
             <p key={i}>
               {new Date(l.created_at).toLocaleString()} · {reminders[l.event]} ·{" "}
-              {l.channel} · {l.status} {l.reason}
+              {l.channel} ·{" "}
+              {l.receipt === "unknown"
+                ? "Delivery unconfirmed"
+                : (l.receipt ??
+                  (l.channel === "sms" && l.status === "sent"
+                    ? "Accepted by SignalWire"
+                    : l.status))}{" "}
+              {l.reason}
             </p>
           ))}
           <button
@@ -125,12 +158,48 @@ export function PartyReminders({
         </>
       ) : (
         <fieldset disabled={busy} className="min-w-0 space-y-3">
+          {(available || sms) && (
+            <div className="flex gap-2">
+              {[false, true].map((value) => (
+                <button
+                  type="button"
+                  className={
+                    value === sms
+                      ? button
+                      : "min-h-11 rounded-xl border px-4 font-bold"
+                  }
+                  aria-pressed={value === sms}
+                  key={String(value)}
+                  onClick={() => {
+                    if (sms === value) return;
+                    setSms(value);
+                    agree(false);
+                    setEmail("");
+                    setSent(false);
+                    setPin("");
+                    enable(false);
+                    set({
+                      events: Object.keys(reminders) as EventKey[],
+                      hour: 9,
+                    });
+                    void run("get", value);
+                  }}
+                >
+                  {value ? "Text messages" : "Email"}
+                </button>
+              ))}
+            </div>
+          )}
           <p>
             {enabled
-              ? "Reminders are on."
+              ? sms
+                ? "Text reminders are on."
+                : "Email reminders are on."
               : "Optional reminders for this party."}{" "}
             {host
-              ? "Use the address on your booking."
+              ? sms
+                ? "Use the mobile number on your booking."
+                : "Use the address on your booking."
               : "Only adults should sign up. Reply to the invitation so we can tailor your reminders."}
           </p>
           {enabled && (
@@ -158,14 +227,39 @@ export function PartyReminders({
             <>
               {!host && (
                 <label className="block">
-                  Email
+                  {sms ? "US mobile number" : "Email"}
                   <input
                     className="block w-full rounded-xl border p-3 text-base"
-                    type="email"
+                    type={sms ? "tel" : "email"}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </label>
+              )}
+              {sms && (
+                <>
+                  <label className="flex gap-2 items-start">
+                    <input
+                      type="checkbox"
+                      className="size-5 shrink-0"
+                      checked={agreed}
+                      onChange={(e) => agree(e.target.checked)}
+                    />
+                    I am an adult and agree to automated Jumping Jax texts at my
+                    number for this party. One verification text per request and
+                    up to five reminders per scheduled party. Message and data
+                    rates may apply. Consent is optional. Reply STOP to opt out.
+                    For help call 864-933-1420.
+                  </label>
+                  <a
+                    className="block underline"
+                    target="_blank"
+                    rel="noreferrer"
+                    href="/privacy#party-texts"
+                  >
+                    Text terms and privacy
+                  </a>
+                </>
               )}
               {Object.entries(reminders).map(([k, label]) => {
                 const key = k as EventKey;
@@ -213,11 +307,17 @@ export function PartyReminders({
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              disabled={!prefs.events.length}
+              disabled={!prefs.events.length || (sms && !agreed)}
               className={button}
               onClick={() => void run(sent ? "confirm" : "request")}
             >
-              {sent ? "Confirm email reminders" : "Email me a code"}
+              {sent
+                ? sms
+                  ? "Confirm text reminders"
+                  : "Confirm email reminders"
+                : sms
+                  ? "Text me a code"
+                  : "Email me a code"}
             </button>
             {sent && (
               <button

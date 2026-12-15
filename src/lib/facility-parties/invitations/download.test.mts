@@ -1,3 +1,4 @@
+import { GET as direct } from "../../../app/api/facility/invitations/[id]/approved/route.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import qr from "qrcode-generator";
@@ -48,6 +49,10 @@ test("saved approved PDF downloads survive the editable route and client file va
   });
   const request = () => GET(new Request("https://site.example/api/download"), { params: Promise.resolve({ id: bookingId }) });
   assert.equal((await request()).status, 409);
+  for(const format of ["png","pdf"]){
+    const res=await direct(new Request("https://site.example/approved?format="+format),{params:Promise.resolve({id:bookingId})});
+    assert.equal(res.status,409);
+  }
   blocked = false;
   const { file, fileName } = await readInvitationDownload(await request());
   assert.equal(fileName, "party-invitations-four-per-sheet.pdf");
