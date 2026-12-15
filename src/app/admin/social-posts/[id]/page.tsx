@@ -1,3 +1,4 @@
+import { sceneCorrection, samePostFrame } from "@/lib/social-posts/scene-correction";
 import PlaySceneRender from "../PlaySceneRender";
 import { buildPlayScene, scenePrefix } from "@/lib/social-posts/play-scene";
 import { playSources } from "@/lib/social-posts/play-sources";
@@ -29,7 +30,7 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
   const query = token ? `?token=${encodeURIComponent(token)}` : "";
   const sceneSource = post.media_type === "video" && post.status === "draft" && post.goal?.startsWith(scenePrefix)
     ? playSources().find(s => s.url === post.source_image_url) : null;
-  const scene = sceneSource ? buildPlayScene(sceneSource, post.goal!.slice(scenePrefix.length), "") : null;
+  const scene = sceneSource ? buildPlayScene(sceneSource, post.goal!.slice(scenePrefix.length), "", sceneCorrection(post.prompt)) : null;
   const lastVideo = scene && !post.media_url
     ? (await listSocialPostAssets(id)).find(a => a.asset_type === "video" && a.prediction_id) : null;
   const pendingVideo = lastVideo && !["failed", "canceled"].includes(lastVideo.generation_status ?? "") ? lastVideo.prediction_id : null;
@@ -45,7 +46,7 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
       <SocialPostsPageHeader title={post.title ?? "Untitled Social Post"} description="Complete editor, generation controls, approval, and scheduling for this post only." query={query.slice(1)} singleLineTitle />
       <Link href={`/admin/social-posts${query}`} className="mt-4 inline-flex text-sm font-black text-violet-700 hover:text-violet-900">← Back to draft cards</Link>
       {scene && <PlaySceneRender key={post.updated_at + pendingVideo + lastVideo?.generation_status} lastVideoId={lastVideo?.id ?? null} post={post} token={token} motion={scene.motion}
-        owner={auth.role === "owner"} blocked={blocked} pendingVideo={pendingVideo} />}
+        canEditFrame={samePostFrame(post.generated_image_url, id, process.env.NEXT_PUBLIC_SUPABASE_URL)} owner={auth.role === "owner"} blocked={blocked} pendingVideo={pendingVideo} />}
       <SocialPostsAdminClient sceneMode={!!scene} posts={[post]} token={token} sourceImages={SOCIAL_SOURCE_IMAGES} marketingMemory={marketingMemory} agentUiProtection={agentUiProtection} ownerMode={auth.role === "owner"} detailMode />
     </section></main>
   );

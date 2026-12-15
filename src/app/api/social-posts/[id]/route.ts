@@ -1,9 +1,12 @@
+import { correctionLimit, reviseScenePrompt } from "@/lib/social-posts/scene-correction";
+import { evaluateEditedPromptCompliance } from "@/lib/social-posts/agents/agent-compliance-gate";
 import { scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { type SocialAgentInput } from "@/lib/social-posts/social-agent";
 import {
   acceptSocialPostGeneratedImage,
+  saveScenePrompt,
   deleteSocialPost,
   discardImageStudioConcepts,
   duplicateSocialPostDraft,
@@ -19,6 +22,7 @@ import {
 } from "@/lib/social-posts/social-post-data";
 import {
   createSocialPostAsset,
+  listSocialPostAssets,
   findSocialPostAssetByPrediction,
   findSocialPostAssetByUrl,
   selectSocialPostAsset,
@@ -223,6 +227,35 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     }
 
     try {
+      if (body.action === "edit_scene") {
+        const current = await getSocialPostById(id);
+        if (!current || current.media_type !== "video" || current.status !== "draft" ||
+          !current.goal?.startsWith(scenePrefix) || !current.prompt || current.media_url ||
+          current.updated_at !== body.expectedUpdate ||
+          ["processing", "starting"].includes(current.image_generation_status ?? "")) {
+          return NextResponse.json({ error: "This draft changed or is rendering. Reopen it before saving." }, { status: 409 });
+        }
+        if (typeof body.notes !== "string" || body.notes.length > correctionLimit) {
+          return NextResponse.json({ error: "Use up to 1,000 characters for scene changes." }, { status: 400 });
+        }
+        const video = (await listSocialPostAssets(id)).find(a => a.asset_type === "video" && a.prediction_id);
+        if (video && !["failed", "canceled"].includes(video.generation_status ?? "")) {
+          return NextResponse.json({ error: "Wait for the current video render to finish." }, { status: 409 });
+        }
+        const prompt = reviseScenePrompt(current.prompt, body.notes);
+        if (prompt.length > AGENT_INPUT_LIMITS.prompt) {
+          return NextResponse.json({ error: "Shorten the scene instructions." }, { status: 400 });
+        }
+        const compliance = evaluateEditedPromptCompliance({
+          prompt, title: current.title, caption: current.caption, campaignId: current.campaign_id, posts: await listSocialPosts(),
+        });
+        if (compliance.decision !== "allow") return NextResponse.json({ error: compliance.summary }, { status: 422 });
+        const post = await saveScenePrompt(current, prompt);
+        if (!post) return NextResponse.json({ error: "Draft changed. Reload before saving." }, { status: 409 });
+        revalidatePath("/admin/social-posts/" + id);
+        return NextResponse.json({ post });
+      }
+
       if (body.action === "duplicate") {
         const post = await duplicateSocialPostDraft(id);
         revalidatePath("/admin/social-posts");
