@@ -129,3 +129,18 @@ export async function measure(root: HTMLElement, expected: string) {
   };
   return { o, canvas };
 }
+
+export async function beforeApproval(
+  root: HTMLElement | null,
+  card: import("./PartyInvitationCard").PartyInvitationCardProps,
+  original: import("@/lib/facility-parties/invitations/quality").Facts,
+) {
+  if (!root || !card.waiverUrl)
+    throw Error("Reopen the invitation to verify the guest link.");
+  const { inspect } =
+    await import("@/lib/facility-parties/invitations/quality");
+  const { o } = await measure(root, card.waiverUrl);
+  const report = inspect(card, original, o);
+  if (report.errors.length)
+    throw Error("Review before saving. " + report.errors.join(" "));
+}

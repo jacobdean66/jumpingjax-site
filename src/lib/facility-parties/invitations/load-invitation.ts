@@ -1,3 +1,4 @@
+import {savedReleaseBlocked} from "./release";
 import {facts} from "./quality";
 import { resolveApprovedPrint } from "./approved-print";
 import { isValidBookingId } from "@/lib/admin/booking-edit";
@@ -100,6 +101,8 @@ export async function loadFacilityInvitationView(
     qrUrl: buildQrCodeImageUrl(waiverUrl, 220),
     invitationQuantity: normalizeInvitationQuantity(data.invitation_quantity),
   };
-  const releaseErrors=facts(view,{childName:data.child_name??"",childAge:data.child_age??"",dateLabel:data.readable_date??"",timeLabel:data.readable_time??"",customerPhone:data.phone??""});
+  const original={childName:data.child_name??"",childAge:data.child_age??"",dateLabel:data.readable_date??"",timeLabel:data.readable_time??"",customerPhone:data.phone??""};
+  const releaseErrors=facts(view,original);
+  if(await savedReleaseBlocked(supabase,bookingId,data.invitation,original).catch(()=>true))releaseErrors.push("Staff must recheck the saved invitation.");
   return releaseErrors.length?{...view,releaseErrors}:view;
 }

@@ -1,6 +1,6 @@
 "use client";
 import { InvitationAssistant } from "./InvitationAssistant";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useInvitationPicture, pictureReference } from "./useInvitationPicture";
 import { InvitationThemeSearch } from "./InvitationThemeSearch";
@@ -9,7 +9,7 @@ import type { ThemeDesign } from "@/lib/facility-parties/invitations/theme-searc
 import { invitationSnapshotFromChoice } from "@/lib/facility-parties/invitations/snapshot";
 import type { InvitationCorrectionPlan } from "@/lib/facility-parties/invitations/correction";
 
-export function InvitationCorrectionEditor({ bookingId, initialRequest = "", onInspire, onPicture, artwork, artworkLabel, ...card }: PartyInvitationCardProps & { bookingId: string; initialRequest?: string; artwork?: string; artworkLabel?: string; onPicture?: (design: ThemeDesign) => void; onInspire: (file: File, description: string) => void }) {
+export function InvitationCorrectionEditor({ bookingId, original, initialRequest = "", onInspire, onPicture, artwork, artworkLabel, ...card }: PartyInvitationCardProps & { original?:PartyInvitationCardProps; bookingId: string; initialRequest?: string; artwork?: string; artworkLabel?: string; onPicture?: (design: ThemeDesign) => void; onInspire: (file: File, description: string) => void }) {
   const router = useRouter();
   const upload = useInvitationPicture();
   const reference = useInvitationPicture();
@@ -23,11 +23,31 @@ export function InvitationCorrectionEditor({ bookingId, initialRequest = "", onI
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+  const candidate=useRef<HTMLDivElement>(null);
+  const field=useRef<HTMLTextAreaElement>(null);
+  useEffect(()=>{
+    function suggest(e:Event){
+      const detail=(e as CustomEvent).detail;
+      if(detail?.id!==bookingId||typeof detail.text!=="string"||!field.current||busy)return;
+      if(message&&!confirm("Replace your current request with this suggestion?"))return;
+      setMessage(detail.text.slice(0,800));setPlan(null);setError("");
+      const panel=field.current.closest("details");
+      if(panel)panel.open=true;
+      field.current.focus();
+      field.current.scrollIntoView({block:"center"});
+    }
+    window.addEventListener("invitation-suggestion",suggest);
+    return ()=>window.removeEventListener("invitation-suggestion",suggest);
+  },[bookingId,busy,message]);
   const lock = useRef(false);
   async function request(save: boolean) {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError(""); setSaved(false);
     try {
+      if(save){
+        const {beforeApproval}=await import("./measure");
+        await beforeApproval(candidate.current,{...card,snapshot:preview},original??card);
+      }
       const source = reference.picture?.url ?? artwork;
       const image = !save && source ? await pictureReference(source) : undefined;
       const response = await fetch(`/api/admin/facility/${encodeURIComponent(bookingId)}/invitation/correction`, { method: save ? "PATCH" : "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(save ? { baseRevision: revision, headline, optionIndex, sourceText: design?.sourceText ?? card.snapshot.sourceText, ...(design ? { confirmationToken: design.confirmationToken } : {}) } : { message: message.trim() || "Use this picture as the invitation artwork.", image }) });
@@ -48,14 +68,14 @@ export function InvitationCorrectionEditor({ bookingId, initialRequest = "", onI
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Please try again."); }
     finally { setBusy(false); lock.current = false; }
   }
-  const preview = { ...invitationSnapshotFromChoice(design?.sourceText ?? card.snapshot.sourceText, optionIndex, 0, card.snapshot.colorHint, design?.theme ?? card.snapshot.confirmedTheme), details: card.snapshot.details, customHeadline: headline };
+  const preview = { ...invitationSnapshotFromChoice(design?.sourceText ?? card.snapshot.sourceText, optionIndex, 0, card.snapshot.colorHint, design?.theme ?? card.snapshot.confirmedTheme), details: card.snapshot.details, design:card.snapshot.design, customHeadline: headline };
   const pictureReady = Boolean(design || (!upload.picture && !plan?.artworkQuery && card.snapshot.confirmedTheme));
   const changed = headline !== (card.snapshot.customHeadline ?? "") || optionIndex !== card.snapshot.optionIndex || Boolean(design);
   return <section className="pb-5 print:hidden" aria-label="Invitation Agent corrections">
     <InvitationAssistant key={artwork} bookingId={bookingId} theme={artworkLabel || card.snapshot.sourceText} src={artwork} />
     <details open={Boolean(initialRequest)}><summary className="cursor-pointer py-3 font-bold">Request wording, layout or artwork changes</summary>
     <a className="mt-3 inline-block font-bold text-sky-800 underline" href="#create-invitation">Add a picture or screenshot</a>
-    <label className="mt-4 block font-bold text-slate-900">What should change?<textarea className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" maxLength={800} rows={3} value={message} disabled={busy} onPaste={event => {
+    <label className="mt-4 block font-bold text-slate-900">What should change?<textarea ref={field} className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" maxLength={800} rows={3} value={message} disabled={busy} onPaste={event => {
       if (reference.paste(event)) { setPlan(null); setDesign(null); setError(""); setSaved(false); }
     }} onChange={event => { setMessage(event.target.value); setPlan(null); setError(""); }} placeholder={'For example: Make the message friendlier, try the banner layout, and find a dinosaur picture.'} /></label>
     <p className="text-sm text-slate-600">Paste a picture here with Ctrl+V, ⌘V or Paste. The agent will see it when you ask.</p>
@@ -73,7 +93,7 @@ export function InvitationCorrectionEditor({ bookingId, initialRequest = "", onI
       <label className="block font-bold">Layout<select className="ml-3 rounded-lg border border-slate-300 p-2" value={optionIndex} disabled={busy} onChange={event => setOptionIndex(Number(event.target.value))}>{["Spotlight", "Portrait", "Banner"].map((label, index) => <option key={label} value={index}>{label}</option>)}</select></label>
       {reference.picture || plan.artworkQuery || !card.snapshot.confirmedTheme ? <div><label className="block font-bold">Find the right picture<input className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" value={query} onPaste={event => { if (upload.paste(event)) setDesign(null); }} disabled={busy} maxLength={160} onChange={event => { setQuery(event.target.value); setDesign(null); }} /></label><InvitationThemeSearch uploadInput={upload} bookingId={bookingId} reference={artwork} key={query} query={query} design={design} onConfirmed={next => { setDesign(next); onPicture?.(next); }} onClear={() => setDesign(null)} /></div> : null}
       <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 font-semibold text-amber-900">Layout previews only. Any unconfirmed picture is a generic sample; confirm a matching picture before saving, printing, or sending.</p>
-      <div className="grid gap-5 lg:grid-cols-2"><div><h3 className="mb-2 font-bold">Saved invitation</h3><PartyInvitationCard {...card} layoutPreview /></div><div><h3 className="mb-2 font-bold">Correction preview</h3><PartyInvitationCard {...card} snapshot={preview} layoutPreview /></div></div>
+      <div className="grid gap-5 lg:grid-cols-2"><div><h3 className="mb-2 font-bold">Saved invitation</h3><PartyInvitationCard {...card} layoutPreview /></div><div ref={candidate}><h3 className="mb-2 font-bold">Correction preview</h3><PartyInvitationCard {...card} snapshot={preview} layoutPreview /></div></div>
       {!pictureReady ? <p className="font-semibold text-amber-800">Confirm the right picture above before saving the correction.</p> : null}
       <button type="button" disabled={busy || !pictureReady || !changed} onClick={() => void request(true)} className="rounded-xl bg-sky-800 px-5 py-3 font-bold text-white disabled:opacity-50">Approve and save correction</button>
       <p className="text-sm text-slate-600">Saving updates this invitation. It does not send messages or print anything.</p>

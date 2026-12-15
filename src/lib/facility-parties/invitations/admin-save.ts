@@ -22,7 +22,7 @@ export async function savePartyInvitation(db: SupabaseClient, id: string, input:
     const result = await composeInvitationWorkflow({ action: "create", sourceText: input.sourceText, confirmedTheme: theme, optionIndex: input.optionIndex, bookingId: id, colorHint: `${booking.balloon_colors || ""} ${booking.table_cloth_colors || ""}` });
     const previous = booking.invitation && typeof booking.invitation === "object" ? booking.invitation : {};
     let update = db.from("facility_bookings").update({
-      invitation: { ...previous, ...result.snapshot, studioRevision:crypto.randomUUID(), ...(input.studio ? {studio:input.studio} : {}), ...(input.headline !== undefined ? { customHeadline: input.headline } : {}), approvedPrint: null, creationPreference: "create" },
+      invitation: { ...previous, ...result.snapshot, studioRevision:crypto.randomUUID(), studio:input.studio??null, ...(input.headline !== undefined ? { customHeadline: input.headline } : {}), approvedPrint: null, creationPreference: "create" },
       party_theme: input.sourceText,
     }).eq("id", id).eq("status", booking.status);
     update = booking.invitation == null ? update.is("invitation", null) : booking.invitation.studioRevision ? update.eq("invitation->>studioRevision",booking.invitation.studioRevision) : update.eq("invitation", JSON.stringify(booking.invitation));

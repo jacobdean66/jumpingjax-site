@@ -1,3 +1,4 @@
+import {savedReleaseBlocked} from "@/lib/facility-parties/invitations/release";
 import { z } from "zod";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { sendDurableBookingEmail } from "@/lib/bookings/durable-email";
@@ -22,13 +23,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     // Only the browser that submitted this booking knows its random request key.
     // Neither a public invitation ID nor an arbitrary recipient authorizes email.
     const { data, error } = await supabase.from("facility_bookings")
-      .select("id,email,status,invitation")
+      .select("id,email,status,invitation,child_name,child_age,readable_date,readable_time,phone")
       .eq("id", id).eq("idempotency_key", body.data.requestKey).maybeSingle();
     if (error) throw new Error("Booking lookup unavailable");
     const status = invitationBookingStatus(data?.status);
     if (!data || !data.email || !data.invitation || !status) {
       return Response.json({ error: "Invitation not found." }, { status: 404 });
     }
+    const original={childName:data.child_name??"",childAge:data.child_age??"",dateLabel:data.readable_date??"",timeLabel:data.readable_time??"",customerPhone:data.phone??""};
+    if(await savedReleaseBlocked(supabase,id,data.invitation,original))return Response.json({error:"Please ask staff to review the saved invitation."},{status:409});
     const invitationUrl = facilityInvitationShareUrl(resolveEmailSiteUrl(), data.id);
     const { error: emailError } = await sendDurableBookingEmail({
       supabase,

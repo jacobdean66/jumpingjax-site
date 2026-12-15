@@ -226,7 +226,22 @@ export function QualityGate({
               <h3 className="font-bold">Five suggestions</h3>
               <ol className="list-decimal space-y-2 pl-5">
                 {report.ideas.map((t) => (
-                  <li key={t}>{t}</li>
+                  <li key={t}>
+                    {t}{" "}
+                    <button
+                      className="min-h-10 font-semibold text-sky-800 underline"
+                      type="button"
+                      onClick={() =>
+                        window.dispatchEvent(
+                          new CustomEvent("invitation-suggestion", {
+                            detail: { id, text: t },
+                          }),
+                        )
+                      }
+                    >
+                      Try with agent
+                    </button>
+                  </li>
                 ))}
               </ol>
               <div className="flex flex-wrap gap-2">
