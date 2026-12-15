@@ -131,14 +131,16 @@ function StatusBadge({ status }: { status: SocialPostStatus }) {
 
 function MediaPreviewShell({
   children,
+  vertical = false,
   className = "",
 }: {
+  vertical?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <div
-      className={`relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-slate-100 ${className}`}
+      className={`relative flex ${vertical ? "mx-auto aspect-[9/16] max-h-[70dvh]" : "aspect-video"} w-full items-center justify-center overflow-hidden rounded-lg bg-slate-100 ${className}`}
     >
       {children}
     </div>
@@ -196,7 +198,7 @@ function MediaPreview({ post }: { post: SocialPost }) {
     }
 
     return (
-      <MediaPreviewShell className="bg-slate-950">
+      <MediaPreviewShell vertical={post.post_placement === "reel" || post.post_placement === "story"} className="bg-slate-950">
         <video
           key={`${preview.mediaUrl}:${reloadToken}`}
           src={preview.mediaUrl}
@@ -204,7 +206,7 @@ function MediaPreview({ post }: { post: SocialPost }) {
           controls
           playsInline
           preload="metadata"
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain"
           onError={() => {
             console.warn("[social-posts] video preview failed to load", {
               postId: post.id,
@@ -272,7 +274,7 @@ function MediaPreview({ post }: { post: SocialPost }) {
         <img
           src={preview.mediaUrl}
           alt={post.title ?? "Social post media preview"}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain"
           onError={() => {
             console.warn("[social-posts] image preview failed to load", {
               postId: post.id,
@@ -649,7 +651,7 @@ export default function SocialPostsAdminClient({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-4 text-sm font-bold text-violet-800">
-                    <button type="button" disabled={!draft.caption.trim()} onClick={async () => {
+                    <button type="button" className="min-h-11" disabled={!draft.caption.trim()} onClick={async () => {
                       try {
                         await navigator.clipboard.writeText(draft.caption);
                         setError(null);
@@ -659,7 +661,7 @@ export default function SocialPostsAdminClient({
                       }
                     }}>Copy caption</button>
                     {post.media_url && /^https:\/\//i.test(post.media_url) ? (
-                      <a href={post.media_url} target="_blank" rel="noopener noreferrer">Open full {post.media_type}</a>
+                      <a className="flex min-h-11 items-center" href={post.media_url} target="_blank" rel="noopener noreferrer">Open full {post.media_type}</a>
                     ) : !post.media_url ? <span>Final media still needed</span> : null}
                   </div>
                   <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-3">

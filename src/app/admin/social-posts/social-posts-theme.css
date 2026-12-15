@@ -688,3 +688,18 @@
   outline: none !important;
   box-shadow: none !important;
 }
+
+/* Fit long inventory names and booking links without iOS input zoom. */
+@media (max-width: 767px) {
+  .social-posts-theme :is(input, select, textarea) {
+    min-width: 0;
+    font-size: 16px;
+  }
+  .social-posts-theme :is(fieldset, label, form, form > div) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .social-posts-theme :is(form, .sp-title, article) {
+    overflow-wrap: anywhere;
+  }
+}

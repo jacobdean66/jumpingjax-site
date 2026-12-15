@@ -89,13 +89,15 @@ export default function PlaySceneRender({ post, token, motion, pendingVideo, las
   }
 
   const button = "min-h-11 rounded-full bg-violet-700 px-4 py-2 font-bold text-white disabled:opacity-50";
-  return <section className="my-4 grid gap-3 rounded-2xl border border-violet-200 bg-white p-4 text-sm text-slate-900">
+  return <section className="my-4 grid grid-cols-1 [overflow-wrap:anywhere] gap-3 rounded-2xl border border-violet-200 bg-white p-4 text-sm text-slate-900">
     <h2 className="text-xl font-black">Photo to video · {post.title}</h2>
     <div className="grid grid-cols-2 gap-2">
-      {[post.source_image_url, frame].map((url, i) => url && <figure key={i}>
+      {[post.source_image_url, frame].map((url, i) => url && <figure key={i} className="min-w-0">
+        <a href={url} target="_blank" rel="noopener noreferrer" className="block">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={url} alt={i ? "Generated scene" : "Original photo"} className="max-h-80 w-full rounded-lg object-contain" />
-        <figcaption>{i ? "AI first frame" : "Original photo"}</figcaption>
+        <span className="flex min-h-11 items-center underline">{i ? "View AI frame" : "View original"}</span>
+        </a>
       </figure>)}
     </div>
     <p>{frame && !stale ? motion : post.prompt}</p>
@@ -111,7 +113,7 @@ export default function PlaySceneRender({ post, token, motion, pendingVideo, las
           <button disabled={busy || !owner} className={button} onClick={() => start("approve")}>{owner ? "Approve this frame for animation" : "Owner review needed"}</button>
         </>}
         {approved && !stale && <>
-          <label><input type="checkbox" checked={high} onChange={e => setHigh(e.target.checked)} /> High quality (may cost more)</label>
+          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={high} onChange={e => setHigh(e.target.checked)} /> High quality (may cost more)</label>
           <button disabled={busy || !!blocked} className={button} onClick={() => start("video")}>Render 5-second {high ? "high quality" : "draft"} video · paid</button>
         </>}
         <button disabled={busy || !!blocked} className={button} onClick={() => start("image")}>{frame ? "Regenerate" : "Create"} themed first frame · paid</button>
