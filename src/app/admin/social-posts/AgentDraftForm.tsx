@@ -195,10 +195,11 @@ export default function AgentDraftForm({
       }
       applyCheckpoint(data.checkpoint, data.checkpointSignature);
       if (data.checkpoint.nextStage === "complete") {
-        setAgentStatus("Owner-ready draft saved. Nothing was published or scheduled.");
+        setAgentStatus("Caption and brief saved. Review the media in the editor before publishing.");
         setMessage(data.publication?.note ?? "Draft saved for owner review.");
         setSelectedGoal(PREMADE_GOALS[0]);
-        router.refresh();
+        if (data.post?.id) router.push("/admin/social-posts/" + data.post.id + (token ? "?token=" + encodeURIComponent(token) : ""));
+        else router.refresh();
       } else if (data.checkpoint.nextStage === "blocked") {
         setAgentStatus("Workflow stopped at a hard gate.");
         setError(data.publication?.note ?? "The workflow was blocked before persistence.");
