@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import {sceneSchema, sceneReference, direction} from "./scene";
 import sharp from "sharp";
 import { z } from "zod";
 import { signAdminScopedPayload, verifyAdminScopedPayload } from "@/lib/admin/delivery-auth";
@@ -18,7 +19,8 @@ const brief = z.object({
   reference: jpeg.max(1_200_000),
 });
 export const inspirationRequest = z.discriminatedUnion("action", [
-  brief.extend({ action: z.literal("generate"), requestId: z.string().uuid() }).strict(),
+  brief.extend({action:z.literal("ideas"),scene:sceneSchema,previous:z.array(z.string().max(460)).max(25).default([])}).strict(),
+  brief.extend({ action: z.literal("generate"), scene:sceneSchema.optional(), requestId: z.string().uuid() }).strict(),
   brief.extend({ action: z.literal("style"), artwork: jpeg.max(2_800_000) }).strict(),
   z.object({ action: z.literal("status"), ticket: z.string().max(4096) }).strict(),
 ]);
@@ -66,12 +68,18 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
     return stage(job.theme, job.style, await download(result.generatedImageUrl));
   }
 
-  const reference = await sharp(jpegBytes(input.reference), { limitInputPixels: 768 * 768 })
+  const primary = await sharp(jpegBytes(input.reference), { limitInputPixels: 768 * 768 })
     .rotate().jpeg({ quality: 88 }).toBuffer();
+  const scene=input.action==="style"?undefined:input.scene;
+  const reference=scene?await sceneReference(primary,scene):primary;
+  if(input.action==="ideas"){
+    const {sceneIdeas}=await import("./scene-ideas");
+    return {status:200,body:{ideas:await sceneIdeas(reference,direction(input.scene),input.description,input.previous)}};
+  }
   const style = await inspirationStyle(reference, input.theme, input.description);
   if (input.action === "style") return stage(input.theme, style, jpegBytes(input.artwork));
 
-  const fingerprint = createHash("sha256").update(reference).update(JSON.stringify([input.theme, input.description])).digest("hex");
+  const fingerprint = createHash("sha256").update(reference).update(JSON.stringify([input.theme, input.description,scene?.mode,scene?.labels])).digest("hex");
   const lock = await beginAgentIdempotentActionAsync({
     clientKey: scope, action: "generate-image", idempotencyKey: input.requestId, fingerprint,
   });
@@ -82,7 +90,7 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
   const result = await getDefaultImageProvider().startGeneration({
     mode: "edit", aspectRatio: "1:1",
     sourceImageUrl: "data:image/jpeg;base64," + reference.toString("base64"),
-    prompt: [
+    prompt: scene ? [direction(scene), "Art direction: "+input.description].join("\n") : [
       "Create a new, child-friendly birthday illustration for the following theme.",
       "Party theme: " + input.theme,
       "Art direction: " + input.description,

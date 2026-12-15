@@ -4,7 +4,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { InvitationAssistant } from "./InvitationAssistant";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useId } from "react";
 import type { useInvitationPicture } from "./useInvitationPicture";
 import { InvitationInspiration } from "./InvitationInspiration";
 import type { ThemeDesign, ThemeSearchCandidate, ThemeSearchResult } from "@/lib/facility-parties/invitations/theme-search";
@@ -13,8 +13,8 @@ import { readThemeResponse } from "@/lib/facility-parties/invitations/theme-resp
 const button = "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Parent keys this by query, so editing the theme invalidates every in-flight result. */
-export function InvitationThemeSearch({ query, design, onConfirmed, onClear, uploadInput, bookingId, reference }: {
-  bookingId?: string; reference?: string;
+export function InvitationThemeSearch({ query, design, onConfirmed, onClear, uploadInput, bookingId, reference, forScene }: {
+  bookingId?: string; reference?: string; forScene?: boolean;
   uploadInput?: ReturnType<typeof useInvitationPicture>;
   query: string;
   design: ThemeDesign | null;
@@ -33,6 +33,7 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<AbortController | null>(null);
   const sequence = useRef(0);
+  const detailId = useId();
   const detailInput = useRef<HTMLInputElement | null>(null);
   useEffect(() => () => { sequence.current += 1; pending.current?.abort(); }, []);
 
@@ -172,15 +173,15 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
       </div>
       {selected ? (
         <div className="mt-3 flex flex-wrap gap-3">
-          <button type="button" className={button} disabled={Boolean(busy) || broken.includes(selected.id) || !loaded.includes(selected.id)} onClick={() => void confirm()}>Yes, this is correct — make invitations</button>
+          <button type="button" className={button} disabled={Boolean(busy) || broken.includes(selected.id) || !loaded.includes(selected.id)} onClick={() => void confirm()}>{forScene ? "Accept this theme" : "Yes, this is correct — make invitations"}</button>
           <button type="button" disabled={Boolean(busy)} className="rounded-xl border border-white/30 px-4 py-3 text-sm font-bold text-white" onClick={reject}>No, help me find it</button>
         </div>
       ) : null}
       {visual && <div className="mt-3"><InvitationAssistant key={focusSource} bookingId={bookingId!} theme={query} src={focusSource} onSearch={term=>void search(term)}/></div>}
       {!visual && (result || refinements.length || error) ? (
         <div className="mt-4">
-          <label className="block text-sm font-bold text-white" htmlFor="theme-search-detail">What should I look for in “{query}”?</label>
-          <input onPaste={uploadInput?.paste} ref={detailInput} id="theme-search-detail" value={detail} maxLength={300} disabled={Boolean(busy)} onChange={event => setDetail(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); if (!busy && detail.trim()) void search(); } }} placeholder="Describe a character, object or color" className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-slate-950" />
+          <label className="block text-sm font-bold text-white" htmlFor={detailId}>What should I look for in “{query}”?</label>
+          <input onPaste={uploadInput?.paste} ref={detailInput} id={detailId} value={detail} maxLength={300} disabled={Boolean(busy)} onChange={event => setDetail(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); if (!busy && detail.trim()) void search(); } }} placeholder="Describe a character, object or color" className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-slate-950" />
           <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || !detail.trim()} onClick={() => void search()}>Search with these details</button>
         </div>
       ) : null}
