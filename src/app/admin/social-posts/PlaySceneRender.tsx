@@ -1,0 +1,121 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import type { SocialPost } from "@/lib/social-posts/social-post-data";
+
+type Job = { kind: "image" | "video"; id: string };
+type Props = {
+  post: SocialPost; token: string; motion: string; pendingVideo: string | null;
+  lastVideoId: string | null; blocked: string | null; owner: boolean;
+};
+
+export default function PlaySceneRender({ post, token, motion, pendingVideo, lastVideoId, blocked, owner }: Props) {
+  const router = useRouter();
+  const base = "/api/social-posts/" + post.id;
+  const [job, setJob] = useState<Job | null>(() => {
+    if (pendingVideo) return { kind: "video", id: pendingVideo };
+    if (post.image_prediction_id && ["starting", "processing"].includes(post.image_generation_status ?? "")) {
+      return { kind: "image", id: post.image_prediction_id };
+    }
+    return null;
+  });
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const locked = useRef(false);
+  const [high, setHigh] = useState(false);
+  const frame = post.image_generation_status === "succeeded" ? post.generated_image_url : null;
+  const approved = frame && frame === post.approved_image_url;
+  const stale = Boolean(frame && (post.prompt !== post.image_generation_prompt || post.source_image_url !== post.original_image_url));
+
+  useEffect(() => {
+    if (!job || error) return;
+    const query = new URLSearchParams({ token, predictionId: job.id });
+    const path = job.kind === "video" ? "/media-status?" : "/image-status?";
+    let stopped = false;
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    async function check() {
+      try {
+        const res = await fetch(base + path + query, { cache: "no-store" });
+        const data = await res.json();
+        if (stopped) return;
+        if (["failed", "canceled"].includes(data.status)) {
+          setJob(null);
+          setError(data.error || "Render failed. Check the scene before retrying.");
+          router.refresh();
+          return;
+        }
+        if (!res.ok) throw new Error(data.error || "Unable to check render.");
+        if (data.status === "succeeded" && (data.mediaUrl || data.generatedImageUrl)) {
+          setBusy(true);
+          router.refresh();
+          return;
+        }
+        if (++attempts >= 120) throw new Error("Still waiting. Resume checking without starting another render.");
+        timer = setTimeout(check, 5000);
+      } catch (err) {
+        if (!stopped) setError(err instanceof Error ? err.message : "Status check paused.");
+      }
+    }
+    timer = setTimeout(check, 3000);
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [job, error, base, token, router]);
+
+  async function start(kind: "image" | "approve" | "video") {
+    if (locked.current || job) return;
+    locked.current = true;
+    setBusy(true);
+    setError("");
+    const approve = kind === "approve";
+    const payload = approve ? { action: "accept_image", expectedImageUrl: frame } :
+      kind === "image" ? { mode: "edit", finalImagePrompt: post.prompt, sourceImageUrl: post.source_image_url } :
+      { finalPrompt: motion, sourceImageUrl: frame, qualityMode: high ? "high" : "draft" };
+    try {
+      const res = await fetch(base + (approve ? "" : kind === "image" ? "/generate-image" : "/generate-media"), {
+        method: approve ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, ...payload, idempotencyKey: post.id + "-" + kind + "-" + (kind === "video" && lastVideoId ? lastVideoId : post.updated_at) }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.compliance?.summary || data.error || "Unable to start.");
+      if (kind === "approve") { router.refresh(); return; }
+      if (!data.predictionId) throw new Error("No render ID. Reload before retrying.");
+      setJob({ kind, id: data.predictionId });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Check the draft before retrying.");
+    }
+    locked.current = false;
+    setBusy(false);
+  }
+
+  const button = "min-h-11 rounded-full bg-violet-700 px-4 py-2 font-bold text-white disabled:opacity-50";
+  return <section className="my-4 grid gap-3 rounded-2xl border border-violet-200 bg-white p-4 text-sm text-slate-900">
+    <h2 className="text-xl font-black">Photo to video · {post.title}</h2>
+    <div className="grid grid-cols-2 gap-2">
+      {[post.source_image_url, frame].map((url, i) => url && <figure key={i}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt={i ? "Generated scene" : "Original photo"} className="max-h-80 w-full rounded-lg object-contain" />
+        <figcaption>{i ? "AI first frame" : "Original photo"}</figcaption>
+      </figure>)}
+    </div>
+    <p>{frame && !stale ? motion : post.prompt}</p>
+    {blocked && <p role="alert">{blocked}</p>}
+    {error && <p role="alert">{error}</p>}
+    {job ? <div role="status">{error ? <button className={button} onClick={() => setError("")}>Resume status check</button> :
+      "Rendering " + (job.kind === "image" ? "first frame" : "video") + "… You can reopen this draft to check progress."}</div> :
+      post.media_url ? <p>Review the rendered clip below for accurate equipment, natural movement and safe play before sharing.</p> :
+      <div className="grid gap-3">
+        {stale && <p>The photo or prompt changed. Create a new first frame.</p>}
+        {frame && !stale && !approved && <>
+          <p>Check the equipment, layout, proportions, faces and play activity. Approve only if they look right.</p>
+          <button disabled={busy || !owner} className={button} onClick={() => start("approve")}>{owner ? "Approve this frame for animation" : "Owner review needed"}</button>
+        </>}
+        {approved && !stale && <>
+          <label><input type="checkbox" checked={high} onChange={e => setHigh(e.target.checked)} /> High quality (may cost more)</label>
+          <button disabled={busy || !!blocked} className={button} onClick={() => start("video")}>Render 5-second {high ? "high quality" : "draft"} video · paid</button>
+        </>}
+        <button disabled={busy || !!blocked} className={button} onClick={() => start("image")}>{frame ? "Regenerate" : "Create"} themed first frame · paid</button>
+        <p>Each render uses provider credits. Nothing is published automatically.</p>
+      </div>}
+  </section>;
+}

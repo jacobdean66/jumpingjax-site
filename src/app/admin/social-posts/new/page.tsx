@@ -1,3 +1,5 @@
+import PlaySceneForm from "../PlaySceneForm";
+import { playSources } from "@/lib/social-posts/play-sources";
 import PhotoDraftForm from "../PhotoDraftForm";
 import { photoDrafts } from "@/lib/social-posts/photo-drafts";
 import Link from "next/link";
@@ -31,6 +33,7 @@ export default async function NewSocialPostPage({ searchParams }: Props) {
       {resolved?.message ? <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-950">{resolved.message}</div> : null}
       {resolved?.error ? <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-950">{resolved.error}</div> : null}
 
+      <PlaySceneForm sources={playSources()} token={token} />
       <PhotoDraftForm options={photoDrafts} token={token} />
       <AgentDraftForm
         token={token}

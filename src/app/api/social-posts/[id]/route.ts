@@ -1,3 +1,4 @@
+import { scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { type SocialAgentInput } from "@/lib/social-posts/social-agent";
@@ -239,12 +240,17 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
             { status: 400 },
           );
         }
+        if (existing.goal?.startsWith(scenePrefix) && (auth.role !== "owner" ||
+          body.expectedImageUrl !== existing.generated_image_url || existing.image_generation_status !== "succeeded" ||
+          existing.prompt !== existing.image_generation_prompt || existing.original_image_url !== existing.source_image_url)) {
+          return NextResponse.json({ error: "Owner must review the latest frame. Reload and check the scene." }, { status: 409 });
+        }
         const approvedAsset = await recordApprovedImageAsset({
           post: existing,
           imageUrl: existing.generated_image_url,
           sourceUrl: existing.generated_image_source_url,
         });
-        const post = await acceptSocialPostGeneratedImage(id);
+        const post = await acceptSocialPostGeneratedImage(id, existing.generated_image_url);
         await recordSocialPostDecisionBestEffort({
           socialPostId: id,
           assetId: approvedAsset.id,

@@ -33,6 +33,7 @@ type Props = {
   agentUiProtection: AgentUiProtectionStatus;
   ownerMode: boolean;
   detailMode?: boolean;
+  sceneMode?: boolean;
   showMarketingMemory?: boolean;
 };
 
@@ -333,6 +334,7 @@ export default function SocialPostsAdminClient({
   agentUiProtection,
   ownerMode,
   detailMode = false,
+  sceneMode = false,
   showMarketingMemory = false,
 }: Props) {
   const router = useRouter();
@@ -969,7 +971,7 @@ export default function SocialPostsAdminClient({
                     postId={post.id}
                     componentName="DirectorsConsole"
                   >
-                    <DirectorsConsole
+                    {!sceneMode && <DirectorsConsole
                       post={post}
                       token={token}
                       sourceImages={sourceImages}
@@ -977,7 +979,7 @@ export default function SocialPostsAdminClient({
                       onSourceImageChange={(url) => void updatePostSourceImage(post.id, url)}
                       onGenerateComplete={() => router.refresh()}
                       onMessage={setMessage}
-                    />
+                    />}
                   </SocialPostAdminErrorBoundary>
 
                   <div className="flex flex-col gap-2 sm:flex-row">

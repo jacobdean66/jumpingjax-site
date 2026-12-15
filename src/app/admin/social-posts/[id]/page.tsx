@@ -1,3 +1,8 @@
+import PlaySceneRender from "../PlaySceneRender";
+import { buildPlayScene, scenePrefix } from "@/lib/social-posts/play-scene";
+import { playSources } from "@/lib/social-posts/play-sources";
+import { listSocialPostAssets } from "@/lib/social-posts/social-post-assets";
+import { evaluateEditedPromptCompliance } from "@/lib/social-posts/agents/agent-compliance-gate";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import SocialPostsPageHeader from "@/app/admin/social-posts/SocialPostsPageHeader";
@@ -22,13 +27,26 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
   const [post, posts, agentUiProtection] = await Promise.all([getSocialPostById(id), listSocialPosts(), getAgentUiProtectionStatus()]);
   if (!post) notFound();
   const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  const sceneSource = post.media_type === "video" && post.status === "draft" && post.goal?.startsWith(scenePrefix)
+    ? playSources().find(s => s.url === post.source_image_url) : null;
+  const scene = sceneSource ? buildPlayScene(sceneSource, post.goal!.slice(scenePrefix.length), "") : null;
+  const lastVideo = scene && !post.media_url
+    ? (await listSocialPostAssets(id)).find(a => a.asset_type === "video" && a.prediction_id) : null;
+  const pendingVideo = lastVideo && !["failed", "canceled"].includes(lastVideo.generation_status ?? "") ? lastVideo.prediction_id : null;
+  const checks = scene ? [post.prompt ?? "", scene.motion].map(prompt => evaluateEditedPromptCompliance({
+    prompt, posts, caption: post.caption, title: post.title, campaignId: post.campaign_id,
+  })) : [];
+  const blocked = agentUiProtection.modelActionsDisabled ? agentUiProtection.reason || "Rendering unavailable." :
+    checks.find(c => c.decision !== "allow")?.summary ?? null;
   const marketingMemory = replayMarketingMemory({ posts, campaigns: SOCIAL_CAMPAIGNS });
 
   return (
     <main className="sp-page"><section className="sp-container">
       <SocialPostsPageHeader title={post.title ?? "Untitled Social Post"} description="Complete editor, generation controls, approval, and scheduling for this post only." query={query.slice(1)} singleLineTitle />
       <Link href={`/admin/social-posts${query}`} className="mt-4 inline-flex text-sm font-black text-violet-700 hover:text-violet-900">← Back to draft cards</Link>
-      <SocialPostsAdminClient posts={[post]} token={token} sourceImages={SOCIAL_SOURCE_IMAGES} marketingMemory={marketingMemory} agentUiProtection={agentUiProtection} ownerMode={auth.role === "owner"} detailMode />
+      {scene && <PlaySceneRender key={post.updated_at + pendingVideo + lastVideo?.generation_status} lastVideoId={lastVideo?.id ?? null} post={post} token={token} motion={scene.motion}
+        owner={auth.role === "owner"} blocked={blocked} pendingVideo={pendingVideo} />}
+      <SocialPostsAdminClient sceneMode={!!scene} posts={[post]} token={token} sourceImages={SOCIAL_SOURCE_IMAGES} marketingMemory={marketingMemory} agentUiProtection={agentUiProtection} ownerMode={auth.role === "owner"} detailMode />
     </section></main>
   );
 }

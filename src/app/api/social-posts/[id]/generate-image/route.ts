@@ -1,3 +1,4 @@
+import { scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminAccess } from "@/lib/admin/session";
@@ -150,6 +151,15 @@ export async function POST(req: NextRequest, context: RouteContext) {
       AGENT_INPUT_LIMITS.prompt,
     );
     const generationPrompt = editedPrompt || builtPrompt;
+
+    if (post.media_type === "video" && post.goal?.startsWith(scenePrefix) && (
+      post.status !== "draft" || post.media_url ||
+      ["starting", "processing"].includes(post.image_generation_status ?? "") ||
+      !resolvedSourceImageUrl || resolvedSourceImageUrl !== post.source_image_url ||
+      assetResolved.asset?.assetKind !== "product" || body.mode !== "edit" || generationPrompt !== post.prompt
+    )) {
+      return NextResponse.json({ error: "Reload this draft and review the selected photo and prompt before rendering." }, { status: 409 });
+    }
 
     let compliance;
     try {

@@ -1,3 +1,5 @@
+import { facilityPhoto } from "./play-scene";
+import { getCanonicalSiteUrl } from "@/lib/site-url";
 import {
   CATEGORY_COPY,
   HOMEPAGE_HERO_ASSET,
@@ -20,7 +22,7 @@ export type SocialSourceImage = {
 };
 
 const SITE_URL =
-  process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") ?? "";
+  process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") || getCanonicalSiteUrl();
 
 function publicImageUrl(src: string): string | null {
   const cleaned = src.trim();
@@ -51,6 +53,7 @@ function uniqueByUrl(images: SocialSourceImage[]): SocialSourceImage[] {
 }
 
 export const SOCIAL_SOURCE_IMAGES: SocialSourceImage[] = uniqueByUrl([
+  { label: "Jumping Jax indoor play floor", url: SITE_URL + facilityPhoto, category: "Indoor facility", focus: "facility-parties", assetKind: "product" },
   ...RENTALS.map((rental): SocialSourceImage | null => {
     const url = publicImageUrl(rental.imageSrc);
     if (!url) return null;

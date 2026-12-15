@@ -1,3 +1,4 @@
+import { scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -51,6 +52,7 @@ type RouteContext = {
 
 type GenerateRequest = {
   token?: string;
+  qualityMode?: "draft" | "high";
   finalPrompt?: string;
   motionPreset?: string | null;
   cameraPreset?: string | null;
@@ -153,6 +155,15 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
 
     const effectiveSourceImageUrl = assetResolved.url;
+    const qualityMode = body.qualityMode === "high" ? "high" : "draft";
+    if (post.goal?.startsWith(scenePrefix) && (
+      post.status !== "draft" || post.media_url || post.image_generation_status !== "succeeded" ||
+      assetResolved.kind !== "owner-approved-generated" || candidateUrl !== post.approved_image_url ||
+      post.generated_image_url !== candidateUrl || post.image_generation_prompt !== post.prompt ||
+      post.original_image_url !== post.source_image_url
+    )) {
+      return NextResponse.json({ error: "Review and approve the current first frame before rendering." }, { status: 409 });
+    }
 
     const preview = buildDirectorPreview({
       originalPrompt: prompt.slice(0, AGENT_INPUT_LIMITS.prompt),
@@ -204,11 +215,12 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
 
     fingerprint = buildVideoGenerationFingerprint({
+      qualityMode,
       postId: id,
       prompt: videoPrompt,
       motionPreset: motionPreset ?? null,
       cameraPreset: cameraPreset ?? null,
-      assetId: assetResolved.assetId,
+      assetId: effectiveSourceImageUrl,
     });
     const idempotencyKey = normalizeIdempotencyKey(
       body.idempotencyKey ?? req.headers.get("idempotency-key"),
@@ -241,6 +253,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     idemStoreKey = idem.storeKey;
 
     const started = await startVideoGeneration({
+      qualityMode,
       prompt: videoPrompt,
       sourceImageUrl: effectiveSourceImageUrl,
     });
@@ -294,6 +307,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
             camera_preset: preview.generationSettings.cameraPreset,
             source_image_url: started.sourceImageUrl,
             source_kind: assetResolved.kind,
+            quality_mode: qualityMode,
           },
         });
 
