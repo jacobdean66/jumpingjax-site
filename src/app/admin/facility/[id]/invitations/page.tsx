@@ -1,3 +1,4 @@
+import { DashboardAccess } from "@/app/facility-parties/guest-list/DashboardAccess";
 import "./invitations.css";
 import { CalendarDays } from "lucide-react";
 import { AdminMotionToggle } from "@/app/admin/AdminExperience";
@@ -272,6 +273,7 @@ export default async function FacilityInvitationsPage({
           >
             Guest list
           </Link>
+          <DashboardAccess booking={data.id}/>
           </div>
         </details>
       </section>

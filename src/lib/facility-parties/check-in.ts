@@ -38,6 +38,7 @@ export type PublicFacilityParty = {
   time: string;
   isPartyDay: boolean;
   guestListVisible: boolean;
+  host?: {pending:boolean; adults:number; children:number; validWaivers:number; review:string[]};
   checkedInGuests: PublicFacilityPartyGuest[];
   expectedGuests: Array<{ id: string; displayName: string }>;
 };
