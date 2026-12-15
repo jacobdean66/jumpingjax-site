@@ -44,6 +44,9 @@ export async function POST(request: Request) {
     const providerType = error instanceof ThemeChatCapabilityError ? error.providerType : undefined;
     const providerErrorType = error instanceof ThemeChatCapabilityError ? error.providerErrorType : undefined;
     console.error("[invitation-theme-search] unavailable", { configurationError, providerStatus, providerCapability, providerType, providerErrorType });
+    if (providerCapability === "protected_vision_rejected" && providerStatus !== 429) {
+      return Response.json({error:"Picture verification is temporarily unavailable. Your search details are kept. Try again later or upload a picture.",code:"theme_vision_unavailable"},{status:503,headers:{"cache-control":"no-store"}});
+    }
     return Response.json({ error: error instanceof Error && error.message === "search_deadline_exceeded" ? "The supervisor stopped a search that took too long. Your theme details are kept. Add a specific detail or try again." : providerStatus === 429 ? "The picture search provider is busy. Your theme details have been kept. Please wait a moment and retry." : "Theme search couldn’t finish. Your theme has not been changed. Please try again.", code: providerStatus === 429 ? "provider_rate_limited" : "theme_search_unavailable" }, { status: 503, headers: { "cache-control": "no-store", ...(providerStatus === 429 ? { "Retry-After": "30" } : {}) } });
   }
 }

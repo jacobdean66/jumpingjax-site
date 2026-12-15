@@ -4,7 +4,7 @@ import { isValidBookingId } from "@/lib/admin/booking-edit";
 import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { correctionRequestSchema, correctionSaveSchema } from "@/lib/facility-parties/invitations/correction";
-import { proposeInvitationCorrection } from "@/lib/facility-parties/invitations/correction-provider";
+import { adviseOnInvitation, proposeInvitationCorrection } from "@/lib/facility-parties/invitations/correction-provider";
 import { invitationRevision, savePartyInvitation } from "@/lib/facility-parties/invitations/admin-save";
 import { resolveInvitationSnapshot } from "@/lib/facility-parties/invitations/snapshot";
 import { signConfirmedTheme } from "@/lib/facility-parties/invitations/theme-token";
@@ -37,7 +37,11 @@ async function handle(request: Request, params: Promise<{ id: string }>, save: b
       for (const [key, at] of recent) if (at + 60000 < now) recent.delete(key);
       if (now - (recent.get(id) ?? 0) < 5000 || recent.size >= 200) return privateJson({ error: "Please wait a moment before requesting another correction." }, 429);
       recent.set(id, now);
-      const { message, image } = correctionRequestSchema.parse(parsed.data);
+      const { message, image, assistant } = correctionRequestSchema.parse(parsed.data);
+      if (assistant) {
+        const advice = await adviseOnInvitation(message, assistant, image, AbortSignal.any([request.signal, AbortSignal.timeout(20000)]));
+        return privateJson({ok:true,advice});
+      }
       const plan = await proposeInvitationCorrection(message, AbortSignal.any([request.signal, AbortSignal.timeout(20000)]), undefined, image);
       return privateJson({ ok: true, plan, baseRevision: invitationRevision(record.data.invitation) });
     }
