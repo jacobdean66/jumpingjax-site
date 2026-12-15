@@ -16,11 +16,6 @@ export function matches(value: string, expected: string) {
     timingSafeEqual(Buffer.from(value), Buffer.from(expected))
   );
 }
-export function code(seed: string, window: number) {
-  return (parseInt(sign(seed + ":" + window).slice(0, 12), 16) % 1000000)
-    .toString()
-    .padStart(6, "0");
-}
 export async function email(
   to: string,
   subject: string,
