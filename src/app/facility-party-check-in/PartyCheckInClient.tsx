@@ -1,5 +1,6 @@
 "use client";
 
+import {PartyReminders} from "@/components/facility-parties/PartyReminders";
 import {FamilyReply} from "./FamilyReply";
 import Link from "next/link";
 import { PartyGuestList } from "./PartyGuestList";
@@ -275,6 +276,7 @@ export function PartyCheckInClient({
           </section>
         ) : null}
 
+        {party&&<PartyReminders id={bookingId}/>}
         <PartyGuestList party={party} />
       </section>
     </main>

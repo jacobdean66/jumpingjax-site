@@ -1,5 +1,6 @@
 "use client";
 
+import {PartyReminders} from "@/components/facility-parties/PartyReminders";
 import {FamilyNotes} from "@/components/facility-parties/FamilyNotes";
 import type {roster} from "@/lib/facility-parties/household";
 import { useMemo, useState, useEffect } from "react";
@@ -94,6 +95,7 @@ export function FacilityPartyGuestListClient({
 
   return (
     <section className="mt-6 space-y-4">
+      <PartyReminders id={bookingId} staff/>
       {offline&&<p role="alert">Live updates paused. Retrying…</p>}
       {rosterData&&<>
        <FamilyNotes notes={rosterData.notes}/>

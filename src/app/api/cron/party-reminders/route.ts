@@ -1,0 +1,26 @@
+import { privateJson } from "@/lib/security/request-guard";
+import { schedulePartyReminders } from "@/lib/facility-parties/reminders/scheduler";
+import { recordInvitationEvent } from "@/lib/agent-manager/invitation-run";
+export const maxDuration = 120;
+export async function GET(req: Request) {
+  if (
+    !process.env.CRON_SECRET ||
+    req.headers.get("authorization") !== "Bearer " + process.env.CRON_SECRET
+  )
+    return privateJson({ error: "Unauthorized." }, 401);
+  const dry =
+    new URL(req.url).searchParams.get("dryRun") === "1" ||
+    process.env.VERCEL_ENV !== "production";
+  try {
+    return privateJson({
+      dry,
+      ...(await schedulePartyReminders(new Date(), dry)),
+    });
+  } catch {
+    await recordInvitationEvent("failed", {
+      stage: "booking",
+      category: "party_reminder_scheduler",
+    });
+    return privateJson({ error: "Check party reminder delivery logs." }, 503);
+  }
+}
