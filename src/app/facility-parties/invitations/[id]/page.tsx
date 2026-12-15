@@ -1,3 +1,4 @@
+import { QualityGate } from "@/components/facility-parties/QualityGate";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -73,6 +74,7 @@ export default async function FacilityInvitationSharePage({ params }: Props) {
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8 text-slate-950">
       <section className="mx-auto max-w-xl">
+<QualityGate card={view} id={view.bookingId} blocked={view.releaseErrors}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
           <p className="text-xs font-black uppercase tracking-[0.16em] text-pink-700">
             Jumping Jax invitation
@@ -102,8 +104,8 @@ export default async function FacilityInvitationSharePage({ params }: Props) {
           </div>
         </div>
         <p className="mb-4 text-sm font-semibold text-slate-600 print:hidden">
-          On a phone, Share invitation opens Messenger and your other sharing apps.
-          {view.snapshot.approvedPrint ? "Download your approved four-per-sheet PDF for printing." : "The download is an editable PowerPoint file for printing."}
+          On a phone, Share invitation opens Messenger and your other sharing apps.{" "}
+          {view.snapshot.studio?"Your PowerPoint keeps the custom design as one high-resolution image.":view.snapshot.approvedPrint ? "Download your approved four-per-sheet PDF for printing." : "The download is an editable PowerPoint file for printing."}
         </p>
         <div className="mb-4 print:hidden">
           <InvitationShareActions
@@ -111,6 +113,7 @@ export default async function FacilityInvitationSharePage({ params }: Props) {
             message={`${copy.dateLabel}, ${copy.timeLabel}.`}
           />
         </div>
+</QualityGate>
         <p className="mb-4 text-center print:hidden"><a href={`${view.waiverUrl}#guest-list`} className="font-bold text-sky-800 underline">RSVP &amp; view this party’s guest list</a></p>
         <PartyInvitationCard
           snapshot={view.snapshot}

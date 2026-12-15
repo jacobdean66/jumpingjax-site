@@ -1,3 +1,4 @@
+import { QualityGate } from "@/components/facility-parties/QualityGate";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 
@@ -36,6 +37,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
 
   return (
     <main className="min-h-screen bg-white px-4 py-6 text-slate-950">
+<QualityGate card={view} id={view.bookingId} blocked={view.releaseErrors}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
         <div>
           <p className="text-xs font-black uppercase tracking-[0.16em] text-pink-700">
@@ -78,6 +80,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
         The button opens printer selection first. Choose your printer, keep {portrait ? "Portrait" : "Landscape"} selected, then print.
         {view.snapshot.confirmedTheme ? " White backgrounds save ink while keeping your character picture and RSVP QR code." : ""}
       </p>
+</QualityGate>
       <InvitationSheet
         snapshot={view.snapshot}
         childName={view.childName}

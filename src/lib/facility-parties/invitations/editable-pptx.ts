@@ -1,3 +1,5 @@
+import sharp from "sharp";
+import jsQR from "jsqr";
 import { birthdayLine } from "./details";
 import { invitationPalette } from "./invitation-palette";
 import path from "node:path";
@@ -269,6 +271,11 @@ export async function buildEditableInvitationPptx(
   const qrUrl = input.waiverUrl ? buildQrCodeImageUrl(input.waiverUrl, 300) : input.qrUrl;
   const qrData = await imageDataUri(qrUrl);
   if (qrUrl && !qrData) throw new Error("The party QR code could not be loaded. Please retry the download.");
+  if (input.waiverUrl && qrData) {
+    const { data, info } = await sharp(Buffer.from(qrData.split(",")[1], "base64"), {limitInputPixels: 1000000}).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const pixels = new Uint8ClampedArray(data.buffer, data.byteOffset, data.length);
+    if (jsQR(pixels,info.width,info.height)?.data !== input.waiverUrl) throw Error("The party QR code could not be verified.");
+  }
   let confirmedArtworkData: string | null = null;
   if (input.snapshot.confirmedTheme) {
     const id = input.snapshot.confirmedTheme.imagePath.split("/").pop();

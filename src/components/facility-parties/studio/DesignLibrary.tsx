@@ -13,7 +13,8 @@ export type SavedDesign = {
   studio?: Project;
   sources?: ThemeDesign[];
   meta: LibraryFrame;
-  inspection?: { score: number };
+  revision?: string;
+  inspection?: { score: number; ideas?: string[] };
 };
 export async function library(
   booking: string,
@@ -96,7 +97,12 @@ export function DesignLibrary({
         action,
         id: row.id,
         favorite: !row.favorite,
+        revision: selected?.data.revision,
       });
+      if (action === "restore") {
+        window.location.reload();
+        return;
+      }
       if (action === "open") select({ id: row.id, data });
       else {
         select(undefined);
@@ -224,7 +230,30 @@ export function DesignLibrary({
                     <p key={idea}>{idea}</p>
                   ))}
                   {data.inspection && (
-                    <p>Last inspection · {data.inspection.score}/100</p>
+                    <details>
+                      <summary>
+                        Last inspection · {data.inspection.score}/100
+                      </summary>
+                      {data.inspection.ideas?.map((t) => (
+                        <p key={t}>{t}</p>
+                      ))}
+                    </details>
+                  )}
+                  {row.kind === "version" && data.revision && (
+                    <button
+                      type="button"
+                      className={button}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Replace the current invitation with this saved version? Unsaved edits will be lost.",
+                          )
+                        )
+                          void act(row, "restore");
+                      }}
+                    >
+                      Restore this version
+                    </button>
                   )}
                   {data.picture && remix && (
                     <button

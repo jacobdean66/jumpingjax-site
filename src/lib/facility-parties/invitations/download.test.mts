@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
+import qr from "qrcode-generator";
+import sharp from "sharp";
 import JSZip from "jszip";
 import { readInvitationDownload } from "./download.ts";
 import { GET } from "../../../app/api/facility/invitations/[id]/editable/route.ts";
@@ -59,7 +60,9 @@ test("the real download route returns a complete QR file or a retryable error wi
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test-only-key";
   context.after(() => { for (const name of names) { if (previous[name] === undefined) delete process.env[name]; else process.env[name] = previous[name]; } });
   const bookingId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  const image = await readFile(new URL("../../../../public/logo.png", import.meta.url));
+  const q = qr(0,"M");
+  q.addData(buildFacilityWaiverInvitationUrl({siteUrl:resolveEmailSiteUrl(),bookingId,partyDate:"October 10, 2026"})); q.make();
+  const image = new Uint8Array(await sharp(Buffer.from(q.createDataURL(6,24).split(",")[1],"base64")).png().toBuffer());
   let qrAvailable = false;
   let status: string | null = "pending";
   context.mock.method(globalThis, "fetch", async (source: string | URL | Request) => {

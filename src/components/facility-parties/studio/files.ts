@@ -22,7 +22,7 @@ function asData(blob: Blob): Promise<string> {
     reader.readAsDataURL(blob);
   });
 }
-export async function exportCard(board: HTMLElement, format: string) {
+export async function renderBoard(board: HTMLElement) {
   const svg = board.querySelector("svg")!.cloneNode(true) as SVGSVGElement;
   svg
     .querySelectorAll('[data-layer] > rect[fill="transparent"],[data-scale]')
@@ -54,6 +54,12 @@ export async function exportCard(board: HTMLElement, format: string) {
   await qr.decode();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(qr, 1900, 1040, 440, 440);
+  return canvas;
+}
+export async function exportCard(board: HTMLElement, format: string, expected:string) {
+  const canvas=await renderBoard(board);
+  const {decode}=await import("../measure");
+  if(!expected||!decode(canvas,expected)) throw Error("The QR could not be verified. Reload the invitation and retry.");
   if (format === "pptx") {
     const Pptx = (await import("pptxgenjs")).default;
     const ppt = new Pptx();
