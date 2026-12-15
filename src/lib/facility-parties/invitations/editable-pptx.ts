@@ -1,4 +1,5 @@
 import { birthdayLine } from "./details";
+import { invitationPalette } from "./invitation-palette";
 import path from "node:path";
 import { assertInvitationArtwork } from "./artwork-policy";
 
@@ -62,8 +63,18 @@ async function imageDataUri(url: string | undefined): Promise<string | null> {
 function addConfirmedInvitation(pptx: PptxGenJS, slide: PptxGenJS.Slide, input: EditableInvitationPptxInput, x:number, y:number, artwork:string, qr:string|null) {
   const variant=input.snapshot.optionIndex%3;
   const background='FFFFFF';
-  const accent=variant===2?'14738B':'75508E';
+  const palette = invitationPalette(input.snapshot.confirmedTheme?.inspiration);
+  const accent = palette ? pptxColor(palette.ink, "172033") : variant === 2 ? "14738B" : "75508E";
   slide.addShape(pptx.ShapeType.rect,{x,y,w:INVITE_WIDTH,h:INVITE_HEIGHT,line:{color:background,transparency:100},fill:{color:background}});
+  if (palette) {
+    const width = INVITE_WIDTH - 0.6;
+    const stripe = (left: number, w: number, color: string) => slide.addShape(pptx.ShapeType.rect, {
+      x: x + 0.3 + left, y: y + 0.08, w, h: 0.05,
+      line: { transparency: 100 }, fill: { color: pptxColor(color, accent) },
+    });
+    stripe(0, width * 0.68, palette.primary);
+    stripe(width * 0.68, width * 0.32, palette.secondary);
+  }
   const copy=buildInvitationCopy({childName:input.childName,childAge:input.childAge,customerPhone:input.customerPhone,dateLabel:input.dateLabel,timeLabel:input.timeLabel,themeText:input.snapshot.sourceText,customHeadline:input.snapshot.customHeadline});
   const textX=x+(variant===1?3.0:0.3);
   slide.addImage({path:publicAssetPath('/logo.png'),x:textX,y:y+0.18,w:0.95,h:0.43,sizing:{type:'contain',w:0.95,h:0.43}});
@@ -74,7 +85,13 @@ function addConfirmedInvitation(pptx: PptxGenJS, slide: PptxGenJS.Slide, input: 
   const footerY=y+(variant===2?3.0:2.6);
   slide.addText(copy.dateLabel+'\n'+copy.timeLabel,{x:x+0.3,y:footerY,w:3.7,h:0.48,fontSize:variant===2?10:12,bold:true,color:'172033',fit:'shrink',margin:0});
   slide.addText([input.snapshot.details?.venueName ?? FACILITY_INVITATION_VENUE.name,input.snapshot.details?.address ?? FACILITY_INVITATION_VENUE.address,input.snapshot.details?.venuePhone].filter(Boolean).join(' • ')+(copy.customerPhone?'\n'+(input.snapshot.details?.contactLabel ?? 'Party contact')+': '+copy.customerPhone:''),{x:x+0.3,y:footerY+0.5,w:3.7,h:variant===2?0.54:0.8,fontSize:10.5,color:'172033',fit:'shrink',margin:0});
-  if(qr){slide.addImage({data:qr,altText:'Party RSVP and guest list',x:x+4.2,y:y+3.02,w:0.9,h:0.9,...(input.waiverUrl?{hyperlink:{url:input.waiverUrl.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')}}:{})});slide.addText(input.snapshot.details?.qrCaption ?? 'Check in as soon as you know you’re coming',{x:x+4.05,y:y+3.95,w:1.2,h:0.35,fontSize:7,align:'center',margin:0,color:'172033'});}
+  if (qr) {
+    const qrTop = y + (palette ? INVITE_HEIGHT - 1.36 : 3.02);
+    slide.addImage({data:qr,altText:'Party RSVP and guest list',x:x+4.2,y:qrTop,w:0.9,h:0.9,...(input.waiverUrl?{hyperlink:{url:input.waiverUrl.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;')}}:{})});
+    slide.addText(input.snapshot.details?.qrCaption ?? 'Check in as soon as you know you’re coming', {
+      x:x+4.05, y:qrTop+0.93, w:1.2, h:0.35, fontSize:7, align:'center', margin:0, color:'172033', fit:'shrink',
+    });
+  }
 }
 
 function addInvitation(

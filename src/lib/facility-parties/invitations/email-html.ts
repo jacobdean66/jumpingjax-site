@@ -6,6 +6,7 @@ import { composeLibraryInvitation } from "./library/compose";
 import type { InvitationSnapshot } from "./snapshot";
 import { resolveInvitationSourceTreatment } from "./source-treatment";
 import { buildQrCodeImageUrl } from "../invitations";
+import { invitationPalette } from "./invitation-palette";
 
 export type FullInvitationEmailInput = InvitationCopyInput & {
   snapshot: InvitationSnapshot;
@@ -93,16 +94,18 @@ export function buildFullInvitationEmailHtml(
   if (input.snapshot.confirmedTheme) {
     const layout = ['spotlight','portrait','banner'][input.snapshot.optionIndex % 3];
     const colors = ['#eef2ff','#fff1f2','#ecfeff'];
-    const headline = `<div style="font-size:13px;font-weight:bold;letter-spacing:2px">${escapeHtml(input.snapshot.details?.greeting ?? "YOU’RE INVITED")}</div><h1 style="font-size:30px;margin:12px 0">${escapeHtml(copy.headline)}</h1>`;
+    const inspired = invitationPalette(input.snapshot.confirmedTheme.inspiration);
+    const border = inspired ? `border-top:6px solid ${inspired.primary};border-bottom:6px solid ${inspired.secondary};` : "";
+    const headline = `<div style="font-size:13px;font-weight:bold;letter-spacing:2px;${inspired ? `color:${inspired.ink}` : ""}">${escapeHtml(input.snapshot.details?.greeting ?? "YOU’RE INVITED")}</div><h1 style="font-size:30px;margin:12px 0">${escapeHtml(copy.headline)}</h1>`;
     return `<!doctype html><html lang="en"><body style="margin:0;background:#f1f5f9;font-family:Arial,sans-serif;color:#0f172a">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:24px 12px">
-      <table role="presentation" width="100%" data-confirmed-layout="${layout}" style="max-width:680px;background:${colors[input.snapshot.optionIndex % 3]};border-radius:20px" cellpadding="0" cellspacing="0">
+      <table role="presentation" width="100%" data-confirmed-layout="${layout}" style="max-width:680px;background:${inspired?.paper ?? colors[input.snapshot.optionIndex % 3]};${border}border-radius:20px" cellpadding="0" cellspacing="0">
       ${layout === "banner" ? `<tr><td style="padding:24px 28px 0">${headline}</td></tr>` : ""}
       <tr><td align="center" style="padding:20px"><img src="${escapeHtml(artworkUrl)}" alt="${escapeHtml(input.snapshot.confirmedTheme.label)}" width="360" style="display:block;max-width:100%;height:auto;max-height:380px;object-fit:contain" /></td></tr>
       <tr><td style="padding:10px 28px 24px;${layout === "portrait" ? "text-align:center" : ""}">${layout !== "banner" ? headline : ""}
       <p style="font-size:17px;line-height:1.5">${escapeHtml(copy.dateLabel)}<br>${escapeHtml(copy.timeLabel)}<br>${escapeHtml(copy.venueLine)}${copy.customerPhone ? `<br>${escapeHtml(input.snapshot.details?.contactLabel ?? "Party contact")}: ${escapeHtml(copy.customerPhone)}` : ""}</p>
       ${qrSection}
-      ${actionButton("Open & share invitation", invitationUrl, "#0369a1")}${actionButton("Print 4 per page", printableUrl, "#047857")}${actionButton("Party check-in & waiver", waiverUrl, "#0369a1")}
+      ${actionButton("Open & share invitation", invitationUrl, inspired?.ink ?? "#0369a1")}${actionButton("Print 4 per page", printableUrl, inspired?.ink ?? "#047857")}${actionButton("Party check-in & waiver", waiverUrl, inspired?.ink ?? "#0369a1")}
       <div style="padding-top:16px;white-space:pre-line;font-size:14px;line-height:1.5">${escapeHtml(input.plainText)}</div>
       </td></tr></table></td></tr></table></body></html>`;
   }

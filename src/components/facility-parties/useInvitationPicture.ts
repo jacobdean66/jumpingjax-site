@@ -5,11 +5,15 @@ import { useEffect, useState, type ClipboardEvent } from "react";
 export function useInvitationPicture() {
   const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState("");
+  const [inspire, setInspire] = useState(false);
+  const [description, setDescription] = useState("");
   useEffect(() => () => { if (picture) URL.revokeObjectURL(picture.url); }, [picture]);
 
   function clear() {
     setPicture(null);
     setError("");
+    setInspire(false);
+    setDescription("");
   }
 
   function choose(file?: File) {
@@ -32,15 +36,15 @@ export function useInvitationPicture() {
     return choose(file);
   }
 
-  return { picture, error, clear, choose, paste };
+  return { picture, error, clear, choose, paste, inspire, setInspire, description, setDescription };
 }
 
 // Send a small reference to the agent. Keep the original file for explicit artwork confirmation.
-export async function pictureReference(url: string) {
+export async function pictureReference(url: string, maxSide = 768) {
   const image = new Image();
   image.src = url;
   await image.decode();
-  const scale = Math.min(1, 768 / Math.max(image.naturalWidth, image.naturalHeight));
+  const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
   canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));

@@ -27,7 +27,6 @@ import {
 import { runInvitationAgent } from "@/lib/facility-parties/invitations/agent";
 import { invitationNeedsArtworkConfirmation } from "@/lib/facility-parties/invitations/artwork-policy";
 import { AdminInvitationEditor } from "@/components/facility-parties/AdminInvitationEditor";
-import { InvitationCorrectionEditor } from "@/components/facility-parties/InvitationCorrectionEditor";
 import { correctionRequestSchema } from "@/lib/facility-parties/invitations/correction";
 import { buildInvitationEmailDraft } from "@/lib/facility-parties/invitations/content";
 import {
@@ -194,8 +193,7 @@ export default async function FacilityInvitationsPage({
 
   const editor = <InvitationDetailsEditor key={data.id} initiallyOpen={resolvedSearch?.edit === "details"} bookingId={data.id} revision={revision} snapshot={storedSnapshot} {...original} waiverUrl={waiverUrl}>
     {needsNewPicture && <p role="alert" className="rounded-xl bg-amber-50 p-4 font-bold text-amber-950">The saved picture needs confirmation for this theme. You can edit the details now. Choose a picture below before printing or sharing.</p>}
-    <InvitationCorrectionEditor key={JSON.stringify([data.id, correction.success ? correction.data.message : ""])} bookingId={data.id} initialRequest={correction.success ? correction.data.message : ""} snapshot={storedSnapshot} {...display} waiverUrl={waiverUrl} />
-    <AdminInvitationEditor key={JSON.stringify([data.id, resolvedSearch?.theme])} bookingId={data.id} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0, 160)) || clean(data.party_theme)} {...display} snapshot={storedSnapshot} waiverUrl={waiverUrl} />
+    <AdminInvitationEditor key={JSON.stringify([data.id, resolvedSearch?.theme])} bookingId={data.id} initialRequest={correction.success ? correction.data.message : ""} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0, 160)) || clean(data.party_theme)} {...display} snapshot={storedSnapshot} waiverUrl={waiverUrl} />
     {!needsNewPicture && !invitationNeedsArtworkConfirmation(storedSnapshot) && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
       <h2 className="text-xl font-black text-slate-950">Saved invitation</h2>
       <EditInvitationButton />
