@@ -9,12 +9,7 @@ export async function savedReleaseBlocked(
   invitation: unknown,
   original: object,
 ) {
-  if (
-    !invitation ||
-    typeof invitation !== "object" ||
-    !("studioRevision" in invitation)
-  )
-    return false;
+  if (!invitation || typeof invitation !== "object") return false;
   const hash = (value: unknown) =>
     createHash("sha256").update(JSON.stringify(value)).digest("hex");
   const result = await db

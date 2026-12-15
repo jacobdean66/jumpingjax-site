@@ -1,6 +1,6 @@
 import { z } from "zod";
 import sharp from "sharp";
-import jsQR from "jsqr";
+import { scanInvitation, redactCode } from "@/lib/facility-parties/invitations/inspection-image";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
@@ -59,14 +59,12 @@ export async function POST(
     raw.data.byteOffset,
     raw.data.length,
   );
-  o.qr =
-    o.qr &&
-    jsQR(pixels, width, height, { inversionAttempts: "dontInvert" })?.data ===
-      card.waiverUrl;
+  const code = scanInvitation(pixels, width, height, card.waiverUrl);
+  o.qr = o.qr && !!code;
   const library = () => db.from("invitation_design_library");
   const picture = card.snapshot.confirmedTheme;
   let vision;
-  if (ai) {
+  if (ai && code) {
     const limit = await invitationThemeSearchLimit(req);
     if (limit) return limit;
     const scene = picture
@@ -80,22 +78,7 @@ export async function POST(
             .limit(1)
         ).data?.[0]?.contents
       : undefined;
-    const masked = await sharp(image)
-      .composite([
-        {
-          input: {
-            create: {
-              width: Math.ceil(width * 0.26),
-              height: Math.ceil(height * 0.38),
-              channels: 3,
-              background: "white",
-            },
-          },
-          gravity: "southeast",
-        },
-      ])
-      .jpeg()
-      .toBuffer();
+    const masked = await redactCode(image, code);
     vision = await review(masked, {
       theme: picture?.label ?? card.snapshot.sourceText,
       subjects: scene?.sources?.map((t: { label: string }) => t.label),
