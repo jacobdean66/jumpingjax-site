@@ -1,3 +1,4 @@
+import { scenePrefix } from "./play-scene";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import {
   type ImageConceptId,
@@ -383,7 +384,8 @@ export async function startSocialPostImageGeneration(
     .from("social_posts")
     .update({
       original_image_url:
-        cleanText(existing.original_image_url) ?? cleanText(input.originalImageUrl),
+        existing.goal?.startsWith(scenePrefix) ? cleanText(input.originalImageUrl) :
+          cleanText(existing.original_image_url) ?? cleanText(input.originalImageUrl),
       image_generation_prompt: cleanText(input.generationPrompt),
       image_generation_provider: cleanText(input.provider),
       image_generation_model: cleanText(input.model),
@@ -435,13 +437,14 @@ export async function updateSocialPostImageGenerationStatus(
   return mapSocialPostRow(data);
 }
 
-export async function acceptSocialPostGeneratedImage(id: string): Promise<SocialPost> {
+export async function acceptSocialPostGeneratedImage(id: string, expectedUrl?: string): Promise<SocialPost> {
   const post = await getSocialPostById(id);
   if (!post) throw new Error("Social post not found.");
   if (!post.generated_image_url?.trim()) {
     throw new Error("No generated image is available to accept.");
   }
 
+  if (expectedUrl && expectedUrl !== post.generated_image_url) throw new Error("The generated image changed. Review the new frame.");
   const supabase = createServiceRoleClient();
   const { data, error } = await supabase
     .from("social_posts")
@@ -451,6 +454,7 @@ export async function acceptSocialPostGeneratedImage(id: string): Promise<Social
       error_message: null,
     })
     .eq("id", id)
+    .eq("generated_image_url", expectedUrl ?? post.generated_image_url)
     .select(SOCIAL_POST_SELECT)
     .single<SocialPost>();
 

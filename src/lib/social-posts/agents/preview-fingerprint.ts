@@ -97,6 +97,7 @@ export function buildImageConceptGenerationFingerprint(input: {
 }
 
 export function buildVideoGenerationFingerprint(input: {
+  qualityMode?: "draft" | "high";
   postId: string;
   prompt: string;
   motionPreset: string | null | undefined;
@@ -105,6 +106,7 @@ export function buildVideoGenerationFingerprint(input: {
 }): string {
   return buildAgentActionFingerprint({
     action: "generate-media",
+    qualityMode: input.qualityMode ?? "draft",
     postId: input.postId,
     promptHash: hashBoundedContent(input.prompt),
     motionPreset: input.motionPreset ?? null,
