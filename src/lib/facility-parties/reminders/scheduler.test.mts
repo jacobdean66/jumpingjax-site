@@ -67,6 +67,7 @@ test("Simulated email enrollment and reminder run, concurrent claims and opt-out
   const keys = new Set<string>();
   let consent: Record<string, unknown> | undefined;
   let active = true;
+  let cancelDuringRun = false;
   let digest: string | undefined;
   t.mock.method(
     globalThis,
@@ -113,7 +114,10 @@ test("Simulated email enrollment and reminder run, concurrent claims and opt-out
           return Response.json([
             {
               owner_hash: consent?.owner_hash,
-              decision: "attending",
+              decision:
+                cancelDuringRun && url.searchParams.has("owner_hash")
+                  ? "cancelled"
+                  : "attending",
               people: [{ first: "Test", last: "Guest", role: "adult" }],
             },
           ]);
@@ -177,6 +181,10 @@ test("Simulated email enrollment and reminder run, concurrent claims and opt-out
   assert.equal(sent.length, 2);
   assert.match(sent[1].text, /waivers/);
   assert.doesNotMatch(sent[1].text, /guest-list/);
+  cancelDuringRun = true;
+  assert.equal((await schedulePartyReminders(at(7), false)).skipped, 1);
+  assert.equal(sent.length, 2);
+  cancelDuringRun = false;
   const proof = new URL(sent[1].text.split("\n").at(-1)!).searchParams.get(
     "proof",
   );

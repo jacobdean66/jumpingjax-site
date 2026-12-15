@@ -1,3 +1,4 @@
+import { recordSchedule } from "@/lib/facility-parties/reminders/monitor";
 import { privateJson } from "@/lib/security/request-guard";
 import { schedulePartyReminders } from "@/lib/facility-parties/reminders/scheduler";
 import { recordInvitationEvent } from "@/lib/agent-manager/invitation-run";
@@ -12,10 +13,9 @@ export async function GET(req: Request) {
     new URL(req.url).searchParams.get("dryRun") === "1" ||
     process.env.VERCEL_ENV !== "production";
   try {
-    return privateJson({
-      dry,
-      ...(await schedulePartyReminders(new Date(), dry)),
-    });
+    const counts = await schedulePartyReminders(new Date(), dry);
+    if (!dry) await recordSchedule(counts);
+    return privateJson({ dry, ...counts });
   } catch {
     await recordInvitationEvent("failed", {
       stage: "booking",

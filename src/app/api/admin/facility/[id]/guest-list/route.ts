@@ -1,3 +1,4 @@
+import { scheduleHealth } from "@/lib/facility-parties/reminders/monitor";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { privateJson } from "@/lib/security/request-guard";
@@ -13,11 +14,12 @@ export async function GET(
   const { id } = await params;
   if (!isUuid(id)) return privateJson({ error: "Invalid booking." }, 400);
   try {
-    const [roster, deliveryAlerts] = await Promise.all([
+    const [roster, deliveryAlerts, reminderHealth] = await Promise.all([
       loadFacilityPartyGuests(id).then((guests) => partyRoster(id, guests)),
       reminderAlerts(id).catch(() => null),
+      scheduleHealth().catch(() => null),
     ]);
-    return privateJson({ ...roster, deliveryAlerts });
+    return privateJson({ ...roster, deliveryAlerts, reminderHealth });
   } catch {
     return privateJson({ error: "Guest list is unavailable." }, 503);
   }
