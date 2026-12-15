@@ -1,3 +1,5 @@
+import { checkTextReceipts } from "@/lib/facility-parties/reminders/signalwire";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { recordSchedule } from "@/lib/facility-parties/reminders/monitor";
 import { privateJson } from "@/lib/security/request-guard";
 import { schedulePartyReminders } from "@/lib/facility-parties/reminders/scheduler";
@@ -14,7 +16,10 @@ export async function GET(req: Request) {
     process.env.VERCEL_ENV !== "production";
   try {
     const counts = await schedulePartyReminders(new Date(), dry);
-    if (!dry) await recordSchedule(counts);
+    if (!dry) {
+      await checkTextReceipts(createServiceRoleClient());
+      await recordSchedule(counts);
+    }
     return privateJson({ dry, ...counts });
   } catch {
     await recordInvitationEvent("failed", {

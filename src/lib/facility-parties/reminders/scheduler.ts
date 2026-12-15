@@ -1,3 +1,4 @@
+import { mobile, smsReady, sendText } from "./signalwire";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { businessDayYmdFromInstant } from "@/lib/open-play/business-day";
 import { resolveEmailSiteUrl } from "@/lib/site-url";
@@ -10,7 +11,7 @@ import { recordInvitationEvent } from "@/lib/agent-manager/invitation-run";
 import { due, preferences, copy, type Audience, type Schedule } from "./rules";
 import { email, sign } from "./delivery";
 
-type Party = Schedule & { id: string; email: string };
+type Party = Schedule & { id: string; email: string; phone?: string };
 type Sub = {
   id: string;
   audience: string;
@@ -32,7 +33,9 @@ export async function schedulePartyReminders(
   );
   const rows = await db
     .from("facility_bookings")
-    .select("id,status,start_time,end_time,readable_date,readable_time,email")
+    .select(
+      "id,status,start_time,end_time,readable_date,readable_time,email,phone",
+    )
     .in("status", ["confirmed", "approved"])
     .in("readable_date", dates);
   if (rows.error) throw Error("Booking lookup failed");
@@ -42,7 +45,7 @@ export async function schedulePartyReminders(
       .from("facility_party_subscriptions")
       .select("id,audience,owner_hash,channel,recipient,preferences,consent_at")
       .eq("booking_id", party.id)
-      .eq("channel", "email")
+      .in("channel", ["email", "sms"])
       .is("disabled_at", null);
     if (subs.error) throw Error("Consent lookup failed");
     if (!subs.data.length) continue;
@@ -59,7 +62,10 @@ export async function schedulePartyReminders(
     if (replies.error || owners.error) throw Error("RSVP lookup failed");
     for (const sub of subs.data as Sub[]) {
       const host = sub.audience === "host";
-      if (host && party.email?.trim().toLowerCase() !== sub.recipient) continue;
+      const sms = sub.channel === "sms";
+      const hostContact = (row: { email: string; phone?: string }) =>
+        sms ? mobile(row.phone) : row.email?.trim().toLowerCase();
+      if (host && hostContact(party) !== sub.recipient) continue;
       const reply = replies.data.find((r) => r.owner_hash === sub.owner_hash);
       const mine = roster.confirmed.filter((g) =>
         owners.data.some(
@@ -91,6 +97,10 @@ export async function schedulePartyReminders(
       if (!event) continue;
       counts.due++;
       if (dry) continue;
+      if (sms && !(await smsReady())) {
+        counts.skipped++;
+        continue;
+      }
       const key = sign([sub.id, event, party.start_time].join("/"));
       const log = () => db.from("facility_party_deliveries");
       const claim = await log().insert({
@@ -98,7 +108,7 @@ export async function schedulePartyReminders(
         booking_id: party.id,
         subscription_id: sub.id,
         event,
-        channel: "email",
+        channel: sms ? "sms" : "email",
         status: "sending",
       });
       if (claim.error?.code === "23505") {
@@ -106,6 +116,7 @@ export async function schedulePartyReminders(
         continue;
       }
       if (claim.error) throw Error("Delivery reservation failed");
+      let sid: string | undefined;
       let status: "skipped" | "failed" | "sent" = "skipped";
       try {
         const active = await db
@@ -117,7 +128,7 @@ export async function schedulePartyReminders(
           .maybeSingle();
         const current = await db
           .from("facility_bookings")
-          .select("email")
+          .select("email,phone")
           .eq("id", party.id)
           .eq("start_time", party.start_time)
           .eq("end_time", party.end_time)
@@ -146,7 +157,7 @@ export async function schedulePartyReminders(
           unchanged &&
           active.data &&
           current.data &&
-          (!host || current.data.email?.trim().toLowerCase() === sub.recipient)
+          (!host || hostContact(current.data) === sub.recipient)
         ) {
           const site = resolveEmailSiteUrl();
           const link = host
@@ -156,28 +167,46 @@ export async function schedulePartyReminders(
                 bookingId: party.id,
                 partyDate: party.readable_date,
               });
-          const stop = new URL("/facility-parties/reminder-settings", site);
-          stop.searchParams.set("id", sub.id);
-          stop.searchParams.set("proof", sign("stop:" + sub.id));
-          const body = [
-            copy(event, party, audience),
-            host
-              ? "Private host dashboard (keep this link private)\n" + link
-              : event === "thanks"
-                ? ""
-                : "RSVP, waivers and arrival\n" + link,
-            "Turn off these reminders\n" + stop,
-          ]
-            .filter(Boolean)
-            .join("\n\n");
-          await deliver(
-            sub.recipient,
-            event === "thanks"
-              ? "Thank you from Jumping Jax"
-              : "Jumping Jax party reminder · " + party.readable_date,
-            body,
-            "party-" + key,
-          );
+          if (sms) {
+            const text = [
+              "Jumping Jax",
+              copy(event, party, audience)
+                .replace(/·/g, "-")
+                .replace(/[’]/g, "'"),
+              host
+                ? "Private host dashboard (keep private) " + link
+                : event === "thanks"
+                  ? ""
+                  : link,
+              "Reply STOP to opt out.",
+            ]
+              .filter(Boolean)
+              .join("\n");
+            sid = await sendText(sub.recipient, text);
+          } else {
+            const stop = new URL("/facility-parties/reminder-settings", site);
+            stop.searchParams.set("id", sub.id);
+            stop.searchParams.set("proof", sign("stop:" + sub.id));
+            const body = [
+              copy(event, party, audience),
+              host
+                ? "Private host dashboard (keep this link private)\n" + link
+                : event === "thanks"
+                  ? ""
+                  : "RSVP, waivers and arrival\n" + link,
+              "Turn off these reminders\n" + stop,
+            ]
+              .filter(Boolean)
+              .join("\n\n");
+            await deliver(
+              sub.recipient,
+              event === "thanks"
+                ? "Thank you from Jumping Jax"
+                : "Jumping Jax party reminder · " + party.readable_date,
+              body,
+              "party-" + key,
+            );
+          }
           status = "sent";
         }
       } catch {
@@ -191,9 +220,12 @@ export async function schedulePartyReminders(
       const result = await log()
         .update({
           status,
+          signalwire_sid: sid,
           reason:
             status === "failed"
-              ? "Check email delivery"
+              ? sms
+                ? "Check SignalWire delivery"
+                : "Check email delivery"
               : status === "skipped"
                 ? "Booking, RSVP or preferences changed"
                 : null,

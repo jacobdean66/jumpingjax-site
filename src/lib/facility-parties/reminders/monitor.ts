@@ -17,7 +17,7 @@ export async function recordSchedule(counts: Counts) {
     agent_id: agent.data.id,
     event_type: event,
     summary:
-      "Party email check completed. " +
+      "Party reminder check completed. " +
       counts.sent +
       " accepted by provider, " +
       counts.failed +

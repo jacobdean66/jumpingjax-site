@@ -99,10 +99,10 @@ export function FacilityPartyGuestListClient({
       {Boolean(rosterData?.deliveryAlerts)&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-950">
         {rosterData?.deliveryAlerts} reminder {rosterData?.deliveryAlerts===1?"delivery needs":"deliveries need"} review. Check failed messages and any still sending after 15 minutes in the history below.
       </p>}
-      {rosterData?.reminderHealth===null&&<p role="status">Last email check unavailable.</p>}
+      {rosterData?.reminderHealth===null&&<p role="status">Last reminder check unavailable.</p>}
       {rosterData?.reminderHealth&&<p role={rosterData.reminderHealth.overdue?"alert":"status"} className={rosterData.reminderHealth.overdue?"rounded-xl bg-amber-50 p-3 text-sm text-amber-950":"text-sm text-slate-600"}>
-        {rosterData.reminderHealth.overdue?"Reminder checks overdue. Check the email scheduler. ":""}
-        {rosterData.reminderHealth.last?"Last email check "+new Date(rosterData.reminderHealth.last).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}):"No completed check in the last 24 hours."}
+        {rosterData.reminderHealth.overdue?"Reminder checks overdue. Check the reminder scheduler. ":""}
+        {rosterData.reminderHealth.last?"Last reminder check "+new Date(rosterData.reminderHealth.last).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}):"No completed check in the last 24 hours."}
       </p>}
       <PartyReminders id={bookingId} staff/>
       {offline&&<p role="alert">Live updates paused. Retrying…</p>}
