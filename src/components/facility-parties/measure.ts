@@ -18,7 +18,11 @@ export function decode(canvas: HTMLCanvasElement, expected: string) {
   }
   return false;
 }
-export async function measure(root: HTMLElement, expected: string) {
+export async function measure(
+  root: HTMLElement,
+  expected: string,
+  printWidth = 6,
+) {
   await document.fonts.ready;
   const el = root.querySelector<HTMLElement>("[data-artboard],article") ?? root;
   const images = [...el.querySelectorAll("img")];
@@ -107,8 +111,37 @@ export async function measure(root: HTMLElement, expected: string) {
   const photo = images
     .filter((i) => i !== qr && !i.src.endsWith("/logo.png"))
     .sort((a, b) => b.width - a.width)[0];
+  const main = el.querySelector<SVGImageElement>("image[data-main-photo]");
+  let resolution =
+    photo?.naturalWidth && photo.width
+      ? Math.round(
+          photo.naturalWidth / ((printWidth * photo.width) / area.width),
+        )
+      : null;
+  if (main) {
+    const original = new Image();
+    original.src = main.href.baseVal;
+    await original.decode();
+    const box = main.getBoundingClientRect();
+    if (
+      box.width &&
+      box.height &&
+      box.right > area.left &&
+      box.left < area.right &&
+      box.bottom > area.top &&
+      box.top < area.bottom
+    )
+      resolution = Math.round(
+        (Math.min(
+          original.naturalWidth / box.width,
+          original.naturalHeight / box.height,
+        ) *
+          area.width) /
+          printWidth,
+      );
+  }
   const art = studio
-    ? !!el.querySelector('svg image:not([href="/logo.png"])')
+    ? !!main && !!resolution
     : el.hasAttribute("data-approved-print-id")
       ? !!qr?.naturalWidth
       : !!photo?.naturalWidth;
@@ -121,9 +154,7 @@ export async function measure(root: HTMLElement, expected: string) {
     contrast: contrast.length
       ? Math.round(Math.min(...contrast) * 10) / 10
       : null,
-    resolution: photo?.naturalWidth
-      ? Math.round(photo.naturalWidth / ((6 * photo.width) / area.width))
-      : null,
+    resolution,
     art,
     qr: !!expected && decode(canvas, expected),
   };

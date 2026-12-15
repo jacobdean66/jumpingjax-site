@@ -38,7 +38,8 @@ function code(url: string) {
   const q = qr(0, "M");
   q.addData(url);
   q.make();
-  return q.createDataURL(6, 24);
+  // Vector modules keep sharp edges when a PDF viewer rescales a four-up sheet.
+  return "data:image/svg+xml;base64," + btoa(q.createSvgTag(8,32));
 }
 function path(points: number[][] = []) {
   return points.length
@@ -227,6 +228,7 @@ function Item({
           <g clipPath={"url(#" + id + "c)"}>
             <g filter={sharp ? "url(#" + id + "s)" : undefined}>
               <image
+                data-main-photo={l.kind==="photo" && l.opacity>0 ? "true":undefined}
                 href={src}
                 width={w * l.zoom}
                 height={h * l.zoom}

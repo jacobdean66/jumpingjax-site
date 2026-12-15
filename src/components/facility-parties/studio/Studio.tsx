@@ -1026,10 +1026,10 @@ export default function Studio(props: Props) {
             onClick={() => run(async() => {
               const {measure}=await import("../measure");
               const {inspect}=await import("@/lib/facility-parties/invitations/quality");
-              const {o}=await measure(stage.current!,card.waiverUrl??"");
+              const {o,canvas}=await measure(stage.current!,card.waiverUrl??"");
               const report=inspect({...card,snapshot:{...card.snapshot,studio:p}},props,o);
               if(report.errors.length)throw Error(report.errors.join(" "));
-              await exportCard(stage.current!, f, card.waiverUrl ?? "");
+              await exportCard(canvas, f, card.waiverUrl ?? "");
             })}
           >
             {f === "print" ? "Print / Save PDF" : f.toUpperCase()}

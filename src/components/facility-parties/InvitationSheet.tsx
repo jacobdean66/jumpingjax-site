@@ -1,3 +1,4 @@
+import {sheetSize,type Paper} from "@/lib/facility-parties/invitations/print-size";
 import { PartyInvitationCard } from "@/components/facility-parties/PartyInvitationCard";
 import { InvitationArtworkRequired } from "./InvitationArtworkRequired";
 import { invitationNeedsArtworkConfirmation } from "@/lib/facility-parties/invitations/artwork-policy";
@@ -5,7 +6,7 @@ import { normalizeInvitationQuantity } from "@/lib/facility-parties/invitations"
 import { INVITATION_AGENT_STANDARD } from "@/lib/facility-parties/invitations/agent";
 import type { InvitationSnapshot } from "@/lib/facility-parties/invitations/snapshot";
 
-export type InvitationSheetPaper = "letter" | "legal";
+export type InvitationSheetPaper = Paper;
 
 export function InvitationSheet({
   snapshot,
@@ -35,21 +36,13 @@ export function InvitationSheet({
   if (invitationNeedsArtworkConfirmation(snapshot)) return <InvitationArtworkRequired themeText={snapshot.sourceText} />;
   const quantity = dense ? 4 : normalizeInvitationQuantity(invitationQuantity);
   const pageCount = quantity / 4;
-  const legal = paperSize === "legal";
-  const portrait = Boolean(snapshot.approvedPrint) || (!snapshot.studio && !snapshot.confirmedTheme && (snapshot.themeId === "princess-royal" || snapshot.themeId === "racing-cars"));
-  const pageWidth = portrait ? 8.5 : legal ? 14 : 11;
-  const pageHeight = portrait ? (legal ? 14 : 11) : 8.5;
-  const safeMargin = snapshot.approvedPrint || snapshot.confirmedTheme ? 0.25 : INVITATION_AGENT_STANDARD.printSafeMarginInches;
-  const canvasWidth = legal && !portrait ? 12 : pageWidth - safeMargin * 2;
-  const canvasHeight = legal && !portrait ? 8 : pageHeight - safeMargin * 2;
-  const bleed = snapshot.approvedPrint || snapshot.confirmedTheme || legal ? 0 : 0.125;
-
+  const {legal,portrait,pageWidth,pageHeight,safeMargin,canvasWidth,canvasHeight,bleed,trimWidth,trimHeight} = sheetSize(snapshot,paperSize);
   return (
     <div
       className={dense ? "w-full" : "invitation-print-document grid gap-6 print:block"}
       data-invite-count={String(quantity)}
       data-print-layout={portrait ? `${paperSize}-portrait-full-page` : legal ? "legal-landscape-exact-4x6" : "letter-landscape-full-page"}
-      data-invitation-format={portrait ? `${canvasWidth / 2}x${canvasHeight / 2}-portrait` : legal ? "6x4-landscape" : "5.5x4.25-landscape"}
+      data-invitation-format={portrait ? `${canvasWidth / 2}x${canvasHeight / 2}-portrait` : legal ? "6x4-landscape" : `${trimWidth}x${trimHeight}-landscape`}
       data-agent-print-treatment={INVITATION_AGENT_STANDARD.version}
       data-agent-theme-source={INVITATION_AGENT_STANDARD.themeSource}
       data-print-safe-margin={`${safeMargin}in`}
