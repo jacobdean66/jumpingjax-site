@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useInvitationPicture } from "./useInvitationPicture";
 import { InvitationThemeSearch } from "./InvitationThemeSearch";
 import { PartyInvitationCard } from "./PartyInvitationCard";
 import type { ThemeDesign } from "@/lib/facility-parties/invitations/theme-search";
@@ -12,6 +13,7 @@ export function AdminInvitationEditor(props: {
   customerPhone: string; dateLabel: string; timeLabel: string; waiverUrl: string;
 }) {
   const router = useRouter();
+  const upload = useInvitationPicture();
   const [query, setQuery] = useState(props.themeText);
   const [design, setDesign] = useState<ThemeDesign | null>(null);
   const [optionIndex, setOptionIndex] = useState(0);
@@ -33,10 +35,10 @@ export function AdminInvitationEditor(props: {
   }
   return <section id="create-invitation" className="my-6 rounded-2xl border border-slate-200 bg-white p-5 print:hidden" aria-label="Create party invitations">
     <h2 className="text-xl font-black text-slate-950">Create or change party invitations</h2>
-    <p className="mt-2 text-slate-700">Upload a picture or search for the party theme, confirm the right picture, then choose a design and save it to this party.</p>
+    <p className="mt-2 text-slate-700">Paste a picture in the theme box, upload one or search for the party theme, confirm the right picture, then choose a design and save it to this party.</p>
     <label className="mt-4 block font-bold text-slate-900" htmlFor="admin-invitation-theme">Party theme</label>
-    <input id="admin-invitation-theme" className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-slate-950" maxLength={160} value={query} disabled={busy} onChange={event => { setQuery(event.target.value); setDesign(null); setError(""); }} />
-    <InvitationThemeSearch allowUpload key={query} query={query} design={design} onConfirmed={next => { setDesign(next); setOptionIndex(0); }} onClear={() => setDesign(null)} />
+    <input id="admin-invitation-theme" className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-slate-950" maxLength={160} value={query} onPaste={event => { if (upload.paste(event)) setDesign(null); }} disabled={busy} onChange={event => { setQuery(event.target.value); setDesign(null); setError(""); }} />
+    <InvitationThemeSearch uploadInput={upload} key={query} query={query} design={design} onConfirmed={next => { setDesign(next); setOptionIndex(0); }} onClear={() => setDesign(null)} />
     {design ? <>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         {["Spotlight", "Portrait", "Banner"].map((label, index) => <div key={label} className="min-w-0">

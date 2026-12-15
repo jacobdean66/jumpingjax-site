@@ -12,6 +12,14 @@ test("invitation correction generation proposes bounded changes without action t
   assert.deepEqual(result, plan);
   assert.equal(sent.tools, undefined); assert.equal(sent.store, false);
   assert.equal((sent.messages as Array<{ content: string }>).at(-1)?.content, "Make the wording friendlier and try a banner");
+  const image = "data:image/jpeg;base64,/9j/2Q==";
+  await proposeInvitationCorrection("Use this picture", undefined, async (_url, init) => {
+    const message = JSON.parse(String(init?.body)).messages.at(-1);
+    assert.equal(message.content[0].text, "Use this picture");
+    assert.equal(message.content[1].image_url.url, image);
+    return Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify(plan) } }] });
+  }, image);
+  await assert.rejects(proposeInvitationCorrection("Use this picture", undefined, undefined, "https://example.com/image.jpg"), { name: "ZodError" });
   await assert.rejects(proposeInvitationCorrection("Fix the picture", undefined, async () => Response.json({ choices: [{ finish_reason: "stop", message: { content: JSON.stringify({ ...plan, artworkQuery: "dinosaur", url: "https://invented.test" }) } }] })));
   await assert.rejects(proposeInvitationCorrection("Fix the message", undefined, async () => Response.json({ choices: [{ finish_reason: "length", message: { content: "incomplete" } }] })));
 });

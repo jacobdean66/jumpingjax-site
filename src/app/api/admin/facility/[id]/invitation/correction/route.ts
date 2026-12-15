@@ -19,7 +19,7 @@ async function handle(request: Request, params: Promise<{ id: string }>, save: b
   if (!isValidBookingId(id)) return privateJson({ error: "Invalid party ID." }, 400);
   try {
     const body = await request.text();
-    if (body.length > 24000) return privateJson({ error: "Request is too long." }, 413);
+    if (body.length > (save ? 24000 : 1_024_000)) return privateJson({ error: "Request is too long." }, 413);
     const parsed = (save ? correctionSaveSchema : correctionRequestSchema).safeParse(JSON.parse(body));
     if (!parsed.success) return privateJson({ error: "Describe the correction without passwords or technical commands." }, 400);
     const db = createServiceRoleClient();
@@ -37,7 +37,8 @@ async function handle(request: Request, params: Promise<{ id: string }>, save: b
       for (const [key, at] of recent) if (at + 60000 < now) recent.delete(key);
       if (now - (recent.get(id) ?? 0) < 5000 || recent.size >= 200) return privateJson({ error: "Please wait a moment before requesting another correction." }, 429);
       recent.set(id, now);
-      const plan = await proposeInvitationCorrection(correctionRequestSchema.parse(parsed.data).message, AbortSignal.any([request.signal, AbortSignal.timeout(20000)]));
+      const { message, image } = correctionRequestSchema.parse(parsed.data);
+      const plan = await proposeInvitationCorrection(message, AbortSignal.any([request.signal, AbortSignal.timeout(20000)]), undefined, image);
       return privateJson({ ok: true, plan, baseRevision: invitationRevision(record.data.invitation) });
     }
     const input = correctionSaveSchema.parse(parsed.data);
