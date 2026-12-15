@@ -1,3 +1,7 @@
+import { normalizeUpload, storeThemePng } from './theme-artwork-store';
+import { registerUpload, findCatalogThemes } from './theme-asset-catalog';
+import { signThemeSelection } from './theme-token';
+import sharp from 'sharp';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createHash } from 'node:crypto';
@@ -59,6 +63,8 @@ test('catalog lookup, explicit confirmation, three layouts and actual booking re
   const bytes=await readFile('public/invitation-library/themes/princess-royal/princess.png');
   const hash=createHash('sha256').update(bytes).digest('hex');const id='b'.repeat(64);
   const asset={id,label:'KPop Demon Hunters',normalized_label:'kpop demon hunters',aliases:['kpop demon hunters'],franchise:'KPop Demon Hunters',description:'Movie character artwork test fixture',source_url:'https://example.com/movie',source_image_url:'https://example.com/movie.png',storage_path:hash+'.png',approval_status:'approved'};
+  let uploaded: Record<string, unknown> | undefined;
+  let stored = bytes;
   const events:string[]=[], supervision:Array<Record<string,unknown>>=[];let booking: { invitation: { confirmedTheme: { imagePath: string }; optionIndex: number } };let corrupt=false;let insertCount=0;
   context.mock.method(globalThis,'fetch',async(source:string|Request,init?:RequestInit)=>{
     const request=new Request(source,init),url=new URL(request.url);assert.equal(url.hostname,'workflow-test.supabase.co','No external provider or email traffic on catalog hits');
@@ -70,9 +76,19 @@ test('catalog lookup, explicit confirmation, three layouts and actual booking re
       assert.equal(queued.p_idempotency_key,`invitation-supervise:${queued.p_payload.operationId}`);assert.equal(queued.p_payload.aiInvocations,0);
       supervision.push(queued.p_payload);return Response.json({id:'33333333-3333-4333-8333-333333333333',status:'queued'});
     }
-    if(url.pathname==='/rest/v1/rpc/search_invitation_theme_assets')return Response.json([asset]);
-    if(url.pathname==='/rest/v1/invitation_theme_assets')return Response.json(request.method==='PATCH'?{id}:asset);
-    if(url.pathname.includes('/storage/v1/object/invitation-theme-artwork/'))return new Response(bytes,{headers:{'content-type':'image/png'}});
+    if(url.pathname==='/rest/v1/rpc/search_invitation_theme_assets')return Response.json(uploaded ? [uploaded] : [asset]);
+    if(url.pathname==='/rest/v1/invitation_theme_assets'){
+      if(request.method==='POST') { uploaded=await request.json(); return new Response(null,{status:201}); }
+      if(request.method==='PATCH' && uploaded) uploaded.approval_status='approved';
+      return Response.json(request.method==='PATCH'?{id}:uploaded ?? asset);
+    }
+    if(url.pathname.includes('/storage/v1/object/invitation-theme-artwork/')){
+      if(request.method==='POST') {
+        stored=Buffer.from(await request.arrayBuffer());
+        return Response.json({Key:'test.png'});
+      }
+      return new Response(stored,{headers:{'content-type':'image/png'}});
+    }
     if(url.pathname==='/rest/v1/rpc/create_facility_booking_atomic'){insertCount++;booking=(await request.json()).p_booking;return Response.json('22222222-2222-4222-8222-222222222222');}
     if(url.pathname==='/rest/v1/facility_bookings'){
       if(request.method==='GET'&&url.searchParams.get('select')==='invitation')return Response.json({invitation:corrupt?{}:booking.invitation});
@@ -100,4 +116,18 @@ test('catalog lookup, explicit confirmation, three layouts and actual booking re
   assert.equal(new Set(supervision.map(job=>job.operationId)).size,supervision.length);
   const savedBooking=supervision.find(job=>job.stage==='booking')!;
   assert.equal(savedBooking.bookingId,'22222222-2222-4222-8222-222222222222');assert.equal(savedBooking.themeId,confirmed.theme.id);assert.equal(savedBooking.optionIndex,2);
+
+  const photo = await sharp({create:{width:320,height:480,channels:3,background:'purple'}}).withMetadata().jpeg().toBuffer();
+  await assert.rejects(normalizeUpload(Buffer.from('invalid')));
+  await assert.rejects(normalizeUpload(await sharp(photo).resize(100).png().toBuffer()));
+  const png = await normalizeUpload(photo);
+  assert.equal((await sharp(png).metadata()).exif, undefined);
+  const path = await storeThemePng(png);
+  assert.deepEqual(stored, png);
+  const candidate = await registerUpload('Fortnite', path);
+  const design = await confirmInvitationWorkflow({selectionToken:signThemeSelection('Fortnite',candidate), confirmed:true});
+  assert.equal(readConfirmedTheme(design.confirmationToken,'Fortnite')?.imagePath,path);
+  assert.deepEqual(design.layouts.map(layout => layout.confirmedTheme?.imagePath),[path,path,path]);
+  assert.equal(uploaded?.approval_status,'approved');
+  assert.deepEqual(await findCatalogThemes({query:'Fortnite',refinements:[],rejected:[]}),[]);
 });

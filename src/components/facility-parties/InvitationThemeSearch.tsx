@@ -10,7 +10,8 @@ import { readThemeResponse } from "@/lib/facility-parties/invitations/theme-resp
 const button = "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Parent keys this by query, so editing the theme invalidates every in-flight result. */
-export function InvitationThemeSearch({ query, design, onConfirmed, onClear }: {
+export function InvitationThemeSearch({ query, design, onConfirmed, onClear, allowUpload }: {
+  allowUpload?: boolean;
   query: string;
   design: ThemeDesign | null;
   onConfirmed: (design: ThemeDesign) => void;
@@ -31,6 +32,38 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear }: {
   const detailInput = useRef<HTMLInputElement | null>(null);
   useEffect(() => () => { sequence.current += 1; pending.current?.abort(); }, []);
 
+  const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  useEffect(() => () => { if (picture) URL.revokeObjectURL(picture.url); }, [picture]);
+
+  function choose(file?: File) {
+    if (!file || busy) return;
+    if (!query.trim()) { setError("Enter a party theme above before adding a picture."); return; }
+    setPicture(null);
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 4 * 1024 * 1024) {
+      setError("Choose a JPG, PNG or WebP up to 4 MB.");
+      return;
+    }
+    setError(null);
+    setPicture({ file, url: URL.createObjectURL(file) });
+  }
+
+  async function upload() {
+    if (!picture || busy) return;
+    const ticket = ++sequence.current;
+    const form = new FormData();
+    form.set("picture", picture.file);
+    form.set("theme", query.trim());
+    form.set("confirmed", "true");
+    setBusy("confirm"); setError(null);
+    try {
+      const next = await request("upload", form);
+      if (ticket === sequence.current) { setPicture(null); onConfirmed(next); }
+    } catch (cause) {
+      if (ticket === sequence.current) setError(cause instanceof Error ? cause.message : "Upload failed. Try again.");
+    } finally { if (ticket === sequence.current) setBusy(null); }
+  }
+
   async function request(path: string, body: unknown) {
     pending.current?.abort();
     const controller = new AbortController();
@@ -40,10 +73,10 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear }: {
     let timedOut = false;
     const deadline = setTimeout(() => { timedOut = true; controller.abort(); }, 50000);
     try {
-      const response = await fetch(`/api/facility/invitations/themes/${path}`, {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify(body), signal: controller.signal,
-    });
+      const response = await fetch(body instanceof FormData ? "/api/admin/facility/invitation-artwork" : `/api/facility/invitations/themes/${path}`, {
+        method: "POST", signal: controller.signal,
+        ...(body instanceof FormData ? { body } : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+      });
       return await readThemeResponse(response);
     } catch (cause) {
       if (timedOut) throw new Error("The search took too long and was stopped. Your theme details are kept. Please retry or add a specific detail.");
@@ -96,13 +129,26 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear }: {
   return (
     <section className="mt-3 rounded-xl border border-cyan-300/30 bg-[#071326] p-4" aria-label="Find your invitation theme">
       <p className="text-sm text-slate-200">Find a show, character, movie, game, team, or any party theme. Check the picture before we make your invitations.</p>
-      {!result && !selected ? <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || query.trim().length < 2} onClick={() => void search()}>Search themes and characters</button> : null}
+      {allowUpload ? <div className="mt-3 rounded-xl border border-dashed border-cyan-300 p-4 text-white"
+        onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); choose(event.dataTransfer.files[0]); }}>
+        {!query.trim() ? <p>Enter a party theme above first.</p> : null}
+        <input hidden ref={picker} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { choose(event.target.files?.[0]); event.target.value = ""; }} />
+        <button type="button" className={button} disabled={!!busy || !query.trim()} onClick={() => picker.current?.click()}>{picture ? "Replace picture" : "+ Add picture"}</button>
+        <p className="mt-2 text-sm">Choose or drop a photo or screenshot. JPG, PNG or WebP up to 4 MB. The whole picture will appear on the invitation.</p>
+        {picture ? <>
+          <img className="my-3 h-56 w-full rounded-lg bg-white object-contain" src={picture.url} alt="Your invitation picture" onError={() => { setPicture(null); setError("This picture could not be opened."); }} />
+          <button type="button" className={button} disabled={!!busy || !query.trim()} onClick={() => void upload()}>Use this picture</button>
+          <button type="button" className="ml-3 underline" disabled={!!busy} onClick={() => { setPicture(null); setError(null); }}>Remove</button>
+        </> : null}
+      </div> : null}
+      {!picture && !result && !selected ? <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || query.trim().length < 2} onClick={() => void search()}>Search themes and characters</button> : null}
       <div aria-live="polite">
         {busy ? <p className="mt-3 text-sm font-bold text-cyan-100">{busy === "search" ? slow ? "This search is taking longer. The supervisor is checking saved artwork; the search will stop if it cannot finish." : "Finding matching themes and pictures…" : "Saving your chosen picture and making your invitation…"}</p> : null}
         {busy ? <button type="button" className="mt-2 text-sm font-bold text-cyan-200 underline" onClick={() => { sequence.current += 1; pending.current?.abort(); setBusy(null); setSlow(false); }}>Cancel {busy === "search" ? "search" : "confirmation"}</button> : null}
         {error ? <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p> : null}
-        {result ? <p className="mt-4 font-bold text-white">{selected ? "Is this the right character or theme?" : result.candidates.length ? "Which picture matches the theme you want? Select a picture to check it, or add details below." : result.question}</p> : null}
+        {!picture && result ? <p className="mt-4 font-bold text-white">{selected ? "Is this the right character or theme?" : result.candidates.length ? "Which picture matches the theme you want? Select a picture to check it, or add details below." : result.question}</p> : null}
       </div>
+      {!picture && <>
       {result?.interpretations?.length ? <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {result.interpretations.map(interpretation => <button type="button" key={interpretation}
           className={button} disabled={Boolean(busy)} onClick={() => void search(interpretation)}>{interpretation}</button>)}
@@ -134,6 +180,7 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear }: {
           {refinements.length ? <p className="mt-2 text-xs text-slate-300">Details so far: {refinements.join(" · ")}</p> : null}
         </div>
       ) : null}
+      </>}
     </section>
   );
 }
