@@ -4,14 +4,15 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { useEffect, useRef, useState } from "react";
+import type { useInvitationPicture } from "./useInvitationPicture";
 import type { ThemeDesign, ThemeSearchCandidate, ThemeSearchResult } from "@/lib/facility-parties/invitations/theme-search";
 import { readThemeResponse } from "@/lib/facility-parties/invitations/theme-response";
 
 const button = "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Parent keys this by query, so editing the theme invalidates every in-flight result. */
-export function InvitationThemeSearch({ query, design, onConfirmed, onClear, allowUpload }: {
-  allowUpload?: boolean;
+export function InvitationThemeSearch({ query, design, onConfirmed, onClear, uploadInput }: {
+  uploadInput?: ReturnType<typeof useInvitationPicture>;
   query: string;
   design: ThemeDesign | null;
   onConfirmed: (design: ThemeDesign) => void;
@@ -32,21 +33,8 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, all
   const detailInput = useRef<HTMLInputElement | null>(null);
   useEffect(() => () => { sequence.current += 1; pending.current?.abort(); }, []);
 
-  const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
+  const picture = uploadInput?.picture;
   const picker = useRef<HTMLInputElement>(null);
-  useEffect(() => () => { if (picture) URL.revokeObjectURL(picture.url); }, [picture]);
-
-  function choose(file?: File) {
-    if (!file || busy) return;
-    if (!query.trim()) { setError("Enter a party theme above before adding a picture."); return; }
-    setPicture(null);
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 4 * 1024 * 1024) {
-      setError("Choose a JPG, PNG or WebP up to 4 MB.");
-      return;
-    }
-    setError(null);
-    setPicture({ file, url: URL.createObjectURL(file) });
-  }
 
   async function upload() {
     if (!picture || busy) return;
@@ -58,7 +46,7 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, all
     setBusy("confirm"); setError(null);
     try {
       const next = await request("upload", form);
-      if (ticket === sequence.current) { setPicture(null); onConfirmed(next); }
+      if (ticket === sequence.current) { uploadInput?.clear(); onConfirmed(next); }
     } catch (cause) {
       if (ticket === sequence.current) setError(cause instanceof Error ? cause.message : "Upload failed. Try again.");
     } finally { if (ticket === sequence.current) setBusy(null); }
@@ -129,16 +117,17 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, all
   return (
     <section className="mt-3 rounded-xl border border-cyan-300/30 bg-[#071326] p-4" aria-label="Find your invitation theme">
       <p className="text-sm text-slate-200">Find a show, character, movie, game, team, or any party theme. Check the picture before we make your invitations.</p>
-      {allowUpload ? <div className="mt-3 rounded-xl border border-dashed border-cyan-300 p-4 text-white"
-        onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); choose(event.dataTransfer.files[0]); }}>
+      {uploadInput ? <div className="mt-3 rounded-xl border border-dashed border-cyan-300 p-4 text-white"
+        onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); if (!busy) uploadInput.choose(event.dataTransfer.files[0]); }}>
         {!query.trim() ? <p>Enter a party theme above first.</p> : null}
-        <input hidden ref={picker} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { choose(event.target.files?.[0]); event.target.value = ""; }} />
+        <input hidden ref={picker} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => { if (!busy) uploadInput.choose(event.target.files?.[0]); event.target.value = ""; }} />
         <button type="button" className={button} disabled={!!busy || !query.trim()} onClick={() => picker.current?.click()}>{picture ? "Replace picture" : "+ Add picture"}</button>
-        <p className="mt-2 text-sm">Choose or drop a photo or screenshot. JPG, PNG or WebP up to 4 MB. The whole picture will appear on the invitation.</p>
+        <p className="mt-2 text-sm">Choose, drop or paste a picture in the theme box. JPG, PNG or WebP up to 4 MB. The whole picture will appear on the invitation.</p>
+        {uploadInput.error ? <p role="alert" className="text-rose-200">{uploadInput.error}</p> : null}
         {picture ? <>
-          <img className="my-3 h-56 w-full rounded-lg bg-white object-contain" src={picture.url} alt="Your invitation picture" onError={() => { setPicture(null); setError("This picture could not be opened."); }} />
+          <img className="my-3 h-56 w-full rounded-lg bg-white object-contain" src={picture.url} alt="Your invitation picture" onError={() => { uploadInput?.clear(); setError("This picture could not be opened."); }} />
           <button type="button" className={button} disabled={!!busy || !query.trim()} onClick={() => void upload()}>Use this picture</button>
-          <button type="button" className="ml-3 underline" disabled={!!busy} onClick={() => { setPicture(null); setError(null); }}>Remove</button>
+          <button type="button" className="ml-3 underline" disabled={!!busy} onClick={() => { uploadInput?.clear(); setError(null); }}>Remove</button>
         </> : null}
       </div> : null}
       {!picture && !result && !selected ? <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || query.trim().length < 2} onClick={() => void search()}>Search themes and characters</button> : null}
@@ -175,7 +164,7 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, all
       {result || refinements.length || error ? (
         <div className="mt-4">
           <label className="block text-sm font-bold text-white" htmlFor="theme-search-detail">What should I look for?</label>
-          <input ref={detailInput} id="theme-search-detail" value={detail} maxLength={300} disabled={Boolean(busy)} onChange={event => setDetail(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); if (!busy && detail.trim()) void search(); } }} placeholder="e.g. the purple-haired character from the movie" className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-slate-950" />
+          <input onPaste={uploadInput?.paste} ref={detailInput} id="theme-search-detail" value={detail} maxLength={300} disabled={Boolean(busy)} onChange={event => setDetail(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); if (!busy && detail.trim()) void search(); } }} placeholder="e.g. the purple-haired character from the movie" className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-slate-950" />
           <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || !detail.trim()} onClick={() => void search()}>Search with these details</button>
           {refinements.length ? <p className="mt-2 text-xs text-slate-300">Details so far: {refinements.join(" · ")}</p> : null}
         </div>

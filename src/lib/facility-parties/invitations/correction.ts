@@ -2,7 +2,9 @@ import { z } from "zod";
 
 const plainText = (max: number) => z.string().trim().max(max).refine(value => !/[<>]|\bBearer\s|\bsk-[\w-]+|(?:password|api[_ -]?key|access[_ -]?token|secret)\s*[:=]/i.test(value), "Use plain wording without credentials.");
 export const invitationHeadlineSchema = plainText(100);
-export const correctionRequestSchema = z.object({ message: plainText(800).min(3) }).strict();
+export const correctionRequestSchema = z.object({ message: plainText(800).min(3),
+  image: z.string().max(1_000_000).regex(/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/).optional(),
+ }).strict();
 export const correctionPlanSchema = z.object({
   headline: invitationHeadlineSchema.nullable(),
   optionIndex: z.number().int().min(0).max(2).nullable(),
