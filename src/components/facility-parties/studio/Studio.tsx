@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useRef, useState, useEffect, type PointerEvent } from "react";
+import {DesignLibrary,library,type SavedDesign} from "./DesignLibrary";
 import { useRouter } from "next/navigation";
 import {
   fonts,
@@ -28,6 +29,7 @@ type Props = PartyInvitationCardProps & {
   revision: string;
   selection?: ThemeDesign | null;
   optionIndex?: number;
+  onRemix?:(item:SavedDesign)=>void;
   onSaved?: () => void;
   onReference?: (value: {path:string;label:string}) => void;
 };
@@ -116,6 +118,19 @@ export default function Studio(props: Props) {
     (!photo(card) ||
       p.layers.some((a) => a.kind === "photo" && !a.hidden && a.opacity > 0));
   const src = l?.kind === "photo" ? photo(card) : l?.src;
+  const [backup,setBackup]=useState("");
+  const draftQueue=useRef(Promise.resolve());
+  useEffect(()=>{
+    if(!at)return;
+    const timer=setTimeout(()=>{
+      draftQueue.current=draftQueue.current.then(async()=>{
+        try{await library(props.bookingId,{action:"store",kind:"draft",studio:p,picture});
+        setBackup("Draft backed up in Design library.")}
+        catch{setBackup("Backup failed. Save before closing.")}
+      });
+    },800);
+    return ()=>clearTimeout(timer);
+  },[p,picture,props.bookingId,at]);
   function commit(next: Project, pic = picture) {
     const stack = [
       ...history.slice(Math.max(0, at - 38), at + 1),
@@ -914,6 +929,11 @@ export default function Studio(props: Props) {
             {title}
           </button>
         ))}
+        <h3>Design library</h3>
+        <p>{backup}</p>
+        <button onClick={()=>void run(async()=>{await library(props.bookingId,{action:"store",kind:"layout",studio:p,picture});say("Saved to this party’s library.")})}>Archive this version</button>
+        <button onClick={()=>void run(async()=>{await library(props.bookingId,{action:"store",kind:"template",studio:p});say("Shared layout saved without pictures, drawings or custom text.")})}>Share clean layout with staff</button>
+        <p>Shared templates contain shapes and booking placeholders only.</p>
         <h3>My templates</h3>
         <p>
           Saved on this device. Party fields adapt to the next booking. Extra
@@ -1049,6 +1069,12 @@ export default function Studio(props: Props) {
       >
         Open invitation designer
       </button>
+      <DesignLibrary remix={props.onRemix} booking={props.bookingId} open={item=>{
+        if(item.studio){commit(item.studio,item.picture??picture);select(-1);setTool("Select");}
+        else if(item.picture)applyPhoto(item.picture);
+        if(item.picture)label(item.picture.sourceText);
+        show(false);modal.current?.showModal();
+      }}/>
       <dialog
         ref={modal}
         aria-label="Invitation designer"
@@ -1126,7 +1152,7 @@ export default function Studio(props: Props) {
             )}
             <section>
               <div className="studio-notice" role="status">
-                {message ||
+                {message || (backup.startsWith("Backup failed")?backup:"") ||
                   (!ready
                     ? "Confirm a visible main picture before sharing."
                     : notes.join(" ") ||

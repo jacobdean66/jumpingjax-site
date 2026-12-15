@@ -8,6 +8,7 @@ import { invitationNeedsArtworkConfirmation } from "@/lib/facility-parties/invit
 import { useRouter } from "next/navigation";
 import { pictureReference, useInvitationPicture } from "./useInvitationPicture";
 import { InvitationThemeSearch } from "./InvitationThemeSearch";
+import {library,type SavedDesign} from "./studio/DesignLibrary";
 import { InvitationScenes } from "./InvitationScenes";
 import { InvitationCorrectionEditor } from "./InvitationCorrectionEditor";
 import { PartyInvitationCard } from "./PartyInvitationCard";
@@ -49,6 +50,7 @@ export function AdminInvitationEditor(props: {
   const searching = needsPicture || changingPicture;
   const savedPicture = props.snapshot.confirmedTheme?.imagePath;
   const [reference, setReference] = useState<{path:string;label:string}>();
+  const [restored,restore]=useState<SavedDesign>();
   const currentArt = reference?.path ?? design?.theme.imagePath ?? savedPicture;
 
   function inspire(file: File, description: string) {
@@ -122,6 +124,7 @@ export function AdminInvitationEditor(props: {
     }
   }
   function confirmPicture(next: ThemeDesign) {
+    void library(props.bookingId,{action:"store",kind:"theme",picture:next}).catch(()=>setError("Library backup failed. Save in the designer."));
     setReference({path:next.theme.imagePath,label:next.theme.label});
     setDesign(next);
     setOptionIndex(0);
@@ -250,13 +253,18 @@ export function AdminInvitationEditor(props: {
             </div>
           </div>
         )}
-        {currentArt && <InvitationScenes childAge={display.childAge} bookingId={props.bookingId} source={{path:currentArt,label:reference?.label ?? design?.theme.label ?? props.snapshot.confirmedTheme?.label ?? query,design:design?.theme.imagePath===currentArt?design:undefined}} onUse={confirmPicture}/>}
+        {currentArt && <InvitationScenes restored={restored} childAge={display.childAge} bookingId={props.bookingId} source={{path:currentArt,label:reference?.label ?? design?.theme.label ?? props.snapshot.confirmedTheme?.label ?? query,design:design?.theme.imagePath===currentArt?design:undefined}} onUse={confirmPicture}/>}
         <Studio
           key={props.revision}
           {...display}
           selection={design}
           optionIndex={optionIndex}
           onSaved={finish}
+          onRemix={item=>{
+           if(!item.picture)return;
+           setReference({path:item.picture.theme.imagePath,label:item.picture.sourceText});
+           restore(item);
+          }}
           onReference={setReference}
         />
         {design && !props.snapshot.studio && (

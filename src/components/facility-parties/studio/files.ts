@@ -1,3 +1,4 @@
+import {privateFreeLayout} from "@/lib/facility-parties/invitations/design-library";
 import type { Project } from "@/lib/facility-parties/invitations/studio";
 export function download(blob: Blob, ext: string) {
   const url = URL.createObjectURL(blob),
@@ -135,8 +136,5 @@ export async function cutout(src: string, tolerance: number) {
   );
 }
 export function template(project: Project) {
-  return {
-    ...project,
-    layers: project.layers.filter((l) => l.kind !== "image"),
-  };
+  return privateFreeLayout(project);
 }
