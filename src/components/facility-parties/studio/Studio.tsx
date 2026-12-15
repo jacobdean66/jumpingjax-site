@@ -121,7 +121,7 @@ export default function Studio(props: Props) {
   const [backup,setBackup]=useState("");
   const draftQueue=useRef(Promise.resolve());
   useEffect(()=>{
-    if(!at)return;
+    if(!at&&history.length===1)return;
     const timer=setTimeout(()=>{
       draftQueue.current=draftQueue.current.then(async()=>{
         try{await library(props.bookingId,{action:"store",kind:"draft",studio:p,picture});
@@ -130,7 +130,7 @@ export default function Studio(props: Props) {
       });
     },800);
     return ()=>clearTimeout(timer);
-  },[p,picture,props.bookingId,at]);
+  },[p,picture,props.bookingId,at,history.length]);
   function commit(next: Project, pic = picture) {
     const stack = [
       ...history.slice(Math.max(0, at - 38), at + 1),
@@ -190,6 +190,10 @@ export default function Studio(props: Props) {
       return say(
         "Design is too large or invalid. Simplify the layers and try again.",
       );
+    if(!clear&&ready){
+      const {beforeApproval}=await import("../measure");
+      await beforeApproval(stage.current,{...card,snapshot:{...card.snapshot,studio:p}},props);
+    }
     const body =
       picture && !clear
         ? {

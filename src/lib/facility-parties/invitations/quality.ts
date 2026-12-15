@@ -84,7 +84,14 @@ export function inspect(
       if (value && !text.includes(normalized(value)))
         errors.push("Missing or incorrect " + field + " on the card.");
     }
+    const explicitAge = o.text.match(/\b(?:turning|turns|age)\s*(\d+)\b/i)?.[1];
     if (
+      explicitAge &&
+      /^\d+$/.test(card.childAge) &&
+      Number(explicitAge) !== Number(card.childAge)
+    )
+      errors.push("Printed age differs from the reservation.");
+    else if (
       card.childAge &&
       !o.text.match(/\d+/g)?.includes(card.childAge) &&
       !text.includes(normalized("turning " + card.childAge))

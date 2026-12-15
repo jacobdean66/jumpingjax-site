@@ -50,3 +50,6 @@ test("Fix is a new layout and leaves the original intact", () => {
   assert.deepEqual(warnings(repair(p)!), []);
   assert.equal(p.layers[4].x, -400);
 });
+test("A wrong printed age cannot be hidden by another number on the card",()=>{
+ assert.ok(inspect({...card,childAge:"2"},{...card,childAge:"2"},o).errors.some(e=>e.includes("age")));
+});

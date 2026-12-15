@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState,useRef } from "react";
 import { ImageIcon, Sparkles, ChevronDown } from "lucide-react";
 import dynamic from "next/dynamic";
 import { InvitationDetailsEditor } from "./InvitationDetailsEditor";
@@ -44,6 +44,7 @@ export function AdminInvitationEditor(props: {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [loadingPicture, setLoadingPicture] = useState(false);
+  const preview=useRef<HTMLDivElement>(null);
   const display = { ...props, ...props.snapshot.details };
   const needsPicture = invitationNeedsArtworkConfirmation(props.snapshot);
   const [changingPicture, setSearching] = useState(Boolean(props.startSearch));
@@ -88,11 +89,25 @@ export function AdminInvitationEditor(props: {
       setLoadingPicture(false);
     }
   }
+  const standard=design?{
+                  ...invitationSnapshotFromChoice(
+                    design.sourceText,
+                    optionIndex,
+                    0,
+                    "",
+                    design.theme,
+                  ),
+                  design: props.snapshot.design,
+                  details: props.snapshot.details,
+                  customHeadline: props.snapshot.customHeadline,
+}:null;
   async function save() {
-    if (!design || busy) return;
+    if (!design || !standard || busy) return;
     setBusy(true);
     setError("");
     try {
+      const {beforeApproval}=await import("./measure");
+      await beforeApproval(preview.current,{...display,snapshot:standard},props);
       const response = await fetch(
         `/api/admin/facility/${encodeURIComponent(props.bookingId)}/invitation`,
         {
@@ -286,21 +301,10 @@ export function AdminInvitationEditor(props: {
                 </button>
               ))}
             </div>
-            <div className="mx-auto max-w-xl">
+            <div ref={preview} className="mx-auto max-w-xl">
               <PartyInvitationCard
                 {...display}
-                snapshot={{
-                  ...invitationSnapshotFromChoice(
-                    design.sourceText,
-                    optionIndex,
-                    0,
-                    "",
-                    design.theme,
-                  ),
-                  design: props.snapshot.design,
-                  details: props.snapshot.details,
-                  customHeadline: props.snapshot.customHeadline,
-                }}
+                snapshot={standard!}
               />
             </div>
             <button
@@ -344,6 +348,7 @@ export function AdminInvitationEditor(props: {
         </summary>
         <InvitationCorrectionEditor
           {...display}
+          original={props}
           key={props.initialRequest}
           onInspire={inspire}
           onPicture={confirmPicture}
