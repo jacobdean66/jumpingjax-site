@@ -1,3 +1,4 @@
+import {household} from "@/lib/facility-parties/household-store";
 import { NextResponse } from "next/server";
 import { grantGuestListAccess } from "@/lib/facility-parties/guest-list-access";
 
@@ -30,11 +31,12 @@ export async function POST(req: Request) {
   }
 
   try {
+    const device=household(req,bookingId);
     const result = await addFacilityPartySubmissionGuests({
       bookingId,
       publicToken: token,
       partyDate: normalizePartyDate(body.partyDate),
-      markPresent: body.atFacility === true,
+      ownerHash:device.owner,markPresent: body.atFacility === true,
     });
     if (!result.ok) {
       return publicSafeError(result.code, result.code === "not_found" ? 404 : 400, result.message);
@@ -48,7 +50,7 @@ export async function POST(req: Request) {
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );
-    return result.guests.length ? grantGuestListAccess(response, bookingId) : response;
+    return result.guests.length ? device.save(grantGuestListAccess(response, bookingId)) : response;
   } catch {
     return publicSafeError("database", 503);
   }

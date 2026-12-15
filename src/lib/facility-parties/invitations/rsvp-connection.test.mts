@@ -33,6 +33,7 @@ test("QR destination, RSVP, arrival and public guest list remain scoped to the s
       return json({ id: booking, status: rejected ? "cancelled" : "confirmed", readable_date: "2027-02-14", readable_time: "2–4 PM", child_name: "Birthday Test", child_age: "7", party_label: "Private Party", party_theme: "Sonic", invitation: null, invitation_quantity: 4 });
     }
     if (url.pathname.endsWith("/waiver_participants")) return json([participant]);
+    if(url.pathname.endsWith("/facility_party_responses"))return json([]);
     if (url.pathname.endsWith("/facility_party_guests")) {
       if (request.method === "POST") {
         const body = await request.json();
@@ -76,6 +77,9 @@ test("QR destination, RSVP, arrival and public guest list remain scoped to the s
     }
     assert.equal((await list(partyA)).party.guestListVisible, false);
     assert.equal((await post("search")).headers.get("set-cookie"), null);
+    context.mock.timers.enable({apis:["Date"],now:Date.parse("2027-02-13T21:00:00Z")});
+    assert.equal((await post("check-in")).status,400);
+    assert.equal(writes,0);
     const rsvpResponse = await post("rsvp");
     cookie = rsvpResponse.headers.get("set-cookie")!.split(";")[0];
     const rsvp = await rsvpResponse.json();
@@ -91,6 +95,7 @@ test("QR destination, RSVP, arrival and public guest list remain scoped to the s
     assert.equal((await list(partyB)).party.expectedGuests.length, 0);
     await post("rsvp");
     assert.equal(guests.size, 1, "Repeated RSVP must not duplicate the guest");
+    context.mock.timers.setTime(Date.parse("2027-02-14T17:00:00Z"));
     assert.equal((await (await post("check-in")).json()).checkedIn, true);
     const arrived = (await list(partyA)).party;
     const beforeParty = renderToStaticMarkup(React.createElement(PartyGuestList, { party: { ...arrived, isPartyDay: false } }));

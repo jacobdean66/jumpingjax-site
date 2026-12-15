@@ -1,3 +1,4 @@
+import {household} from "@/lib/facility-parties/household-store";
 import { NextResponse } from "next/server";
 import { grantGuestListAccess, hasGuestListAccess } from "@/lib/facility-parties/guest-list-access";
 
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
     const partyDate = normalizePartyDate(body.partyDate);
     const bookingId = cleanPartyCheckInText(body.bookingId, 64);
     const mode = body.mode === "check-in" ? "check-in" : body.mode === "rsvp" ? "rsvp" : "search";
+    const device=household(req,bookingId);
     const result = mode !== "search"
       ? await checkInFacilityPartyWaiverMatch({
           bookingId,
@@ -69,7 +71,7 @@ export async function POST(req: Request) {
           firstName: body.firstName,
           lastName: body.lastName,
           partyDate,
-          markPresent: mode === "check-in",
+          ownerHash:device.owner,markPresent: mode === "check-in",
         })
       : await findFacilityPartyWaiverMatches({
           bookingId,
@@ -112,7 +114,7 @@ export async function POST(req: Request) {
       },
       { status: 201, headers: { "Cache-Control": "private, no-store" } },
     );
-    return "guest" in result ? grantGuestListAccess(response, bookingId) : response;
+    return "guest" in result ? device.save(grantGuestListAccess(response, bookingId)) : response;
   } catch {
     return publicSafeError("database", 503);
   }
