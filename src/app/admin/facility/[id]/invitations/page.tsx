@@ -1,3 +1,6 @@
+import { InvitationDetailsEditor } from "@/components/facility-parties/InvitationDetailsEditor";
+import { invitationRevision } from "@/lib/facility-parties/invitations/admin-save";
+import type { InvitationDetails } from "@/lib/facility-parties/invitations/details";
 import Link from "next/link";
 import { resolveApprovedPrint } from "@/lib/facility-parties/invitations/approved-print";
 
@@ -68,6 +71,7 @@ function clean(value: string | null | undefined): string {
 }
 
 function mailtoLink(input: {
+  details?: InvitationDetails;
   email: string | null;
   childName: string;
   childAge: string;
@@ -82,6 +86,7 @@ function mailtoLink(input: {
   const email = clean(input.email);
   if (!email) return null;
   const { subject, body } = buildInvitationEmailDraft({
+    ...input.details,
     childName: input.childName,
     childAge: input.childAge,
     customerPhone: input.customerPhone,
@@ -150,18 +155,6 @@ export default async function FacilityInvitationsPage({
   const sheetHref = `/admin/facility/${encodeURIComponent(
     data.id,
   )}/invitations?layout=sheet${tokenQuery}`;
-  const emailHref = mailtoLink({
-    email: data.email,
-    childName: clean(data.child_name),
-    childAge: clean(data.child_age),
-    customerPhone: clean(data.phone),
-    date: clean(data.readable_date),
-    time: clean(data.readable_time),
-    themeText: clean(data.party_theme),
-    invitationUrl: facilityInvitationShareUrl(CANONICAL_PRODUCTION_SITE_URL, data.id),
-    printableUrl: facilityInvitationSheetShareUrl(CANONICAL_PRODUCTION_SITE_URL, data.id),
-    waiverUrl,
-  });
   const storedSnapshot = resolveInvitationSnapshot({
     partyTheme: data.party_theme,
     stored: data.invitation,
@@ -171,6 +164,20 @@ export default async function FacilityInvitationsPage({
     bookingId: data.id, childName: clean(data.child_name) || "Birthday Star", childAge: clean(data.child_age),
     customerPhone: clean(data.phone), dateLabel: clean(data.readable_date), timeLabel: clean(data.readable_time),
     themeText: clean(data.party_theme), rsvpUrl: waiverUrl,
+  });
+  const revision = invitationRevision(data.invitation);
+  const original = {
+    childName: clean(data.child_name) || "Birthday Star", childAge: clean(data.child_age),
+    customerPhone: clean(data.phone), dateLabel: clean(data.readable_date), timeLabel: clean(data.readable_time),
+  };
+  const display = { ...original, ...storedSnapshot.details };
+  const emailHref = mailtoLink({
+    email: data.email, details: storedSnapshot.details, ...display,
+    date: display.dateLabel, time: display.timeLabel,
+    themeText: clean(data.party_theme),
+    invitationUrl: facilityInvitationShareUrl(CANONICAL_PRODUCTION_SITE_URL, data.id),
+    printableUrl: facilityInvitationSheetShareUrl(CANONICAL_PRODUCTION_SITE_URL, data.id),
+    waiverUrl,
   });
   const agentResult = runInvitationAgent({
     action: layout === "single" ? "view-single" : "view-sheet",
@@ -185,7 +192,11 @@ export default async function FacilityInvitationsPage({
   agentResult.snapshot.customHeadline = storedSnapshot.customHeadline;
   const correction = correctionRequestSchema.safeParse({ message: resolvedSearch?.correction });
 
-  const editor = <><InvitationCorrectionEditor key={JSON.stringify([data.id, correction.success ? correction.data.message : ""])} bookingId={data.id} initialRequest={correction.success ? correction.data.message : ""} snapshot={storedSnapshot} childName={clean(data.child_name) || "Birthday Star"} childAge={clean(data.child_age)} customerPhone={clean(data.phone)} dateLabel={clean(data.readable_date)} timeLabel={clean(data.readable_time)} waiverUrl={waiverUrl} /><AdminInvitationEditor key={JSON.stringify([data.id, resolvedSearch?.theme])} bookingId={data.id} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0, 160)) || clean(data.party_theme)} childName={clean(data.child_name) || "Birthday Star"} childAge={clean(data.child_age)} customerPhone={clean(data.phone)} dateLabel={clean(data.readable_date)} timeLabel={clean(data.readable_time)} waiverUrl={waiverUrl} /></>;
+  const editor = <div>
+    <InvitationDetailsEditor key={revision} bookingId={data.id} revision={revision} snapshot={storedSnapshot} {...original} waiverUrl={waiverUrl} />
+    <InvitationCorrectionEditor key={JSON.stringify([data.id, correction.success ? correction.data.message : ""])} bookingId={data.id} initialRequest={correction.success ? correction.data.message : ""} snapshot={storedSnapshot} {...display} waiverUrl={waiverUrl} />
+    <AdminInvitationEditor key={JSON.stringify([data.id, resolvedSearch?.theme])} bookingId={data.id} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0, 160)) || clean(data.party_theme)} {...display} snapshot={storedSnapshot} waiverUrl={waiverUrl} />
+  </div>;
   if (invitationNeedsArtworkConfirmation(agentResult.snapshot)) return <AdminShell><AdminHeader eyebrow="Facility Invitations" title={`${clean(data.child_name) || "Birthday"} invitations`} /><AdminNav token="" role={auth.role} active="facility" />{editor}<Link href={`/admin/facility#booking-${encodeURIComponent(data.id)}`} className="font-bold text-sky-700 underline">Back to party</Link></AdminShell>;
 
   return (
@@ -326,23 +337,15 @@ export default async function FacilityInvitationsPage({
       <section className={layout === "single" ? "mx-auto mt-6 max-w-xl print:mt-0" : "mt-6 print:mt-0"}>
         {layout === "single" ? (
           <PartyInvitationCard
-            snapshot={agentResult.snapshot}
-            childName={clean(data.child_name) || "Birthday Star"}
-            childAge={clean(data.child_age)}
-            customerPhone={clean(data.phone)}
-            dateLabel={clean(data.readable_date)}
-            timeLabel={clean(data.readable_time)}
+            snapshot={storedSnapshot}
+            {...display}
             waiverUrl={waiverUrl}
             qrUrl={qrUrl}
           />
         ) : (
           <InvitationSheet
-            snapshot={agentResult.snapshot}
-            childName={clean(data.child_name) || "Birthday Star"}
-            childAge={clean(data.child_age)}
-            customerPhone={clean(data.phone)}
-            dateLabel={clean(data.readable_date)}
-            timeLabel={clean(data.readable_time)}
+            snapshot={storedSnapshot}
+            {...display}
             waiverUrl={waiverUrl}
             qrUrl={qrUrl}
             invitationQuantity={invitationQuantity}

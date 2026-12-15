@@ -15,6 +15,8 @@ export type ApprovedPrintDetails = Omit<ApprovedPrint, "version" | "id">;
 /** Saved files belong to exactly one booking and its current printed details. */
 export function resolveApprovedPrint(stored: unknown, expected: ApprovedPrintDetails): ApprovedPrint | undefined {
   if (!stored || typeof stored !== "object") return undefined;
+  const { details, customHeadline } = stored as Record<string, unknown>;
+  if (customHeadline || (details && typeof details === "object" && Object.keys(details).length)) return undefined;
   const parsed = schema.safeParse((stored as Record<string, unknown>).approvedPrint);
   if (!parsed.success) return undefined;
   for (const key of Object.keys(expected) as Array<keyof ApprovedPrintDetails>) {

@@ -101,7 +101,7 @@ export default async function AdminFacilityInvitationPage({
       <div className="mt-6 max-w-4xl">
         {sheet ? (
           <InvitationSheet
-            snapshot={agentResult.snapshot}
+            snapshot={view.snapshot}
             childName={view.childName}
             childAge={view.childAge}
             customerPhone={view.customerPhone}
@@ -114,7 +114,7 @@ export default async function AdminFacilityInvitationPage({
         ) : (
           <div className="max-w-xl">
             <PartyInvitationCard
-              snapshot={agentResult.snapshot}
+              snapshot={view.snapshot}
               childName={view.childName}
               childAge={view.childAge}
               customerPhone={view.customerPhone}

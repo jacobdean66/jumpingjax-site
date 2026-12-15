@@ -24,6 +24,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const view = await loadFacilityInvitationView(id);
   if (!view) return { title: "Jumping Jax birthday invitation" };
   const copy = buildInvitationCopy({
+    customHeadline: view.snapshot.customHeadline,
+    ...view.snapshot.details,
     childName: view.childName,
     childAge: view.childAge,
     customerPhone: view.customerPhone,
@@ -31,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     timeLabel: view.timeLabel,
     themeText: view.snapshot.sourceText,
   });
-  const title = `${copy.headline} at Jumping Jax`;
+  const title = `${copy.headline} at ${view.snapshot.details?.venueName ?? "Jumping Jax"}`;
   const description = `${copy.dateLabel}, ${copy.timeLabel}.`;
 
   return {
@@ -58,6 +60,8 @@ export default async function FacilityInvitationSharePage({ params }: Props) {
     approvedPrint: view.snapshot.approvedPrint,
   });
   const copy = buildInvitationCopy({
+    customHeadline: view.snapshot.customHeadline,
+    ...view.snapshot.details,
     childName: view.childName,
     childAge: view.childAge,
     customerPhone: view.customerPhone,
@@ -103,13 +107,13 @@ export default async function FacilityInvitationSharePage({ params }: Props) {
         </p>
         <div className="mb-4 print:hidden">
           <InvitationShareActions
-            title={`${copy.headline} at Jumping Jax`}
+            title={`${copy.headline} at ${view.snapshot.details?.venueName ?? "Jumping Jax"}`}
             message={`${copy.dateLabel}, ${copy.timeLabel}.`}
           />
         </div>
         <p className="mb-4 text-center print:hidden"><a href={`${view.waiverUrl}#guest-list`} className="font-bold text-sky-800 underline">RSVP &amp; view this party’s guest list</a></p>
         <PartyInvitationCard
-          snapshot={agentResult.snapshot}
+          snapshot={view.snapshot}
           childName={view.childName}
           childAge={view.childAge}
           customerPhone={view.customerPhone}

@@ -11,6 +11,7 @@ import {
 import { INVITATION_AGENT_STANDARD } from "@/lib/facility-parties/invitations/agent";
 import { buildInvitationCopy } from "@/lib/facility-parties/invitations/content";
 import { buildQrCodeImageUrl } from "@/lib/facility-parties/invitations";
+import { birthdayLine } from "@/lib/facility-parties/invitations/details";
 import { InvitationQr } from "./InvitationQr";
 import {
   FACILITY_INVITATION_VENUE,
@@ -89,6 +90,7 @@ export function PartyInvitationCard({
       }
     : composed.palette;
   const invitationCopy = buildInvitationCopy({
+    ...snapshot.details,
     customHeadline: snapshot.customHeadline,
     childName,
     childAge,
@@ -110,7 +112,7 @@ export function PartyInvitationCard({
     return (
       <RoyalPrincessInvitation
         snapshot={snapshot}
-        displayName={displayName}
+        displayName={snapshot.customHeadline ? headline : displayName}
         childAge={childAge}
         customerPhone={invitationCopy.customerPhone}
         dateLabel={invitationCopy.dateLabel}
@@ -126,7 +128,7 @@ export function PartyInvitationCard({
     return (
       <RacingCarsInvitation
         snapshot={snapshot}
-        displayName={displayName}
+        displayName={snapshot.customHeadline ? headline : displayName}
         childAge={childAge}
         customerPhone={invitationCopy.customerPhone}
         dateLabel={invitationCopy.dateLabel}
@@ -151,7 +153,7 @@ export function PartyInvitationCard({
         snapshot={snapshot}
         themeId={composed.themeId}
         layout={layout}
-        displayName={displayName}
+        displayName={snapshot.customHeadline ? headline : displayName}
         childAge={childAge}
         customerPhone={invitationCopy.customerPhone}
         venueLine={invitationCopy.venueLine}
@@ -223,6 +225,7 @@ export function PartyInvitationCard({
         />
       ) : null}
       <InvitationCopy
+        snapshot={snapshot}
         layout={layout}
         headline={headline}
         customerPhone={invitationCopy.customerPhone}
@@ -289,7 +292,7 @@ function RoyalPrincessInvitation({
 
       <div className="absolute inset-x-[14%] top-[22%] z-10 flex h-[57%] flex-col items-center text-center">
         <p className="text-[clamp(7px,2.5cqw,15px)] font-bold uppercase tracking-[0.12em] text-[#604b6c]">
-          You&apos;re invited to a royal celebration
+          {snapshot.details?.greeting ?? "You’re invited to a royal celebration"}
         </p>
         <p className="mt-[2%] text-[clamp(15px,7.8cqw,45px)] leading-[0.92] text-[#765b7d]">
           Princess
@@ -298,7 +301,7 @@ function RoyalPrincessInvitation({
           {displayName}
         </h2>
         <p className="mt-[2%] text-[clamp(9px,3.6cqw,21px)] font-bold uppercase tracking-[0.08em] text-[#614964]">
-          {childAge.trim() ? `is turning ${childAge.trim()}!` : "Birthday celebration"}
+          {birthdayLine(childAge, snapshot.details)}
         </p>
 
         <div className="mt-[4%] w-[84%] border-y border-[#bd9b5f] py-[3%] text-[clamp(7px,2.55cqw,15px)] font-bold uppercase leading-[1.28] tracking-[0.025em]">
@@ -307,16 +310,16 @@ function RoyalPrincessInvitation({
         </div>
 
         <div className="mt-[3%] text-[clamp(6px,2.15cqw,13px)] font-bold uppercase leading-[1.28] tracking-[0.025em]">
-          <p className="text-[clamp(7px,2.45cqw,14px)]">{FACILITY_INVITATION_VENUE.name}</p>
-          <p>{FACILITY_INVITATION_VENUE.address}</p>
-          <p>{FACILITY_INVITATION_VENUE.phone}</p>
-          {customerPhone ? <p className="mt-[2%]">Party contact: {customerPhone}</p> : null}
+          <p className="text-[clamp(7px,2.45cqw,14px)]">{snapshot.details?.venueName ?? FACILITY_INVITATION_VENUE.name}</p>
+          <p>{snapshot.details?.address ?? FACILITY_INVITATION_VENUE.address}</p>
+          <p>{snapshot.details?.venuePhone ?? FACILITY_INVITATION_VENUE.phone}</p>
+          {customerPhone ? <p className="mt-[2%]">{snapshot.details?.contactLabel ?? "Party contact"}: {customerPhone}</p> : null}
         </div>
 
         {qrUrl || waiverUrl ? (
           <div className="mt-auto flex items-end justify-center gap-[2%]">
             <p className="max-w-[8rem] text-right text-[clamp(5px,1.65cqw,10px)] font-bold leading-tight uppercase">
-              Scan to check in as soon as you know you’re coming.
+              {snapshot.details?.qrCaption ?? "Scan to check in as soon as you know you’re coming."}
             </p>
             {qrUrl ? (
               <InvitationQr
@@ -386,7 +389,7 @@ function RacingCarsInvitation({
 
       <div className="absolute inset-x-[13%] top-[19%] z-10 flex h-[55%] flex-col items-center text-center">
         <p className="text-[clamp(7px,2.45cqw,15px)] font-black uppercase tracking-[0.1em] text-[#9d3228]">
-          You&apos;re invited to a high-octane celebration
+          {snapshot.details?.greeting ?? "You’re invited to a high-octane celebration"}
         </p>
         <p className="mt-[2%] text-[clamp(14px,7cqw,42px)] font-black uppercase leading-[0.95] italic text-[#cf382d]">
           Race on over
@@ -395,7 +398,7 @@ function RacingCarsInvitation({
           {displayName}
         </h2>
         <p className="mt-[2%] text-[clamp(9px,3.6cqw,21px)] font-black uppercase tracking-[0.07em] text-[#263d66]">
-          {childAge.trim() ? `is turning ${childAge.trim()}!` : "Birthday celebration"}
+          {birthdayLine(childAge, snapshot.details)}
         </p>
 
         <div className="mt-[4%] w-[84%] border-y-2 border-[#c89b3f] py-[3%] text-[clamp(7px,2.5cqw,15px)] font-black uppercase leading-[1.25] tracking-[0.02em]">
@@ -404,16 +407,16 @@ function RacingCarsInvitation({
         </div>
 
         <div className="mt-[3%] text-[clamp(6px,2.15cqw,13px)] font-black uppercase leading-[1.27] tracking-[0.02em]">
-          <p className="text-[clamp(7px,2.45cqw,14px)] text-[#9d3228]">{FACILITY_INVITATION_VENUE.name}</p>
-          <p>{FACILITY_INVITATION_VENUE.address}</p>
-          <p>{FACILITY_INVITATION_VENUE.phone}</p>
-          {customerPhone ? <p className="mt-[2%]">Party contact: {customerPhone}</p> : null}
+          <p className="text-[clamp(7px,2.45cqw,14px)] text-[#9d3228]">{snapshot.details?.venueName ?? FACILITY_INVITATION_VENUE.name}</p>
+          <p>{snapshot.details?.address ?? FACILITY_INVITATION_VENUE.address}</p>
+          <p>{snapshot.details?.venuePhone ?? FACILITY_INVITATION_VENUE.phone}</p>
+          {customerPhone ? <p className="mt-[2%]">{snapshot.details?.contactLabel ?? "Party contact"}: {customerPhone}</p> : null}
         </div>
 
         {qrUrl || waiverUrl ? (
           <div className="mt-auto flex items-end justify-center gap-[2%]">
             <p className="max-w-[8rem] text-right text-[clamp(5px,1.65cqw,10px)] font-black uppercase leading-tight">
-              Scan to check in as soon as you know you’re coming.
+              {snapshot.details?.qrCaption ?? "Scan to check in as soon as you know you’re coming."}
             </p>
             {qrUrl ? (
               <InvitationQr
@@ -517,13 +520,13 @@ function InkSaverSheetInvitation({
 
       <div className={`absolute ${mirrored ? "right-[4.5%] text-right" : "left-[4.5%]"} top-[24%] z-10 max-w-[45%]`} data-child-name-age="true">
         <p className="text-[clamp(10px,2.1cqw,13px)] font-black uppercase tracking-[0.16em] text-slate-600">
-          You&apos;re invited
+          {snapshot.details?.greeting ?? "You’re invited"}
         </p>
         <p className="mt-[1.5%] truncate text-[clamp(18px,5.2cqw,29px)] font-black leading-none text-slate-950">
           {displayName}
         </p>
         <p className="mt-[1%] text-[clamp(11px,3cqw,17px)] font-black uppercase tracking-wide" style={{ color: accent }}>
-          {childAge.trim() ? `is turning ${childAge.trim()}!` : "Birthday celebration"}
+          {birthdayLine(childAge, snapshot.details)}
         </p>
       </div>
 
@@ -539,9 +542,9 @@ function InkSaverSheetInvitation({
           <p className="font-black text-slate-950">{dateLabel || "Date coming soon"}</p>
           <p>{timeLabel || "Time coming soon"}</p>
           <p className="mt-[1%]">{venueLine}</p>
-          {customerPhone ? <p className="font-black">Party contact: {customerPhone}</p> : null}
+          {customerPhone ? <p className="font-black">{snapshot.details?.contactLabel ?? "Party contact"}: {customerPhone}</p> : null}
         </div>
-        <FooterBits compact qrUrl={qrUrl} waiverUrl={waiverUrl} tone="light" printSafe={fullBleedPrint} />
+        <FooterBits snapshot={snapshot} compact qrUrl={qrUrl} waiverUrl={waiverUrl} tone="light" printSafe={fullBleedPrint} />
       </div>
     </article>
   );
@@ -661,6 +664,7 @@ function BrandMark({ layout, sheetMode }: { layout: string; sheetMode: boolean }
 }
 
 function InvitationCopy({
+  snapshot,
   layout,
   headline,
   customerPhone,
@@ -673,6 +677,7 @@ function InvitationCopy({
   waiverUrl,
   accent,
 }: {
+  snapshot: InvitationSnapshot;
   layout: string;
   headline: string;
   customerPhone: string;
@@ -693,9 +698,9 @@ function InvitationCopy({
       <p className="font-black">{dateLabel || "Date coming soon"}</p>
       <p>{timeLabel || "Time coming soon"}</p>
       <p className="mt-1 opacity-80">
-        {FACILITY_INVITATION_VENUE.name} · {FACILITY_INVITATION_VENUE.address} · {FACILITY_INVITATION_VENUE.phone}
+        {snapshot.details?.venueName ?? FACILITY_INVITATION_VENUE.name} · {snapshot.details?.address ?? FACILITY_INVITATION_VENUE.address} · {snapshot.details?.venuePhone ?? FACILITY_INVITATION_VENUE.phone}
       </p>
-      {customerPhone ? <p className="font-black">Party contact: {customerPhone}</p> : null}
+      {customerPhone ? <p className="font-black">{snapshot.details?.contactLabel ?? "Party contact"}: {customerPhone}</p> : null}
     </div>
   );
   const readyBadge = pickupReady ? (
@@ -721,7 +726,7 @@ function InvitationCopy({
         </h2>
         <div className="mt-[5%]">{details}</div>
         <div className="mt-[4%]">
-          <FooterBits compact={compact} qrUrl={qrUrl} waiverUrl={waiverUrl} />
+          <FooterBits snapshot={snapshot} compact={compact} qrUrl={qrUrl} waiverUrl={waiverUrl} />
         </div>
       </div>
     );
@@ -747,7 +752,7 @@ function InvitationCopy({
         </h2>
         <div className="mt-[3%] grid grid-cols-[1fr_auto] items-end gap-3">
           {details}
-          <FooterBits compact={compact} qrUrl={qrUrl} waiverUrl={waiverUrl} tone="light" />
+          <FooterBits snapshot={snapshot} compact={compact} qrUrl={qrUrl} waiverUrl={waiverUrl} tone="light" />
         </div>
       </div>
     );
@@ -760,7 +765,7 @@ function InvitationCopy({
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-[clamp(10px,0.95vw,13px)] font-black uppercase tracking-[0.18em] text-white/90">
-          You&apos;re invited
+          {snapshot.details?.greeting ?? "You’re invited"}
         </p>
         {readyBadge}
       </div>
@@ -769,7 +774,7 @@ function InvitationCopy({
       </h2>
       <div className="mt-[3%] grid grid-cols-[1fr_auto] items-end gap-3">
         {details}
-        <FooterBits compact={compact} qrUrl={qrUrl} waiverUrl={waiverUrl} />
+        <FooterBits snapshot={snapshot} compact={compact} qrUrl={qrUrl} waiverUrl={waiverUrl} />
       </div>
     </div>
   );
@@ -821,7 +826,8 @@ function DecorativeArt({ hero, decorations, compact, layout }: {
   );
 }
 
-function FooterBits({ compact, qrUrl, waiverUrl, tone = "dark", printSafe = false }: {
+function FooterBits({ snapshot, compact, qrUrl, waiverUrl, tone = "dark", printSafe = false }: {
+  snapshot: InvitationSnapshot;
   compact: boolean;
   qrUrl?: string;
   waiverUrl?: string;
@@ -839,7 +845,7 @@ function FooterBits({ compact, qrUrl, waiverUrl, tone = "dark", printSafe = fals
   return (
     <div className="flex shrink-0 items-end gap-1.5" data-qr-print-safe={printSafe ? "true" : undefined}>
       <p className={`${printSafe ? "max-w-16" : "max-w-20"} text-right text-[clamp(7px,0.7vw,10px)] font-bold leading-tight ${mutedText}`}>
-        Scan to check in as soon as you know you’re coming.
+        {snapshot.details?.qrCaption ?? "Scan to check in as soon as you know you’re coming."}
       </p>
       {qrUrl ? (
         <InvitationQr

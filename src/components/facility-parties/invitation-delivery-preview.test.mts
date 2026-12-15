@@ -64,9 +64,11 @@ test("printer control has a visible fallback when an in-app browser blocks print
     "utf8",
   );
 
-  assert.match(source, /beforeprint/);
+  const helper = await readFile(new URL("../../lib/browser-print.ts", import.meta.url), "utf8");
+  assert.match(source, /requestBrowserPrint\(/);
+  assert.match(helper, /beforeprint/);
   assert.match(source, /microsoft-edge:/);
-  assert.match(source, /Press Ctrl\+P to choose a printer/);
+  assert.match(source, /press Ctrl\+P.*to choose a printer/);
 });
 
 test("all three delivery option previews render distinct modes", () => {

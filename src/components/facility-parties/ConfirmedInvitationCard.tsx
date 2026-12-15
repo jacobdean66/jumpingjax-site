@@ -1,5 +1,6 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
+import { birthdayLine } from "@/lib/facility-parties/invitations/details";
 import { useState } from 'react';
 import type { PartyInvitationCardProps } from './PartyInvitationCard';
 import { FACILITY_INVITATION_VENUE } from '@/lib/facility-parties/invitations/snapshot';
@@ -9,15 +10,16 @@ const styles: Record<string,string> = {"frame":"confirmed-invitation-frame","car
 
 export function ConfirmedInvitationCard({ snapshot, childName, childAge, customerPhone, dateLabel, timeLabel, qrUrl, waiverUrl, sheetMode }: PartyInvitationCardProps) {
   const [failed, setFailed] = useState(false);
+  const details = snapshot.details;
   const theme = snapshot.confirmedTheme!;
   const variant = snapshot.optionIndex % 3;
   return <article className={styles.frame} data-confirmed-theme-id={theme.id} data-confirmed-layout={['spotlight','portrait','banner'][variant]} data-sheet-mode={sheetMode ? 'true' : undefined}>
     <div className={[styles.card, styles[['spotlight','portrait','banner'][variant]], sheetMode ? styles.sheet : ''].join(' ')}>
       <div className={styles.heading}>
         <img src="/logo.png" alt="Jumping Jax" className={styles.logo} />
-        <p className={styles.eyebrow}>You’re invited</p>
+        <p className={styles.eyebrow}>{details?.greeting ?? "You’re invited"}</p>
         <h2>{snapshot.customHeadline ? buildInvitationCopy({ childName, childAge, customHeadline: snapshot.customHeadline }).headline : childName.trim() || 'Birthday Star'}</h2>
-        <p className={styles.age}>{childAge.trim() ? 'is turning ' + childAge.trim() + '!' : 'Birthday celebration'}</p>
+        <p className={styles.age}>{birthdayLine(childAge, details)}</p>
       </div>
       <div className={styles.artwork}>
         {failed ? <p role="alert">Your confirmed picture could not load. Please reload to try again. Your selection is saved.</p> : <img key={theme.imagePath} src={theme.imagePath} alt={theme.label} onError={() => setFailed(true)} />}
@@ -26,10 +28,10 @@ export function ConfirmedInvitationCard({ snapshot, childName, childAge, custome
         <div className={styles.details}>
           <p><strong>{dateLabel || 'Date coming soon'}</strong></p>
           <p>{timeLabel || 'Time coming soon'}</p>
-          <p className={styles.venue}><strong>{FACILITY_INVITATION_VENUE.name}</strong><br />{FACILITY_INVITATION_VENUE.address}</p>
-          {customerPhone ? <p>Party contact: {customerPhone}</p> : null}
+          <p className={styles.venue}><strong>{details?.venueName ?? FACILITY_INVITATION_VENUE.name}</strong><br />{details?.address ?? FACILITY_INVITATION_VENUE.address}{details?.venuePhone && <> · {details.venuePhone}</>}</p>
+          {customerPhone ? <p>{details?.contactLabel ?? "Party contact"}: {customerPhone}</p> : null}
         </div>
-        {qrUrl ? <div className={styles.qr}><InvitationQr src={qrUrl} href={waiverUrl} className={styles.qrImage} /><p>Scan to check in as soon as you know you’re coming.</p></div> : null}
+        {qrUrl ? <div className={styles.qr}><InvitationQr src={qrUrl} href={waiverUrl} className={styles.qrImage} /><p>{details?.qrCaption ?? "Scan to check in as soon as you know you’re coming."}</p></div> : null}
       </footer>
     </div>
   </article>;
