@@ -15,6 +15,10 @@ type Track = {
   text: string;
   ideas: string[];
   previous: string[];
+  cinematic?: boolean;
+  hideAge?: boolean;
+  age?: string;
+  concept?: string;
   preview?: ThemeSearchCandidate;
 };
 const blank = (): Track => ({ history: [], text: "", ideas: [], previous: [] });
@@ -67,10 +71,12 @@ function Picker({
 
 export function InvitationScenes({
   source,
+  childAge,
   bookingId,
   onUse,
 }: {
   source: Art;
+  childAge: string;
   bookingId: string;
   onUse: (d: ThemeDesign) => void;
 }) {
@@ -93,6 +99,22 @@ export function InvitationScenes({
   const parts = tracks.map(latest).filter((a): a is Art => !!a);
   const ready = parts.length === tracks.length;
   const proposal = active.preview;
+  const age =
+    active.age ?? (/^[1-9]\d?$/.test(childAge.trim()) ? childAge.trim() : "");
+  const missingAge = !!active.hideAge && !/^[1-9]\d?$/.test(age);
+  function changeOptions(change: Partial<Track>) {
+    update({
+      ...change,
+      previous:
+        change.age !== undefined || change.hideAge !== undefined
+          ? []
+          : active.previous,
+      ideas: [],
+      preview: undefined,
+      concept: undefined,
+      text: active.ideas.includes(active.text) ? "" : active.text,
+    });
+  }
   // External designer changes start a new first theme unless already selected from this workspace.
   if (source.path !== seen) {
     setSeen(source.path);
@@ -122,6 +144,8 @@ export function InvitationScenes({
   function accept(art: Art) {
     update({
       ...blank(),
+      preview: undefined,
+      concept: undefined,
       previous: active.previous,
       history: [...active.history, art],
     });
@@ -129,7 +153,7 @@ export function InvitationScenes({
     pick(false);
     setError("");
   }
-  async function run(action: "ideas" | "generate" | "confirm") {
+  async function run(action: "ideas" | "generate" | "confirm" | "surprise") {
     if (pending.current) return;
     const ctrl = new AbortController();
     pending.current = ctrl;
@@ -157,20 +181,28 @@ export function InvitationScenes({
         mode: combining ? (current ? "refine" : "combine") : "revise",
         labels,
         extra,
+        ...(active.cinematic ? { cinematic: true } : {}),
+        ...(active.hideAge ? { hiddenAge: Number(age) } : {}),
       };
       const theme = labels
         .map((l) => l.slice(0, Math.floor(150 / labels.length)))
         .join(" + ");
       const description =
-        active.text.trim() ||
-        (combining
-          ? "Bring every theme together in a fresh, realistic birthday adventure."
-          : "Invent an original birthday story using this artwork.");
+        action === "surprise"
+          ? "Take creative control. Find an unexpected story in the approved artwork and reinvent its setting and action while keeping every subject recognizable. Honor these optional directions: " +
+            active.text.trim().slice(0, 600)
+          : active.text.trim() ||
+            (action === "generate" && current
+              ? "Apply the chosen effects while preserving the approved scene and its subjects."
+              : combining
+                ? "Bring every theme together in a fresh, realistic birthday adventure."
+                : "Invent an original birthday story using this artwork.");
       const body = { action, theme, reference, description, scene };
-      if (action === "ideas") {
+      let surprise: Partial<Track> = {};
+      if (action === "ideas" || action === "surprise") {
         const { ideas }: { ideas: string[] } = await postArtwork(
           endpoint,
-          { ...body, previous: active.previous.slice(-25) },
+          { ...body, action: "ideas", previous: active.previous.slice(-25) },
           signal,
         );
         signal.throwIfAborted();
@@ -184,12 +216,18 @@ export function InvitationScenes({
         )
           throw Error("An idea repeated. Request five fresh ideas.");
         keys.forEach((k) => allIdeas.current.add(k));
-        update({ ideas, previous: [...active.previous, ...ideas] });
-        return;
+        const previous = [...active.previous, ...ideas];
+        if (action === "ideas") {
+          update({ ideas, previous });
+          return;
+        }
+        surprise = { ideas, previous, concept: ideas[0] };
+        body.description = ideas[0];
+        setBusy("generate");
       }
       let result = await postArtwork(
         endpoint,
-        { ...body, requestId: crypto.randomUUID() },
+        { ...body, action: "generate", requestId: crypto.randomUUID() },
         signal,
       );
       while (result.ticket) {
@@ -203,7 +241,7 @@ export function InvitationScenes({
       }
       signal.throwIfAborted();
       setLoaded("");
-      update({ preview: result.candidate });
+      update({ concept: undefined, ...surprise, preview: result.candidate });
     } catch (e) {
       if (!ctrl.signal.aborted)
         setError(
@@ -356,6 +394,58 @@ export function InvitationScenes({
                 </div>
               </details>
             )}
+            <div className="rounded-xl bg-white px-3 divide-y divide-indigo-100">
+              <label className="flex items-center gap-3 py-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0 accent-indigo-700"
+                  checked={!!active.cinematic}
+                  onChange={(e) =>
+                    changeOptions({ cinematic: e.target.checked })
+                  }
+                />
+                <span>
+                  <strong className="block">Cinematic mode</strong>Movie poster
+                  lighting, depth and action
+                </span>
+              </label>
+              <label className="flex items-center gap-3 py-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="size-5 shrink-0 accent-indigo-700"
+                  checked={!!active.hideAge}
+                  onChange={(e) => changeOptions({ hideAge: e.target.checked })}
+                />
+                <span>
+                  <strong className="block">Hidden surprises</strong>Hide the
+                  birthday age in the scenery
+                </span>
+              </label>
+              {active.hideAge && (
+                <div className="py-3">
+                  <label className="flex items-center justify-between gap-2 font-bold">
+                    Age to hide
+                    <input
+                      inputMode="numeric"
+                      placeholder="1–99"
+                      className="w-20 rounded-lg border p-2 text-base"
+                      maxLength={2}
+                      value={age}
+                      onChange={(e) =>
+                        changeOptions({
+                          age: e.target.value.replace(/[^0-9]/g, ""),
+                        })
+                      }
+                    />
+                  </label>
+                  <p className="mt-1 text-xs">
+                    {missingAge
+                      ? "Enter an age from 1 to 99."
+                      : "This number goes to the AI service for this artwork only. Check it in the preview."}
+                  </p>
+                </div>
+              )}
+            </div>
             <label className="block font-bold">
               {current ? "What should change?" : "Imagine one scene"}
               <textarea
@@ -375,6 +465,7 @@ export function InvitationScenes({
             <button
               type="button"
               className={button + " w-full"}
+              disabled={missingAge}
               onClick={() => void run("ideas")}
             >
               {active.ideas.length ? "Five more ideas" : "Get 5 original ideas"}
@@ -399,19 +490,48 @@ export function InvitationScenes({
             <button
               type="button"
               className={primary + " w-full"}
-              disabled={!combining && !active.text.trim()}
+              disabled={
+                missingAge ||
+                (!combining &&
+                  !active.text.trim() &&
+                  !active.cinematic &&
+                  !active.hideAge)
+              }
               onClick={() => void run("generate")}
             >
               {combining ? "Generate combined scene" : "Generate revision"}
             </button>
+            <button
+              type="button"
+              className={button + " w-full"}
+              disabled={missingAge}
+              onClick={() => void run("surprise")}
+            >
+              Surprise me
+            </button>
+            <p className="text-xs">
+              Surprise me creates five new ideas and generates one preview from
+              the agent’s top pick.
+            </p>
             {proposal && (
               <div className="rounded-xl bg-white p-2">
+                {active.concept && (
+                  <p className="mb-2">
+                    <strong>Agent’s pick</strong> · {active.concept}
+                  </p>
+                )}
                 <img
                   key={proposal.selectionToken}
                   src={proposal.imagePath}
                   alt="New version"
                   className="max-h-80 w-full object-contain"
-                  onLoad={() => setLoaded(proposal.selectionToken)}
+                  onLoad={(event) => {
+                    setLoaded(proposal.selectionToken);
+                    if (event.currentTarget.closest("details[open]"))
+                      event.currentTarget.parentElement?.scrollIntoView({
+                        block: "nearest",
+                      });
+                  }}
                   onError={() =>
                     setError("Preview unavailable. Please try again.")
                   }
@@ -440,7 +560,7 @@ export function InvitationScenes({
       </fieldset>
       {busy && (
         <p role="status" className="py-2 font-bold">
-          {busy === "ideas"
+          {busy === "ideas" || busy === "surprise"
             ? "Developing five ideas…"
             : busy === "confirm"
               ? "Accepting…"

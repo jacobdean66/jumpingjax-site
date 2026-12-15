@@ -250,7 +250,7 @@ export function AdminInvitationEditor(props: {
             </div>
           </div>
         )}
-        {currentArt && <InvitationScenes bookingId={props.bookingId} source={{path:currentArt,label:reference?.label ?? design?.theme.label ?? props.snapshot.confirmedTheme?.label ?? query,design:design?.theme.imagePath===currentArt?design:undefined}} onUse={confirmPicture}/>}
+        {currentArt && <InvitationScenes childAge={display.childAge} bookingId={props.bookingId} source={{path:currentArt,label:reference?.label ?? design?.theme.label ?? props.snapshot.confirmedTheme?.label ?? query,design:design?.theme.imagePath===currentArt?design:undefined}} onUse={confirmPicture}/>}
         <Studio
           key={props.revision}
           {...display}

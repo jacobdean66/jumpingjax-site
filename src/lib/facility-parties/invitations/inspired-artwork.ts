@@ -79,7 +79,7 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
   const style = await inspirationStyle(reference, input.theme, input.description);
   if (input.action === "style") return stage(input.theme, style, jpegBytes(input.artwork));
 
-  const fingerprint = createHash("sha256").update(reference).update(JSON.stringify([input.theme, input.description,scene?.mode,scene?.labels])).digest("hex");
+  const fingerprint = createHash("sha256").update(reference).update(JSON.stringify([input.theme, input.description,scene?.mode,scene?.labels,scene?.cinematic,scene?.hiddenAge])).digest("hex");
   const lock = await beginAgentIdempotentActionAsync({
     clientKey: scope, action: "generate-image", idempotencyKey: input.requestId, fingerprint,
   });
