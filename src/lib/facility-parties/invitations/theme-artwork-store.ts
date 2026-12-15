@@ -61,6 +61,18 @@ export async function persistThemeArtwork(source: string): Promise<string> {
   const metadata = await image.metadata();
   if (!local && !isIndexedLibraryUrl(source) && ((metadata.width ?? 0) < 240 || (metadata.height ?? 0) < 240)) throw new Error("This picture is too small for an invitation. Please choose another match.");
   const bytes = await image.rotate().resize(1600, 1600, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
+  return storeThemePng(bytes);
+}
+
+export async function normalizeUpload(input: Buffer) {
+  const image = sharp(input, { limitInputPixels: 24_000_000, failOn: "warning" });
+  const info = await image.metadata();
+  if (!["png", "jpeg", "webp"].includes(info.format) || (info.pages ?? 1) !== 1 ||
+      info.width < 240 || info.height < 240) throw new Error("Invalid invitation picture");
+  return image.rotate().resize(1500, 1500, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
+}
+
+export async function storeThemePng(bytes: Buffer) {
   const id = createHash("sha256").update(bytes).digest("hex");
   const db = createServiceRoleClient();
   const { error } = await db.storage.from(invitationArtworkBucket()).upload(`${id}.png`, bytes, { contentType: "image/png", upsert: false, cacheControl: "31536000" });

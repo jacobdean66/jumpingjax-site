@@ -1,3 +1,4 @@
+import { facilityTodayYmd } from "../booking-horizon";
 import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
@@ -214,7 +215,7 @@ test("agent endpoint rejects unconfirmed create and alternate requests before an
 
 test("booking endpoint cannot bypass visual confirmation, even with a valid search selection token", async () => {
   for (const token of [undefined, signThemeSelection("Kpop", movie)]) {
-    const response = await bookingPost(new NextRequest("https://example.com/api/facility/book", { method: "POST", body: JSON.stringify({ booking_date: "2026-10-10", party_theme: "Kpop", invitation_creation_preference: "create", invitation_theme_token: token }) }));
+    const response = await bookingPost(new NextRequest("https://example.com/api/facility/book", { method: "POST", body: JSON.stringify({ booking_date: facilityTodayYmd(), party_theme: "Kpop", invitation_creation_preference: "create", invitation_theme_token: token }) }));
     assert.equal(response.status, 409);
     assert.equal((await response.json()).code, "theme_confirmation_required");
   }
@@ -230,7 +231,7 @@ test("confirmed tokens expire and bind to the selected theme", () => {
 
 test("generic and deferred phone bookings do not require a digital theme confirmation", async () => {
   for (const preference of ["office_generic", "later", undefined]) {
-    const response = await bookingPost(new NextRequest("https://example.com/api/facility/book", { method: "POST", body: JSON.stringify({ booking_date: "2026-10-10", party_theme: "Kpop", invitation_creation_preference: preference }) }));
+    const response = await bookingPost(new NextRequest("https://example.com/api/facility/book", { method: "POST", body: JSON.stringify({ booking_date: facilityTodayYmd(), party_theme: "Kpop", invitation_creation_preference: preference }) }));
     assert.equal(response.status, 400);
     // Deliberately omit booking fields: validation must reach the regular booking gate,
     // without a database call or a new theme requirement for phone bookings.
