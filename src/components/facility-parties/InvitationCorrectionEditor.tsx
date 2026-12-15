@@ -1,6 +1,5 @@
 "use client";
 import { useRef, useState } from "react";
-import { EditInvitationButton } from "./InvitationDetailsEditor";
 import { useRouter } from "next/navigation";
 import { useInvitationPicture, pictureReference } from "./useInvitationPicture";
 import { InvitationThemeSearch } from "./InvitationThemeSearch";
@@ -9,7 +8,7 @@ import type { ThemeDesign } from "@/lib/facility-parties/invitations/theme-searc
 import { invitationSnapshotFromChoice } from "@/lib/facility-parties/invitations/snapshot";
 import type { InvitationCorrectionPlan } from "@/lib/facility-parties/invitations/correction";
 
-export function InvitationCorrectionEditor({ bookingId, initialRequest = "", onInspire, ...card }: PartyInvitationCardProps & { bookingId: string; initialRequest?: string; onInspire: (file: File, description: string) => void }) {
+export function InvitationCorrectionEditor({ bookingId, initialRequest = "", onInspire, onPicture, ...card }: PartyInvitationCardProps & { bookingId: string; initialRequest?: string; onPicture?: (design: ThemeDesign) => void; onInspire: (file: File, description: string) => void }) {
   const router = useRouter();
   const upload = useInvitationPicture();
   const reference = useInvitationPicture();
@@ -50,11 +49,7 @@ export function InvitationCorrectionEditor({ bookingId, initialRequest = "", onI
   const preview = { ...invitationSnapshotFromChoice(design?.sourceText ?? card.snapshot.sourceText, optionIndex, 0, card.snapshot.colorHint, design?.theme ?? card.snapshot.confirmedTheme), details: card.snapshot.details, customHeadline: headline };
   const pictureReady = Boolean(design || (!upload.picture && !plan?.artworkQuery && card.snapshot.confirmedTheme));
   const changed = headline !== (card.snapshot.customHeadline ?? "") || optionIndex !== card.snapshot.optionIndex || Boolean(design);
-  return <section className="my-6 rounded-2xl border border-indigo-200 bg-white p-5 print:hidden" aria-label="Invitation Agent corrections">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-xl font-bold text-slate-950">Fix this invitation</h2>
-      <EditInvitationButton />
-    </div>
+  return <section className="pb-5 print:hidden" aria-label="Invitation Agent corrections">
     <p className="mt-2 text-slate-700">Tell the Invitation Agent what to change. Review the preview, then save when it looks right.</p>
     <a className="mt-3 inline-block font-bold text-sky-800 underline" href="#create-invitation">Add a picture or screenshot</a>
     <label className="mt-4 block font-bold text-slate-900">What should change?<textarea className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" maxLength={800} rows={3} value={message} disabled={busy} onPaste={event => {
@@ -73,7 +68,7 @@ export function InvitationCorrectionEditor({ bookingId, initialRequest = "", onI
       <p className="whitespace-pre-wrap text-base leading-7 text-slate-800">{plan.explanation}</p>
       <label className="block font-bold">Invitation message<input className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" value={headline} maxLength={100} disabled={busy} onChange={event => setHeadline(event.target.value)} placeholder="Leave blank to use the standard wording" /><span className="text-sm font-normal text-slate-600">Use {"{name}"} or {"{age}"} for the party’s saved details.</span></label>
       <label className="block font-bold">Layout<select className="ml-3 rounded-lg border border-slate-300 p-2" value={optionIndex} disabled={busy} onChange={event => setOptionIndex(Number(event.target.value))}>{["Spotlight", "Portrait", "Banner"].map((label, index) => <option key={label} value={index}>{label}</option>)}</select></label>
-      {reference.picture || plan.artworkQuery || !card.snapshot.confirmedTheme ? <div><label className="block font-bold">Find the right picture<input className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" value={query} onPaste={event => { if (upload.paste(event)) setDesign(null); }} disabled={busy} maxLength={160} onChange={event => { setQuery(event.target.value); setDesign(null); }} /></label><InvitationThemeSearch uploadInput={upload} key={query} query={query} design={design} onConfirmed={setDesign} onClear={() => setDesign(null)} /></div> : null}
+      {reference.picture || plan.artworkQuery || !card.snapshot.confirmedTheme ? <div><label className="block font-bold">Find the right picture<input className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" value={query} onPaste={event => { if (upload.paste(event)) setDesign(null); }} disabled={busy} maxLength={160} onChange={event => { setQuery(event.target.value); setDesign(null); }} /></label><InvitationThemeSearch uploadInput={upload} key={query} query={query} design={design} onConfirmed={next => { setDesign(next); onPicture?.(next); }} onClear={() => setDesign(null)} /></div> : null}
       <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 font-semibold text-amber-900">Layout previews only. Any unconfirmed picture is a generic sample; confirm a matching picture before saving, printing, or sending.</p>
       <div className="grid gap-5 lg:grid-cols-2"><div><h3 className="mb-2 font-bold">Saved invitation</h3><PartyInvitationCard {...card} layoutPreview /></div><div><h3 className="mb-2 font-bold">Correction preview</h3><PartyInvitationCard {...card} snapshot={preview} layoutPreview /></div></div>
       {!pictureReady ? <p className="font-semibold text-amber-800">Confirm the right picture above before saving the correction.</p> : null}

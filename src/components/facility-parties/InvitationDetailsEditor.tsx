@@ -1,55 +1,36 @@
 "use client";
 
-import dynamic from "next/dynamic";
-import { createContext, useContext, useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
+import { ChevronDown, TextCursorInput } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { PartyInvitationCard, type PartyInvitationCardProps } from "./PartyInvitationCard";
 import { FACILITY_INVITATION_VENUE as venue } from "@/lib/facility-parties/invitations/snapshot";
 import { defaultDesign, type InvitationDesign, type DetailKey, detailFields, detailKeys, type InvitationDetails } from "@/lib/facility-parties/invitations/details";
 import { invitationNeedsArtworkConfirmation } from "@/lib/facility-parties/invitations/artwork-policy";
 
-const Studio=dynamic(()=>import("./studio/Studio"),{ssr:false});
-const OpenEditor = createContext<(() => void) | null>(null);
-
-export function EditInvitationButton() {
-  const edit = useContext(OpenEditor);
-  return edit ? <button type="button" className="rounded-full bg-sky-800 px-4 py-2 text-sm font-bold text-white print:hidden" onClick={edit}>Edit invitation details</button> : null;
-}
-
 type EditorProps = PartyInvitationCardProps & { bookingId: string; revision: string };
 
-export function InvitationDetailsEditor({ initiallyOpen, children, ...props }: EditorProps & { initiallyOpen?: boolean; children?: ReactNode }) {
+export function InvitationDetailsEditor({ initiallyOpen, ...props }: EditorProps & { initiallyOpen?: boolean }) {
   const [open, setOpen] = useState(Boolean(initiallyOpen));
   const [saved, setSaved] = useState(false);
   const [visited, setVisited] = useState(Boolean(initiallyOpen));
   const panel = useRef<HTMLElement>(null);
 
-  function showEditor() {
-    setVisited(true);
-    setOpen(true);
-    setSaved(false);
-    requestAnimationFrame(() => {
-      panel.current?.scrollIntoView({ block: "start" });
-      panel.current?.querySelector("button")?.focus({ preventScroll: true });
-    });
-  }
-
-  return <OpenEditor.Provider value={showEditor}>
-    <section ref={panel} id="invitation-details" className="my-5 scroll-mt-4 rounded-2xl border border-sky-200 bg-white p-5 text-slate-950 print:hidden">
-      <Studio key={props.revision} {...props} />
-      <button type="button" aria-expanded={open} className="rounded-xl bg-sky-800 px-5 py-3 font-bold text-white" onClick={() => { setVisited(true); setOpen(!open); setSaved(false); }}>{open ? "Hide invitation details" : "Edit invitation details"}</button>
+  return <section ref={panel} id="invitation-details" className="scroll-mt-4 border-t border-slate-200 print:hidden">
+      <button type="button" aria-expanded={open} className="flex min-h-14 w-full items-center gap-2 text-left font-bold text-slate-900" onClick={() => { setVisited(true); setOpen(!open); setSaved(false); }}>
+        <TextCursorInput size={18} aria-hidden className="text-indigo-700"/>Edit invitation details <ChevronDown size={18} aria-hidden className={open ? "ml-auto rotate-180" : "ml-auto"}/>
+      </button>
       {saved && <p role="status" className="mt-3 font-bold text-emerald-800">Invitation details saved.</p>}
-      <p className="mt-2 text-sm text-slate-700">Changes here leave the reservation and QR destination unchanged.</p>
-      {visited && <div hidden={!open}>
+
+      {visited && <div hidden={!open} className="pb-5">
+        <p className="text-sm text-slate-600">These edits leave the reservation and QR destination unchanged.</p>
         <DetailsForm key={props.revision} {...props} onClose={success => {
           setSaved(success);
           setOpen(false);
           panel.current?.scrollIntoView({ block: "start" });
         }} />
       </div>}
-    </section>
-    {children}
-  </OpenEditor.Provider>;
+    </section>;
 }
 
 function DetailsForm({ bookingId, revision, onClose, ...card }: EditorProps & { onClose: (success: boolean) => void }) {
