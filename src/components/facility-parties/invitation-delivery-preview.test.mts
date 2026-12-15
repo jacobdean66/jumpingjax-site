@@ -341,3 +341,16 @@ test("public invitations expose native sharing with email and copy fallbacks", a
   assert.match(source, /Email invitation/);
   assert.match(source, /Copy link/);
 });
+
+test("staff sample uses the flowing card without exposing unconfirmed artwork to guests", () => {
+  const props = { ...formFields, snapshot: buildInvitationSnapshot("Custom sailboat birthday"), qrUrl: "/check-in.png" };
+  const sample = renderToStaticMarkup(createElement(PartyInvitationCard, { ...props, layoutPreview: true }));
+  assert.match(sample, /confirmed-invitation-footer/);
+  assert.match(sample, /href="#create-invitation"/);
+  assert.doesNotMatch(sample, /aspect-\[3\/2\]|data-confirmed-theme-id/);
+  for (const text of [props.childName, props.dateLabel, props.timeLabel, props.customerPhone, props.qrUrl]) {
+    assert.ok(sample.includes(text), text);
+  }
+  const guest = renderToStaticMarkup(createElement(PartyInvitationCard, props));
+  assert.doesNotMatch(guest, /confirmed-invitation-footer|check-in\.png/);
+});

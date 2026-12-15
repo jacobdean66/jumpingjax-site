@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { Artboard } from "./studio/Artboard";
 import { ConfirmedInvitationCard } from "./ConfirmedInvitationCard";
 import { InvitationArtworkRequired } from "./InvitationArtworkRequired";
 import { invitationNeedsArtworkConfirmation } from "@/lib/facility-parties/invitations/artwork-policy";
@@ -38,6 +39,8 @@ export type PartyInvitationCardProps = {
   sheetMode?: boolean;
   /** Staff-only visual mockup when theme artwork has not yet been confirmed. */
   layoutPreview?: boolean;
+  onEditField?: (field: import("@/lib/facility-parties/invitations/details").DetailKey | "headline") => void;
+  onPan?: (x: number, y: number) => void;
 };
 
 export function PartyInvitationCard({
@@ -54,12 +57,15 @@ export function PartyInvitationCard({
   previewScale = false,
   sheetReadable = false,
   sheetMode = false,
-  layoutPreview = false,
+  layoutPreview = false, onEditField, onPan,
 }: PartyInvitationCardProps) {
   const needsArtworkConfirmation = invitationNeedsArtworkConfirmation(snapshot);
   if (needsArtworkConfirmation && !layoutPreview) return <InvitationArtworkRequired themeText={snapshot.sourceText} />;
   const isUnconfirmedLayoutPreview = layoutPreview && needsArtworkConfirmation;
   const qrUrl = waiverUrl ? buildQrCodeImageUrl(waiverUrl, 300) : suppliedQrUrl;
+  if(snapshot.studio && !needsArtworkConfirmation && !snapshot.approvedPrint){
+    return <Artboard project={snapshot.studio} card={{snapshot, childName,childAge,dateLabel,timeLabel,customerPhone,qrUrl,waiverUrl,sheetMode}}/>;
+  }
   if (snapshot.approvedPrint && !snapshot.confirmedTheme && (!layoutPreview || !needsArtworkConfirmation)) {
     const print = snapshot.approvedPrint;
     return <article data-approved-print-id={print.id} data-theme-id={snapshot.themeId} className={sheetMode ? "h-full w-full" : "mx-auto w-full max-w-xl"}>
@@ -102,8 +108,8 @@ export function PartyInvitationCard({
   const displayName = invitationCopy.childName;
   const headline = invitationCopy.headline;
 
-  if (snapshot.confirmedTheme && !isUnconfirmedLayoutPreview) {
-    return <ConfirmedInvitationCard key={snapshot.confirmedTheme.imagePath} snapshot={snapshot} childName={displayName} childAge={childAge}
+  if (snapshot.confirmedTheme || isUnconfirmedLayoutPreview) {
+    return <ConfirmedInvitationCard key={isUnconfirmedLayoutPreview ? "sample" : snapshot.confirmedTheme?.imagePath} sample={isUnconfirmedLayoutPreview} onEditField={onEditField} onPan={onPan} snapshot={snapshot} childName={displayName} childAge={childAge}
       customerPhone={invitationCopy.customerPhone} dateLabel={invitationCopy.dateLabel} timeLabel={invitationCopy.timeLabel}
       qrUrl={qrUrl} waiverUrl={waiverUrl} sheetMode={sheetMode} />;
   }

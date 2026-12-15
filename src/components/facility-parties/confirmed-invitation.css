@@ -108,3 +108,21 @@
     --party-pattern-size:100% 100%;
   }
 }
+
+.confirmed-invitation-artwork { overflow:hidden; min-height:0; }
+.confirmed-invitation-heading, .confirmed-invitation-qr { overflow-wrap:anywhere; }
+.invitation-edit-text {
+  max-width:100%;
+  text-align:inherit;
+  text-transform:inherit;
+  letter-spacing:inherit;
+  cursor:text;
+  border-bottom:1px dashed #0284c7;
+}
+.invitation-edit-text:hover, .invitation-edit-text:focus-visible { background:#bae6fd; color:#082f49; }
+@container (max-width:340px) {
+  .confirmed-invitation-card:not(.confirmed-invitation-sheet) { padding:12px; }
+  .confirmed-invitation-card:not(.confirmed-invitation-sheet) .confirmed-invitation-footer { flex-wrap:wrap; }
+  .confirmed-invitation-card:not(.confirmed-invitation-sheet) .confirmed-invitation-details { flex:1 1 144px; }
+}
+.confirmed-invitation-frame:not([data-sheet-mode]) { height:auto; }

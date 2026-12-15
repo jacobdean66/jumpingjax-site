@@ -26,3 +26,13 @@ export function birthdayLine(age: string, details?: InvitationDetails) {
   return details?.ageLine?.replaceAll("{age}", age.trim()) ??
     (age.trim() ? "is turning " + age.trim() + "!" : "Birthday celebration");
 }
+
+export const designSchema = z.object({
+  zoom: z.number().int().min(100).max(300),
+  x: z.number().min(-100).max(100),
+  y: z.number().min(-100).max(100),
+  color: z.string().regex(/^#[0-9a-f]{6}$/i),
+  font: z.enum(["inherit", "serif", "monospace"]),
+}).strict();
+export type InvitationDesign = z.infer<typeof designSchema>;
+export const defaultDesign: InvitationDesign = { zoom: 100, x: 0, y: 0, color: "#172033", font: "inherit" };

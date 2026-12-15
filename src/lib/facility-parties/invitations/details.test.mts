@@ -7,7 +7,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { InvitationSheet } from "../../../components/facility-parties/InvitationSheet";
 import { invitationRevision } from "./admin-save";
-import { detailsSchema } from "./details";
+import { studioSchema,starter } from "./studio";
+import { designSchema, defaultDesign, detailsSchema } from "./details";
 import { invitationHeadlineSchema } from "./correction";
 import { resolveInvitationSnapshot } from "./snapshot";
 import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
@@ -39,16 +40,18 @@ test("invitation edits preserve artwork and booking fields, block stale edits an
     "@/lib/admin/session":{verifyAdminAccess:async()=>({ok:signedIn})},
     "@/lib/admin/booking-edit":{isValidBookingId:()=>true},
     "@/lib/supabase/admin":{createServiceRoleClient:()=>db},
-    "@/lib/facility-parties/invitations/details":{detailsSchema},
+    "@/lib/facility-parties/invitations/studio":{studioSchema},
+    "@/lib/facility-parties/invitations/details":{detailsSchema,designSchema},
     "@/lib/facility-parties/invitations/correction":{invitationHeadlineSchema},
     "@/lib/facility-parties/invitations/admin-save":{invitationRevision},
   };
   const exports: Record<string, (...args: unknown[])=>Promise<Response>> = {};
-  runInNewContext(code,{exports,require:(key:string)=>imports[key]});
-  const body = { revision: invitationRevision(saved), details:{childName:"Alex",customerPhone:"",venueName:"The Hall",dateLabel:"Friday"},customHeadline:"Join {name}!" };
+  runInNewContext(code,{exports,crypto,require:(key:string)=>imports[key]});
+  const body = { design: { ...defaultDesign, zoom: 150, x: 20, color: "#224499" }, revision: invitationRevision(saved), details:{childName:"Alex",customerPhone:"",venueName:"The Hall",dateLabel:"Friday"},customHeadline:"Join {name}!" };
   const send = (payload: unknown) => exports.PATCH(new Request("https://example.com/edit",{method:"PATCH",headers:{"content-type":"application/json",origin:"https://example.com"},body:JSON.stringify(payload)}),{params:Promise.resolve({id:"party"})});
   assert.equal((await send(body)).status,401);
   signedIn=true;
+  assert.equal((await send({...body,design:{...body.design,zoom:999}})).status,400);
   assert.equal((await send({...body,details:{waiverUrl:"https://example.com"}})).status,400);
   assert.equal((await send(body)).status,200);
   assert.equal((await send(body)).status,409);
@@ -56,11 +59,19 @@ test("invitation edits preserve artwork and booking fields, block stale edits an
   assert.equal(saved.quantity,8);
   const snapshot = resolveInvitationSnapshot({partyTheme:"Sonic",stored:saved});
   assert.equal(snapshot.optionIndex,2);
+  assert.deepEqual(snapshot.design,body.design);
   const html = renderToStaticMarkup(createElement(InvitationSheet,{snapshot,childName:"Old",childAge:"7",customerPhone:"555-1234",dateLabel:"Thursday",timeLabel:"2 PM",...snapshot.details}));
   const cards = html.match(/<article[\s\S]*?<\/article>/g) ?? [];
   assert.equal(cards.length,4);
   for (const card of cards) {
-    for (const text of ["Join Alex!",theme.imagePath,"The Hall","Friday"]) assert.ok(card.includes(text),text);
+    for (const text of ["scale(1.5)","#224499","Join Alex!",theme.imagePath,"The Hall","Friday"]) assert.ok(card.includes(text),text);
   }
   assert.doesNotMatch(html,/555-1234|Thursday/);
+  const studio=starter();
+  assert.equal((await send({...body,revision:invitationRevision(saved),studio})).status,200);
+  const edited=resolveInvitationSnapshot({partyTheme:"Sonic",stored:saved});
+  assert.deepEqual(edited.studio,studio);
+  const four=renderToStaticMarkup(createElement(InvitationSheet,{snapshot:edited,childName:"Alex",childAge:"7",dateLabel:"Friday",timeLabel:"2 PM",waiverUrl:"https://example.com/test"}));
+  assert.equal(four.match(/data-artboard/g)?.length,4);
+  assert.equal(four.match(/data-invitation-qr/g)?.length,4);
 });
