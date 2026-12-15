@@ -77,3 +77,28 @@ test("five ideas must be distinct and complete", () => {
     false,
   );
 });
+
+test("cinematic and hidden age are independent and optional for all modes", () => {
+  for (const mode of ["revise", "combine", "refine"]) {
+    const image = "data:image/jpeg;base64,/9j/2Q==";
+    const base = sceneSchema.parse({
+      mode,
+      labels: mode === "revise" ? ["Galaxy"] : ["Galaxy", "Safari"],
+      extra:
+        mode === "revise" ? [] : mode === "combine" ? [image] : [image, image],
+    });
+    assert.doesNotMatch(direction(base), /movie poster|exact age/);
+    assert.match(direction({ ...base, cinematic: true }), /movie poster/);
+    assert.doesNotMatch(direction({ ...base, cinematic: true }), /exact age/);
+    assert.match(direction({ ...base, hiddenAge: 12 }), /exact age 12 once/);
+    assert.match(
+      direction({ ...base, cinematic: true, hiddenAge: 8 }),
+      /movie poster.*exact age 8 once/,
+    );
+    for (const hiddenAge of [0, 100, 1.2, "John", null])
+      assert.equal(
+        sceneSchema.safeParse({ ...base, hiddenAge }).success,
+        false,
+      );
+  }
+});
