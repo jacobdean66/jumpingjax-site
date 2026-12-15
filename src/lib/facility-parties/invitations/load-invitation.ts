@@ -1,3 +1,4 @@
+import {facts} from "./quality";
 import { resolveApprovedPrint } from "./approved-print";
 import { isValidBookingId } from "@/lib/admin/booking-edit";
 import {
@@ -16,6 +17,7 @@ import { invitationNeedsArtworkConfirmation } from "./artwork-policy";
 import { recordInvitationEvent } from "@/lib/agent-manager/invitation-run";
 
 export type FacilityInvitationView = {
+  releaseErrors?:string[];
   bookingId: string;
   childName: string;
   childAge: string;
@@ -84,7 +86,7 @@ export async function loadFacilityInvitationView(
 
   if (invitationNeedsArtworkConfirmation(snapshot)) await recordInvitationEvent("clarification_required", { stage: "booking", category: "theme_confirmation_required" });
 
-  return {
+  const view={
     bookingId: data.id,
     childName: data.child_name?.trim() || "Birthday Star",
     childAge: data.child_age?.trim() || "",
@@ -98,4 +100,6 @@ export async function loadFacilityInvitationView(
     qrUrl: buildQrCodeImageUrl(waiverUrl, 220),
     invitationQuantity: normalizeInvitationQuantity(data.invitation_quantity),
   };
+  const releaseErrors=facts(view,{childName:data.child_name??"",childAge:data.child_age??"",dateLabel:data.readable_date??"",timeLabel:data.readable_time??"",customerPhone:data.phone??""});
+  return releaseErrors.length?{...view,releaseErrors}:view;
 }

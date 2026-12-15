@@ -1,3 +1,4 @@
+import { invitationRevision } from "@/lib/facility-parties/invitations/admin-save";
 import { z } from "zod";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
@@ -40,6 +41,10 @@ const request = z.discriminatedUnion("action", [
       .default("all"),
   }),
   item.extend({ action: z.literal("open") }),
+  item.extend({
+    action: z.literal("restore"),
+    revision: z.string().length(64),
+  }),
   item.extend({ action: z.literal("delete") }),
   item.extend({ action: z.literal("duplicate") }),
   item.extend({ action: z.literal("favorite"), favorite: z.boolean() }),
@@ -179,6 +184,57 @@ export async function POST(
   if (lookup) return failed();
   if (!row)
     return privateJson({ error: "This version is no longer available." }, 404);
+  if (input.action === "restore") {
+    if (row.kind !== "version" || row.booking_id !== id) return invalid();
+    const conflict = () =>
+      privateJson(
+        { error: "Reload the current invitation before restoring." },
+        409,
+      );
+    if (input.revision !== invitationRevision(party.invitation))
+      return conflict();
+    const previous = row.contents;
+    const source = previous.confirmedTheme?.label ?? previous.sourceText;
+    if (typeof source !== "string" || source.length > 160) return invalid();
+    // Restore only the design from this reservation. Preserve current delivery preferences and booking data.
+    const invitation = {
+      ...party.invitation,
+      studioRevision: crypto.randomUUID(),
+    };
+    for (const key of [
+      "themeId",
+      "optionIndex",
+      "sourceText",
+      "alternatesUsed",
+      "colorHint",
+      "confirmedTheme",
+      "details",
+      "customHeadline",
+      "design",
+      "studio",
+      "approvedPrint",
+    ]) {
+      if (key in previous) invitation[key] = previous[key];
+      else delete invitation[key];
+    }
+    let update = db
+      .from("facility_bookings")
+      .update({ invitation, party_theme: source })
+      .eq("id", id)
+      .eq("status", party.status);
+    update =
+      party.invitation == null
+        ? update.is("invitation", null)
+        : party.invitation.studioRevision
+          ? update.eq(
+              "invitation->>studioRevision",
+              party.invitation.studioRevision,
+            )
+          : update.eq("invitation", JSON.stringify(party.invitation));
+    const saved = await update.select("id").maybeSingle();
+    if (saved.error) return failed();
+    return saved.data ? privateJson({ ok: true }) : conflict();
+  }
   if (input.action === "open") {
     const parsed = libraryFrame.safeParse({
       ...row.contents,
@@ -198,6 +254,7 @@ export async function POST(
       sources: sources?.map(sign),
       meta,
       inspection: row.inspection,
+      revision: invitationRevision(party.invitation),
     });
   }
   const result =

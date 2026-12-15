@@ -1,3 +1,4 @@
+import { QualityGate } from "@/components/facility-parties/QualityGate";
 import { HostGuestListClient } from "./HostGuestListClient";
 import { hasHostGuestListAccess } from "@/lib/facility-parties/host-guest-list";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
@@ -78,6 +79,7 @@ export default async function HostGuestListPage({
           </p>
         ) : (
           <>
+<QualityGate card={view} id={view.bookingId} blocked={view.releaseErrors}>
             {data.status !== "pending" && (
               <InvitationShareActions
                 guestPath={path}
@@ -85,12 +87,7 @@ export default async function HostGuestListPage({
                 message={view.dateLabel + " · " + view.timeLabel}
               />
             )}
-            <details className="mt-2">
-              <summary className="cursor-pointer py-3 font-bold text-sky-900">
-                Preview invitation
-              </summary>
-              <PartyInvitationCard {...view} />
-            </details>
+
             <div className="flex flex-wrap gap-2">
               <InvitationDownloadButton
                 bookingId={id}
@@ -104,6 +101,13 @@ export default async function HostGuestListPage({
                 Guest view
               </a>
             </div>
+</QualityGate>
+            <details className="mt-2">
+              <summary className="cursor-pointer py-3 font-bold text-sky-900">
+                Preview invitation
+              </summary>
+              <PartyInvitationCard {...view} />
+            </details>
           </>
         )}
       </section>

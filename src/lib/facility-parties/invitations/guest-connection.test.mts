@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
+import qr from "qrcode-generator";
+import sharp from "sharp";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import JSZip from "jszip";
@@ -52,7 +53,9 @@ test("every approved/confirmed layout and every printed card uses its own party 
 });
 
 test("editable invitation embeds and links each party QR and refuses a download when the QR is unavailable", async context => {
-  const image = await readFile("public/invitation-library/themes/princess-royal/princess.png");
+  const q = qr(0,"M");
+  q.addData(waiverUrl); q.make();
+  const image = new Uint8Array(await sharp(Buffer.from(q.createDataURL(6,24).split(",")[1],"base64")).png().toBuffer());
   let fail = false;
   context.mock.method(globalThis, "fetch", async (source: string) => {
     assert.equal(new URL(source).searchParams.get("data"), waiverUrl);

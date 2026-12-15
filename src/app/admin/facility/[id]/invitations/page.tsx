@@ -1,3 +1,5 @@
+import {InvitationDownloadButton} from "@/components/facility-parties/InvitationDownloadButton";
+import { QualityGate } from "@/components/facility-parties/QualityGate";
 import { DashboardAccess } from "@/app/facility-parties/guest-list/DashboardAccess";
 import "./invitations.css";
 import { CalendarDays } from "lucide-react";
@@ -221,6 +223,7 @@ export default async function FacilityInvitationsPage({
       {editor}
       <section className="invite-actions mx-auto mt-5 max-w-3xl print:hidden">
         <h2 className="mb-3 text-lg font-bold text-slate-950">Saved invitation</h2>
+<QualityGate id={data.id} revision={revision} original={original} card={{snapshot:storedSnapshot,...display,qrUrl,waiverUrl}}>
         <div className="invite-print-row grid grid-cols-2 gap-2 sm:grid-cols-3">
           <PrintButton
             label="Print invitations"
@@ -255,7 +258,7 @@ export default async function FacilityInvitationsPage({
         <details className="mt-2">
           <summary className="cursor-pointer py-3 text-sm font-bold text-sky-800">{emailHref ? "Download, email & guest list" : "Download & guest list"}</summary>
           <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/api/facility/invitations/${encodeURIComponent(data.id)}/editable`} download className="rounded-full bg-sky-700 px-4 py-2 text-sm font-bold text-white">Download editable invitations</Link>
+          <InvitationDownloadButton bookingId={data.id} className="rounded-full bg-sky-700 px-4 py-2 text-sm font-bold text-white" label="Download invitations" />
           {emailHref ? (
             <InvitationAgentLink
               href={emailHref}
@@ -267,7 +270,8 @@ export default async function FacilityInvitationsPage({
               Email link
             </InvitationAgentLink>
           ) : null}
-          <Link
+</div></details></QualityGate>
+<div className="mt-3 flex flex-wrap gap-2">          <Link
             href={`/admin/facility/${encodeURIComponent(data.id)}/guest-list`}
             className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-black text-white hover:bg-emerald-700"
           >
@@ -275,7 +279,6 @@ export default async function FacilityInvitationsPage({
           </Link>
           <DashboardAccess booking={data.id}/>
           </div>
-        </details>
       </section>
       <style>{`
         @media print {
