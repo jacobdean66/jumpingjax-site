@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { EditInvitationButton } from "./InvitationDetailsEditor";
 import { useRouter } from "next/navigation";
 import { useInvitationPicture } from "./useInvitationPicture";
 import { InvitationThemeSearch } from "./InvitationThemeSearch";
@@ -34,7 +35,10 @@ export function AdminInvitationEditor(props: {
     finally { setBusy(false); }
   }
   return <section id="create-invitation" className="my-6 rounded-2xl border border-slate-200 bg-white p-5 print:hidden" aria-label="Create party invitations">
-    <h2 className="text-xl font-black text-slate-950">Create or change party invitations</h2>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 className="text-xl font-black text-slate-950">Create or change party invitations</h2>
+      <EditInvitationButton />
+    </div>
     <p className="mt-2 text-slate-700">Paste a picture in the theme box, upload one or search for the party theme, confirm the right picture, then choose a design and save it to this party.</p>
     <label className="mt-4 block font-bold text-slate-900" htmlFor="admin-invitation-theme">Party theme</label>
     <input id="admin-invitation-theme" className="mt-2 w-full rounded-xl border border-slate-300 p-3 text-slate-950" maxLength={160} value={query} onPaste={event => { if (upload.paste(event)) setDesign(null); }} disabled={busy} onChange={event => { setQuery(event.target.value); setDesign(null); setError(""); }} />

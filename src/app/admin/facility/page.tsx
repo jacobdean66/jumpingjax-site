@@ -195,6 +195,13 @@ function FacilityCard({ booking }: { booking: AdminFacilityBooking }) {
                 Invitations
               </InvitationAgentLink>
               <Link
+                href={`/admin/facility/${encodeURIComponent(booking.id)}/invitations?edit=details#invitation-details`}
+                prefetch={false}
+                className="rounded-full bg-sky-800 px-4 py-2 text-xs font-black text-white hover:bg-sky-900"
+              >
+                Edit invitation details
+              </Link>
+              <Link
                 href={`/api/facility/invitations/${encodeURIComponent(booking.id)}/editable`}
                 download
                 title="Editable PowerPoint (.pptx)"

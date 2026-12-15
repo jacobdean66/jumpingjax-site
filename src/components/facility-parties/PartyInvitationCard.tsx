@@ -227,7 +227,8 @@ export function PartyInvitationCard({
       <InvitationCopy
         snapshot={snapshot}
         layout={layout}
-        headline={headline}
+        headline={snapshot.details?.ageLine && !snapshot.customHeadline ? displayName : headline}
+        ageLine={snapshot.details?.ageLine ? birthdayLine(childAge, snapshot.details) : undefined}
         customerPhone={invitationCopy.customerPhone}
         dateLabel={invitationCopy.dateLabel}
         timeLabel={invitationCopy.timeLabel}
@@ -667,6 +668,7 @@ function InvitationCopy({
   snapshot,
   layout,
   headline,
+  ageLine,
   customerPhone,
   dateLabel,
   timeLabel,
@@ -680,6 +682,7 @@ function InvitationCopy({
   snapshot: InvitationSnapshot;
   layout: string;
   headline: string;
+  ageLine?: string;
   customerPhone: string;
   dateLabel: string;
   timeLabel: string;
@@ -693,6 +696,7 @@ function InvitationCopy({
   const headingSize = compact
     ? "text-[clamp(14px,5.9cqw,31px)]"
     : "text-4xl sm:text-5xl";
+  const birthday = ageLine ? <p className={`mt-1 font-bold ${textSize}`}>{ageLine}</p> : null;
   const details = (
     <div className={`font-semibold leading-[1.25] ${textSize}`}>
       <p className="font-black">{dateLabel || "Date coming soon"}</p>
@@ -717,13 +721,14 @@ function InvitationCopy({
       >
         <div className="flex items-center justify-between gap-2">
           <p className="text-[clamp(10px,0.95vw,13px)] font-black uppercase tracking-[0.18em] text-white/90">
-            Your VIP pass
+            {snapshot.details?.greeting ?? "Your VIP pass"}
           </p>
           {readyBadge}
         </div>
         <h2 className={`mt-1 font-black leading-[1.02] tracking-[-0.025em] ${headingSize}`}>
           {headline}
         </h2>
+        {birthday}
         <div className="mt-[5%]">{details}</div>
         <div className="mt-[4%]">
           <FooterBits snapshot={snapshot} compact={compact} qrUrl={qrUrl} waiverUrl={waiverUrl} />
@@ -743,13 +748,14 @@ function InvitationCopy({
             className="text-[clamp(10px,0.95vw,13px)] font-black uppercase tracking-[0.18em]"
             style={{ color: accent }}
           >
-            Party alert
+            {snapshot.details?.greeting ?? "Party alert"}
           </p>
           {readyBadge}
         </div>
         <h2 className={`mt-1 font-black leading-[1.02] tracking-[-0.025em] ${headingSize}`}>
           {headline}
         </h2>
+        {birthday}
         <div className="mt-[3%] grid grid-cols-[1fr_auto] items-end gap-3">
           {details}
           <FooterBits snapshot={snapshot} compact={compact} qrUrl={qrUrl} waiverUrl={waiverUrl} tone="light" />
@@ -772,6 +778,7 @@ function InvitationCopy({
       <h2 className={`mt-1 max-w-[92%] font-black leading-[1.02] tracking-[-0.025em] ${headingSize}`}>
         {headline}
       </h2>
+      {birthday}
       <div className="mt-[3%] grid grid-cols-[1fr_auto] items-end gap-3">
         {details}
         <FooterBits snapshot={snapshot} compact={compact} qrUrl={qrUrl} waiverUrl={waiverUrl} />
