@@ -67,6 +67,7 @@ test("Simulated email enrollment and reminder run, concurrent claims and opt-out
   const keys = new Set<string>();
   let consent: Record<string, unknown> | undefined;
   let active = true;
+  let digest: string | undefined;
   t.mock.method(
     globalThis,
     "fetch",
@@ -82,11 +83,25 @@ test("Simulated email enrollment and reminder run, concurrent claims and opt-out
       switch (url.pathname.split("/").pop()) {
         case "facility_bookings":
           return Response.json(single ? party : [party]);
+        case "facility_party_email_codes":
+          if (request.method === "POST") digest = (await request.json()).digest;
+          return Response.json([]);
+        case "confirm_party_reminders": {
+          const rpc = await request.json();
+          if (!digest || rpc.p_digest !== digest) return Response.json(false);
+          digest = undefined;
+          consent = {
+            id,
+            owner_hash: rpc.p_owner,
+            recipient: rpc.p_recipient,
+            audience: rpc.p_audience,
+            preferences: rpc.p_preferences,
+            consent_at: new Date().toISOString(),
+          };
+          active = true;
+          return Response.json(true);
+        }
         case "facility_party_subscriptions":
-          if (request.method === "POST") {
-            consent = { ...(await request.json()), id };
-            return Response.json([]);
-          }
           if (request.method === "PATCH") {
             if (single) active = false;
             return Response.json([]);
@@ -167,5 +182,9 @@ test("Simulated email enrollment and reminder run, concurrent claims and opt-out
   );
   assert.equal((await post({ action: "stop", proof: "bad" })).status, 403);
   assert.equal((await post({ action: "stop", proof })).status, 200);
+  assert.equal(
+    (await post({ action: "confirm", recipient, prefs, pin })).status,
+    400,
+  );
   assert.equal((await schedulePartyReminders(at(0), false)).due, 0);
 });

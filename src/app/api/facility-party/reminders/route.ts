@@ -1,3 +1,4 @@
+import { randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
 import { rateLimit } from "@/lib/rate-limit";
@@ -6,7 +7,6 @@ import { hasHostGuestListAccess } from "@/lib/facility-parties/host-guest-list";
 import { household } from "@/lib/facility-parties/household-store";
 import { preferences } from "@/lib/facility-parties/reminders/rules";
 import {
-  code,
   email,
   matches,
   sign,
@@ -112,7 +112,7 @@ export async function POST(req: Request) {
         ? device.save(privateJson({ ok: true }))
         : privateJson({ error: "Check your code or request a new one." }, 400);
     const seed = JSON.stringify([id, owner, to.data, prefs]);
-    const window = Math.floor(Date.now() / 600000);
+    const digest = (value: string) => sign("confirm:" + seed + ":" + value);
     const limited = rateLimit(req, {
       scope: "party-subscribe-" + action,
       limit: action === "request" ? 5 : 10,
@@ -120,42 +120,51 @@ export async function POST(req: Request) {
     });
     if (limited) return limited;
     if (action === "request") {
+      const value = randomInt(1000000).toString().padStart(6, "0");
+      const codes = () => db.from("facility_party_email_codes");
+      const issued = new Date();
+      const challenge = await codes().upsert(
+        {
+          booking_id: id,
+          owner_hash: owner,
+          digest: digest(value),
+          issued_at: issued.toISOString(),
+          attempts: 0,
+        },
+        { onConflict: "booking_id,owner_hash" },
+      );
+      if (challenge.error) return fail();
+      await codes()
+        .delete()
+        .lt("issued_at", new Date(issued.getTime() - 600000).toISOString());
       await email(
         to.data,
         "Confirm your Jumping Jax email reminders",
         "Your verification code is " +
-          code(seed, window) +
+          value +
           ". Enter it on your party page within 10 minutes to opt in. If you did not request reminders, ignore this email.",
-        "subscribe-" + sign(seed + ":" + window),
+        "subscribe-" + randomUUID(),
       );
       return device.save(privateJson({ ok: true }));
     }
-    if (!pin || ![window, window - 1].some((w) => matches(pin, code(seed, w))))
-      return privateJson(
-        { error: "Check your code or request a new one." },
+    const invalid = () =>
+      privateJson(
+        { error: "Check the latest code or request a new one." },
         400,
       );
-    const { error } = await subs().upsert(
-      {
-        booking_id: id,
-        channel: "email",
-        audience: scope,
-        owner_hash: owner,
-        recipient: to.data,
-        preferences: prefs,
-        consent_at: new Date().toISOString(),
-        disabled_at: null,
-      },
-      { onConflict: "booking_id,channel,recipient" },
-    );
-    if (error) return fail();
-    const old = await subs()
-      .update(stop)
-      .eq("booking_id", id)
-      .eq("owner_hash", owner)
-      .eq("channel", "email")
-      .neq("recipient", to.data);
-    return old.error ? fail() : device.save(privateJson({ ok: true }));
+    if (!pin) return invalid();
+    const result = await db.rpc("confirm_party_reminders", {
+      p_booking: id,
+      p_owner: owner,
+      p_digest: digest(pin),
+      p_recipient: to.data,
+      p_audience: scope,
+      p_preferences: prefs,
+    });
+    if (result.error) return fail();
+    return result.data === true
+      ? device.save(privateJson({ ok: true }))
+      : invalid();
   } catch {
     return fail();
   }
