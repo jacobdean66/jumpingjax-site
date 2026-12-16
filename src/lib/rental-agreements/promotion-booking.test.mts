@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { RENTALS } from "../../data/rentals";
-import { prepareRentalBooking } from "./prepare-booking";
+import { prepareRentalBooking } from "./offline-quote.mts";
 import { buildRentalAgreementSnapshot } from "./snapshot";
 
 test("the server ignores forged prices and applies the offer to the catalog quote and agreement", async () => {

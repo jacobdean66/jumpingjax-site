@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {prepareRentalBooking} from "./offline-quote.mts";
+import {estimateRentalDeliveryFee} from "../rentals/rental-pricing-text";
+import {reconcileRentalLines} from "../invoices/rental-lines";
+const items=[{rental_item:"8-ft-table",quantity:10,starting_price:8},{rental_item:"chairs",quantity:80,starting_price:3}];
+const fee=estimateRentalDeliveryFee(47);
+const body={rental_items:items,customer_name:"Test Guest",customer_email:"test@example.invalid",customer_phone:"2025550100",
+ idempotency_key:"offline-quantity",event_date:"2030-01-01",duration:"One Day",event_address:"Test address",event_start_time:"12:00",
+ requested_delivery_window:"10 AM – 1 PM",setup_surface:"Grass",setup_access:"Driveway",payment_method:"Cash",
+ setup_notes:"No additional notes",distance_miles:47,subtotal:320,total:320+fee};
+test("80 chairs with ten 8 ft tables, one delivery and priced agreement lines",async()=>{
+ delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const r=await prepareRentalBooking(body);
+ assert.ok(!(r instanceof Response));
+ assert.equal(r.input.total,320+fee);
+ assert.deepEqual(r.input.rental_items.map(i=>[i.quantity,i.unit_price]),[[10,8],[80,3]]);
+ assert.match(r.input.setup_notes,/crew/);
+ for(const patch of [{total:320},{rental_items:[items[1],items[1]]},...[-1,0,1.5,"80",null,81].map(quantity=>({rental_items:[items[0],{...items[1],quantity}]}))]){
+  const rejected=await prepareRentalBooking({...body,...patch});
+  assert.ok(rejected instanceof Response && [409,400].includes(rejected.status));
+ }
+});
+test("discount reconciliation preserves total cents and quantity",()=>{
+ const lines=reconcileRentalLines([{id:"chairs",description:"Chairs",quantity:80,unitPrice:3}],237.99);
+ assert.equal(lines.reduce((n,x)=>n+x.quantity,0),80);
+ assert.equal(lines.reduce((n,x)=>n+Math.round(x.unitPrice*100)*x.quantity,0),23799);
+});
