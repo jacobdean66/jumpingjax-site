@@ -8,7 +8,9 @@ export type CastList = {
   selected: string[];
 };
 
-export function InvitationCast({ cast, change, disabled }: {
+export function InvitationCast({ cast, change, disabled, theme, closeLabel }: {
+  theme?: string;
+  closeLabel?: string;
   cast: CastList;
   change: (next: CastList | null) => void;
   disabled: boolean;
@@ -18,7 +20,7 @@ export function InvitationCast({ cast, change, disabled }: {
   const added = distinctCharacters([...cast.names, ...names]);
   const valid = names.length > 0 && names.every(name => characterName.safeParse(name).success) && castSchema.safeParse(added).success;
   return <fieldset disabled={disabled} className="my-3 min-w-0 rounded-xl bg-white p-3 text-sm text-slate-950">
-    <legend className="rounded-lg bg-white px-2 font-bold">Characters · {cast.selected.length} selected</legend>
+    <legend className="rounded-lg bg-white px-2 font-bold">{theme || "Characters"} · {cast.selected.length} selected</legend>
     {cast.sources.length ? <details>
       <summary>Cast sources</summary>
       {cast.sources.map(source => <a key={source.url} className="block break-words underline" href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>)}
@@ -27,7 +29,7 @@ export function InvitationCast({ cast, change, disabled }: {
     <div className="my-2 flex flex-wrap gap-3 font-bold text-indigo-800">
       <button type="button" onClick={() => change({...cast, selected: cast.names})}>Select all</button>
       <button type="button" onClick={() => change({...cast, selected: []})}>Clear selection</button>
-      <button type="button" onClick={() => change(null)}>Close cast</button>
+      <button type="button" onClick={() => change(null)}>{closeLabel || "Close cast"}</button>
     </div>
     <div className="flex max-h-52 flex-wrap gap-2 overflow-auto">
       {cast.names.map(name => <label key={name} className="flex min-h-10 items-center gap-2 rounded-lg bg-indigo-50 px-2">

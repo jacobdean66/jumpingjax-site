@@ -57,3 +57,18 @@ test("lookup sends only the theme and uses real citation annotations for source 
   assert.deepEqual(await findCast("Example Show"), {names:["A","B"],sources:[]});
   assert.equal(calls,3);
 });
+
+test("mixed casts keep names tied to their own theme through generation and inspection", async () => {
+  const { castNames, selectionDirection } = await import("./cast");
+  const cast = [{theme:"Forest",names:["Alex","Moss"]},{theme:"Space",names:["Alex"]}];
+  const names = castNames(cast);
+  assert.deepEqual(names, ["Alex (Forest)", "Moss (Forest)", "Alex (Space)"]);
+  assert.deepEqual(missingCharacters(names, {visible:[1,2]}),["Alex (Space)"]);
+  const prompt = selectionDirection(cast);
+  for (const name of names) assert.ok(prompt.includes(name));
+  assert.match(prompt,/ONLY the listed characters/);
+  const generate = {action:"generate", requestId:crypto.randomUUID(), theme:"Forest",description:"Space adventure",cast};
+  assert.ok(inspirationRequest.safeParse(generate).success);
+  assert.equal(inspirationRequest.safeParse({...generate,cast:[...cast, ...cast]}).success,false);
+  assert.equal(inspirationRequest.safeParse({...generate,cast:[...cast,{theme:"Sea",names:[]}]}).success,false);
+});

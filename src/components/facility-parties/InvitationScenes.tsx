@@ -8,11 +8,14 @@ import type {
 import { pictureReference, useInvitationPicture } from "./useInvitationPicture";
 import { InvitationThemeSearch } from "./InvitationThemeSearch";
 import {library,type SavedDesign} from "./studio/DesignLibrary";
+import { InvitationCast, type CastList } from "./InvitationCast";
+import { themeCasts } from "@/lib/facility-parties/invitations/cast";
 import { postArtwork } from "./InvitationInspiration";
 
 type Art = { path: string; label: string; design?: ThemeDesign };
 type Track = {
   history: Art[];
+  cast?: CastList;
   text: string;
   ideas: string[];
   previous: string[];
@@ -114,6 +117,42 @@ export function InvitationScenes({
   const parts = tracks.map(latest).filter((a): a is Art => !!a);
   const ready = parts.length === tracks.length;
   const proposal = active.preview;
+  const subjects = tracks.flatMap((track, i) => {
+    const art = latest(track);
+    return art && (combining || i === index) ? [{track, i, art}] : [];
+  });
+  const selected = subjects.flatMap(({track, art}) =>
+    track.cast ? [{theme: art.label, names: track.cast.selected}] : []);
+  const incomplete = selected.length > 0 && !themeCasts.safeParse(selected).success;
+  function setCharacters(i: number, cast: CastList | null) {
+    const reset = {ideas: [], previous: [], preview: undefined, concept: undefined};
+    setTracks(old => old.map((track, j) => j === i ? {
+      ...track, ...reset, cast: cast ?? undefined, text: track.ideas.includes(track.text) ? "" : track.text,
+    } : track));
+    setMix(old => ({...old, ...reset, text: old.ideas.includes(old.text) ? "" : old.text}));
+    setError("");
+  }
+  async function findCharacters(i: number, theme: string) {
+    if (pending.current) return;
+    const ctrl = new AbortController();
+    pending.current = ctrl;
+    setBusy("cast");
+    setError("");
+    try {
+      const result = await postArtwork(endpoint, {action:"cast", theme},
+        AbortSignal.any([ctrl.signal, AbortSignal.timeout(40000)]));
+      ctrl.signal.throwIfAborted();
+      setCharacters(i, {names: result.names, sources: result.sources, selected: []});
+    } catch {
+      if (!ctrl.signal.aborted) {
+        setCharacters(i, {names: [], sources: [], selected: []});
+        setError("Couldn’t load that cast. You can enter names manually.");
+      }
+    } finally {
+      pending.current = null;
+      setBusy("");
+    }
+  }
   const age =
     active.age ?? (/^[1-9]\d?$/.test(childAge.trim()) ? childAge.trim() : "");
   const missingAge = !!active.hideAge && !/^[1-9]\d?$/.test(age);
@@ -168,6 +207,7 @@ export function InvitationScenes({
       concept: undefined,
       previous: active.previous,
       history: [...active.history, art],
+      cast: current?.label === art.label ? active.cast : undefined,
     });
     if (!combining) setMix({ ...mix, text: "", ideas: [], preview: undefined });
     pick(false);
@@ -217,7 +257,7 @@ export function InvitationScenes({
               : combining
                 ? "Bring every theme together in a fresh, realistic birthday adventure."
                 : "Invent an original birthday story using this artwork.");
-      const body = { action, theme, reference, description, scene };
+      const body = { action, theme, reference, description, scene, cast: selected.length ? selected : undefined };
       let surprise: Partial<Track> = {};
       if (action === "ideas" || action === "surprise") {
         const { ideas }: { ideas: string[] } = await postArtwork(
@@ -282,7 +322,7 @@ export function InvitationScenes({
         Remix artwork · Add up to 3 themes
       </summary>
       <p className="my-2">
-        Edit each picture, then combine your favorites. Find accepted artwork in the design library. Save your final choice in the designer.
+        Pick characters for each theme, then combine your favorites. Find accepted artwork in the design library. Save your final choice in the designer.
       </p>
       <fieldset disabled={!!busy} className="min-w-0 space-y-3">
         <div className="grid grid-cols-3 gap-2">
@@ -305,6 +345,7 @@ export function InvitationScenes({
                 />
               )}
               Theme {i + 1}
+              {latest(t) && <span className="block break-words text-xs">{latest(t)?.label}{t.cast ? " · " + t.cast.selected.length + " selected" : ""}</span>}
             </button>
           ))}
           {tracks.length < 3 && ready && (
@@ -389,6 +430,21 @@ export function InvitationScenes({
                 )}
               </div>
             )}
+            {subjects.map(({track, i, art}) => <div key={i + art.path}>
+              {track.cast ?
+                <InvitationCast theme={art.label} cast={track.cast} disabled={!!busy}
+                  change={next => setCharacters(i, next)} closeLabel="Use original subjects" />
+                : <button type="button" className={button + " w-full"} onClick={() => void findCharacters(i, art.label)}>
+                    Find characters in {art.label}
+                  </button>}
+            </div>)}
+            {selected.length > 0 && <div className="rounded-xl bg-white p-3 text-sm">
+              <strong>Characters in this scene</strong>
+              {subjects.map(({track, i, art}) => <p key={i}><b>{art.label}</b> · {track.cast
+                ? track.cast.selected.join(", ") || "Pick at least one character"
+                : "Original picture subjects"}</p>)}
+              {incomplete && selected.every(group => group.names.length) && <p role="alert">Select up to 150 characters in total.</p>}
+            </div>}
             {active.history.length > 1 && (
               <details>
                 <summary className="cursor-pointer py-2 font-bold">
@@ -484,7 +540,7 @@ export function InvitationScenes({
             <button
               type="button"
               className={button + " w-full"}
-              disabled={missingAge}
+              disabled={missingAge || incomplete}
               onClick={() => void run("ideas")}
             >
               {active.ideas.length ? "Five more ideas" : "Get 5 original ideas"}
@@ -510,8 +566,9 @@ export function InvitationScenes({
               type="button"
               className={primary + " w-full"}
               disabled={
-                missingAge ||
+                missingAge || incomplete ||
                 (!combining &&
+                  !selected.length &&
                   !active.text.trim() &&
                   !active.cinematic &&
                   !active.hideAge)
@@ -523,7 +580,7 @@ export function InvitationScenes({
             <button
               type="button"
               className={button + " w-full"}
-              disabled={missingAge}
+              disabled={missingAge || incomplete}
               onClick={() => void run("surprise")}
             >
               Surprise me
@@ -579,7 +636,7 @@ export function InvitationScenes({
       </fieldset>
       {busy && (
         <p role="status" className="py-2 font-bold">
-          {busy === "ideas" || busy === "surprise"
+          {busy === "cast" ? "Finding characters…" : busy === "ideas" || busy === "surprise"
             ? "Developing five ideas…"
             : busy === "confirm"
               ? "Accepting…"

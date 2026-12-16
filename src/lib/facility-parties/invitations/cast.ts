@@ -28,3 +28,27 @@ export function castDirection(names: string[]) {
     "Use their recognizable designs, colors and relative sizes. Include those absent from the reference. Arrange them in staggered group portrait rows, faces clearly visible, no overlap or cropped heads. Keep the requested setting and style.",
   ].join(" ");
 }
+
+export const themeCasts = z.array(z.object({
+  theme: z.string().trim().min(1).max(160),
+  names: castSchema,
+}).strict()).min(1).max(3).refine(groups =>
+  groups.reduce((count, group) => count + group.names.length, 0) <= 150
+);
+export type ThemeCast = z.infer<typeof themeCasts>[number];
+export const castSelection = z.union([castSchema, themeCasts]);
+
+export function castNames(selection: z.infer<typeof castSelection>) {
+  return selection.flatMap(group => typeof group === "string" ? [group] :
+    distinctCharacters(group.names).map(name => name + " (" + group.theme + ")"));
+}
+
+export function selectionDirection(selection: z.infer<typeof castSelection>) {
+  if (!selection.length) return "";
+  const names = distinctCharacters(castNames(selection));
+  return [
+    castDirection(names),
+    "For every theme with a selection, include ONLY the listed characters from that theme, even if other characters appear in the reference or earlier directions. Preserve subjects from any other reference themes without a selection.",
+    "Parentheses indicate which theme each character belongs to. Keep same-named characters from different themes distinct. Show them interacting in one shared scene.",
+  ].join(" ");
+}
