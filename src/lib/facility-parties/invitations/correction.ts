@@ -23,6 +23,7 @@ const context = z
           .strict(),
       )
       .max(4),
+    editCard: z.boolean().optional(),
     layout: z.string().max(5000).optional(),
   })
   .strict();
@@ -94,6 +95,9 @@ const focusPoint = z
 export const adviceSchema = z
   .object({
     reply: plainText(800).min(1),
+    artDirection: plainText(600).min(1).nullable().optional(),
+    cover: z.boolean().optional(),
+    opacity: z.number().min(.05).max(1).nullable().optional(),
     suggestions: z.array(focusPoint).max(3).default([]),
     search: plainText(160).min(2).nullable().optional(),
     paper: hex.nullable().optional(),

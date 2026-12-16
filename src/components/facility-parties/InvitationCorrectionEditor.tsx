@@ -1,6 +1,8 @@
 "use client";
 import { revealInvitationControl } from "./reveal-invitation-control";
-import { InvitationAssistant } from "./InvitationAssistant";
+import {InvitationCommandBar} from "./InvitationCommandBar";
+import {wantsCardEdit} from "@/lib/facility-parties/invitations/command";
+import { InvitationAssistant,type AskHandle } from "./InvitationAssistant";
 import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useInvitationPicture, pictureReference } from "./useInvitationPicture";
@@ -10,7 +12,7 @@ import type { ThemeDesign } from "@/lib/facility-parties/invitations/theme-searc
 import { invitationSnapshotFromChoice } from "@/lib/facility-parties/invitations/snapshot";
 import type { InvitationCorrectionPlan } from "@/lib/facility-parties/invitations/correction";
 
-export function InvitationCorrectionEditor({ bookingId, original, initialRequest = "", onInspire, onPicture, artwork, artworkLabel, ...card }: PartyInvitationCardProps & { original?:PartyInvitationCardProps; bookingId: string; initialRequest?: string; artwork?: string; artworkLabel?: string; onPicture?: (design: ThemeDesign) => void; onInspire: (file: File, description: string) => void }) {
+export function InvitationCorrectionEditor({ bookingId, savedRevision,selection,original, initialRequest = "", onInspire, onPicture, artwork, artworkLabel, ...card }: PartyInvitationCardProps & { savedRevision:string;selection?:ThemeDesign|null;original?:PartyInvitationCardProps; bookingId: string; initialRequest?: string; artwork?: string; artworkLabel?: string; onPicture?: (design: ThemeDesign) => void; onInspire: (file: File, description: string) => void }) {
   const router = useRouter();
   const upload = useInvitationPicture();
   const reference = useInvitationPicture();
@@ -26,6 +28,7 @@ export function InvitationCorrectionEditor({ bookingId, original, initialRequest
   const [saved, setSaved] = useState(false);
   const candidate=useRef<HTMLDivElement>(null);
   const [suggested, setSuggested] = useState(false);
+  const commands=useRef<AskHandle>(null);
   const field=useRef<HTMLTextAreaElement>(null);
   useEffect(()=>{
     function suggest(e:Event){
@@ -46,7 +49,14 @@ export function InvitationCorrectionEditor({ bookingId, original, initialRequest
   },[bookingId,busy,message,suggested]);
   const lock = useRef(false);
   async function request(save: boolean) {
-    if (lock.current) return;
+    if (lock.current||busy) return;
+    if(!save&&commands.current&&!reference.picture&&wantsCardEdit(message)){
+      setPlan(null);setError("");setSaved(false);setSuggested(false);
+      field.current?.blur();
+      document.getElementById("invitation-command-"+bookingId)?.scrollIntoView({block:"start"});
+      await commands.current.ask(message.trim());
+      return;
+    }
     lock.current = true; setSuggested(false); setBusy(true); setError(""); setSaved(false);
     try {
       if(save){
@@ -77,7 +87,11 @@ export function InvitationCorrectionEditor({ bookingId, original, initialRequest
   const pictureReady = Boolean(design || (!upload.picture && !plan?.artworkQuery && card.snapshot.confirmedTheme));
   const changed = headline !== (card.snapshot.customHeadline ?? "") || optionIndex !== card.snapshot.optionIndex || Boolean(design);
   return <section className="pb-5 print:hidden" aria-label="Invitation Agent corrections">
-    <InvitationAssistant key={artwork} bookingId={bookingId} theme={artworkLabel || card.snapshot.sourceText} src={artwork} />
+    <div id={"invitation-command-"+bookingId} className="scroll-mt-20">
+    {artwork&&(selection||card.snapshot.confirmedTheme)?
+      <InvitationCommandBar key={artwork} askRef={commands} card={card} original={original??card} bookingId={bookingId} theme={artworkLabel||selection?.sourceText||card.snapshot.sourceText} artwork={artwork} revision={savedRevision} selection={selection} onBusy={setBusy}/>:
+      <InvitationAssistant key={artwork} bookingId={bookingId} theme={artworkLabel || card.snapshot.sourceText} src={artwork} />}
+    </div>
     <details open={Boolean(initialRequest)}><summary className="cursor-pointer py-3 font-bold">Request wording, layout or artwork changes</summary>
     <a className="mt-3 inline-block font-bold text-sky-800 underline" href="#create-invitation">Add a picture or screenshot</a>
     {suggested && <p role="status" className="mt-3 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-950">Suggestion ready. Edit it or tap <strong>Ask Invitation Agent</strong> to review a proposed change.</p>}
@@ -92,6 +106,7 @@ export function InvitationCorrectionEditor({ bookingId, original, initialRequest
       <button type="button" className="rounded-xl bg-sky-800 px-4 py-3 font-bold text-white" disabled={busy} onClick={() => reference.picture && onInspire(reference.picture.file, message)}>Use as inspiration</button>
       <button type="button" disabled={busy} className="font-bold text-sky-800 underline" onClick={() => { reference.clear(); upload.clear(); setPlan(null); }}>Remove picture</button>
     </div> : null}
+    {artwork&&wantsCardEdit(message)&&!reference.picture&&<p className="mt-2 text-xs">Picture changes may generate a new image. You’ll see a preview before saving.</p>}
     <button type="button" disabled={busy || (message.trim().length < 3 && !(reference.picture && !message.trim()))} onClick={() => void request(false)} className="mt-3 rounded-xl bg-indigo-800 px-5 py-3 font-bold text-white disabled:opacity-50">{busy ? "Working…" : "Ask Invitation Agent"}</button>
     {plan ? <div className="mt-5 space-y-4">
       <p className="whitespace-pre-wrap text-base leading-7 text-slate-800">{plan.explanation}</p>

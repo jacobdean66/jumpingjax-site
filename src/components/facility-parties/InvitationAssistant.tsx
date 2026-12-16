@@ -1,6 +1,12 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useImperativeHandle,
+  type Ref,
+} from "react";
 import {
   adviceSchema,
   type Advice,
@@ -14,7 +20,16 @@ import type { Project } from "@/lib/facility-parties/invitations/studio";
 import { pictureReference } from "./useInvitationPicture";
 
 type Turn = { message: string; advice: Advice; project?: Project };
+export type AskHandle = { ask: (message: string) => Promise<void> };
 type Props = {
+  ref?: Ref<AskHandle>;
+  onCommand?: (
+    message: string,
+    advice: Advice,
+    signal: AbortSignal,
+  ) => Promise<void>;
+  onBusy?: (busy: boolean) => void;
+  disabled?: boolean;
   bookingId: string;
   theme: string;
   src?: string;
@@ -25,6 +40,10 @@ type Props = {
   onSearch?: (term: string) => void;
 };
 export function InvitationAssistant({
+  ref,
+  onCommand,
+  onBusy,
+  disabled,
   bookingId,
   theme,
   src,
@@ -44,26 +63,36 @@ export function InvitationAssistant({
   const latest = turns.at(-1),
     advice = latest?.advice;
   const answer = useRef<HTMLDivElement>(null);
+  const editsCard = !!onCommand;
   useEffect(() => {
-    if (latest) answer.current?.scrollIntoView({ block: "nearest" });
-  }, [latest]);
+    if (
+      latest &&
+      (!editsCard ||
+        (!latest.advice.cover &&
+          !latest.advice.artDirection &&
+          latest.advice.opacity == null &&
+          !latest.advice.changes.length &&
+          !latest.advice.paper))
+    )
+      answer.current?.scrollIntoView({ block: "nearest" });
+  }, [latest, editsCard]);
+  useImperativeHandle(ref, () => ({ ask }));
   async function ask(message: string) {
-    if (pending.current || !message) return;
+    if (disabled || pending.current || !message) return;
     const ctrl = new AbortController();
     pending.current = ctrl;
     setBusy(true);
+    onBusy?.(true);
     setError("");
     try {
       const image = src ? await pictureReference(src, 896) : undefined;
-      const history = turns
-        .slice(-4)
-        .map((t) => ({
-          request: t.message,
-          reply: [
-            t.advice.reply,
-            ...t.advice.suggestions.map((s, i) => i + 1 + ". " + s.subject),
-          ].join("\n"),
-        }));
+      const history = turns.slice(-4).map((t) => ({
+        request: t.message,
+        reply: [
+          t.advice.reply,
+          ...t.advice.suggestions.map((s, i) => i + 1 + ". " + s.subject),
+        ].join("\n"),
+      }));
       const response = await fetch(
         "/api/admin/facility/" +
           encodeURIComponent(bookingId) +
@@ -78,6 +107,7 @@ export function InvitationAssistant({
             assistant: {
               theme,
               history,
+              editCard: onCommand ? true : undefined,
               layout: project ? layoutContext(project, selected) : undefined,
             },
           }),
@@ -89,6 +119,13 @@ export function InvitationAssistant({
       if (!result.success)
         throw Error("The agent could not complete its suggestions. Try again.");
       if (ctrl.signal.aborted) return;
+      if (onCommand)
+        await onCommand(
+          message,
+          result.data,
+          AbortSignal.any([ctrl.signal, AbortSignal.timeout(150000)]),
+        );
+      if (ctrl.signal.aborted) return;
       setTurns([...turns.slice(-3), { message, advice: result.data, project }]);
       setText("");
     } catch (e) {
@@ -99,6 +136,7 @@ export function InvitationAssistant({
     } finally {
       pending.current = null;
       setBusy(false);
+      onBusy?.(false);
     }
   }
   function apply(point?: Advice["suggestions"][number]) {
@@ -162,7 +200,7 @@ export function InvitationAssistant({
                 {onEdit && (
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={disabled || busy}
                     onClick={() => apply(s)}
                   >
                     Preview focus
@@ -171,7 +209,7 @@ export function InvitationAssistant({
                 {onSearch && (
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={disabled || busy}
                     className="font-bold text-sky-800 underline"
                     onClick={() => onSearch(s.subject)}
                   >
@@ -189,39 +227,53 @@ export function InvitationAssistant({
                 Search for {advice.search}
               </button>
             )}
-            {onEdit && (advice.paper || advice.changes.length > 0) && (
-              <button
-                type="button"
-                disabled={busy || project !== latest?.project}
-                onClick={() => apply()}
-              >
-                Preview proposed edits
-              </button>
-            )}
+            {!onCommand &&
+              onEdit &&
+              (advice.paper || advice.changes.length > 0) && (
+                <button
+                  type="button"
+                  disabled={busy || project !== latest?.project}
+                  onClick={() => apply()}
+                >
+                  Preview proposed edits
+                </button>
+              )}
           </>
         )}
       </div>
       <label className="mt-2 block font-bold">
-        {latest ? "Follow up" : "Ask about this invitation"}
+        {latest
+          ? "Follow up"
+          : onCommand
+            ? "Ask to edit the picture or the whole invitation"
+            : "Ask about this invitation"}
         <textarea
           className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-base font-normal text-slate-950"
           rows={2}
           maxLength={800}
-          disabled={busy}
+          disabled={disabled || busy}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={
-            src
-              ? "What stands out? What would you change?"
-              : "Describe the design you want"
+            onCommand
+              ? "Change the characters and setting. Fill the whole card with the picture at 40% opacity."
+              : src
+                ? "What stands out? What would you change?"
+                : "Describe the design you want"
           }
         />
       </label>
+      {onCommand && (
+        <p className="mt-2 text-xs leading-5">
+          Artwork changes generate one new image. Layout changes reuse the
+          picture. Review before saving.
+        </p>
+      )}
       <div className="mt-2 flex flex-wrap gap-2">
         <button
           className="rounded-lg border border-sky-300 bg-white px-3 py-2 font-bold text-sky-900 disabled:opacity-50"
           type="button"
-          disabled={busy || !text.trim()}
+          disabled={disabled || busy || !text.trim()}
           onClick={() => void ask(text.trim())}
         >
           {busy ? "Reviewing…" : "Ask agent"}
@@ -230,7 +282,7 @@ export function InvitationAssistant({
           <button
             className="font-bold text-sky-800 underline"
             type="button"
-            disabled={busy}
+            disabled={disabled || busy}
             onClick={() =>
               void ask(
                 "Suggest focal points for this invitation. " +

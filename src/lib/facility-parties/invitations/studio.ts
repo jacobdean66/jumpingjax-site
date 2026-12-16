@@ -61,6 +61,7 @@ const layerSchema = z
     exposure: between(-2, 2).default(0),
     blur: between(0, 16).default(0),
     sharp: between(0, 1).default(0),
+    cover: z.boolean().optional(),
     stretch: z.boolean().default(false),
     points: points.optional(),
     erasures: z
