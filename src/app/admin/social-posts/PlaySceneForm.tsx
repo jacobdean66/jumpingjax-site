@@ -6,13 +6,13 @@ import { cartoonTag } from "@/lib/social-posts/scene-ideas";
 import { reviseScenePrompt } from "@/lib/social-posts/scene-correction";
 import { buildPlayScene, type SceneSource } from "@/lib/social-posts/play-scene";
 
-export default function PlaySceneForm({ sources, token }: { sources: SceneSource[]; token: string }) {
+export default function PlaySceneForm({ sources, token, preferModal }: { preferModal?:boolean; sources: SceneSource[]; token: string }) {
   const router = useRouter();
   const [index, select] = useState(0);
   const [preset, setPreset] = useState("Birthday party");
   const [custom, setCustom] = useState("");
   const theme = preset || custom;
-  const [cartoon, setCartoon] = useState(true);
+  const [cartoon, setCartoon] = useState(!preferModal);
   const [promotion, setPromotion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -32,7 +32,7 @@ export default function PlaySceneForm({ sources, token }: { sources: SceneSource
       });
       const data = await response.json();
       if (!response.ok || !data.post?.id) throw new Error(data.error || "Check your draft library before retrying.");
-      router.push("/admin/social-posts/" + data.post.id + (token ? "?token=" + encodeURIComponent(token) : ""));
+      router.push("/admin/social-posts/" + data.post.id + (preferModal ? "?engine=modal" : token ? "?token=" + encodeURIComponent(token) : ""));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save the video draft.");
       setBusy(false);

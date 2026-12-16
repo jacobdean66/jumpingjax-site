@@ -25,6 +25,7 @@ const field =
 const action =
   "min-h-11 rounded-xl bg-indigo-800 p-2 font-semibold text-white disabled:opacity-50";
 export default function ModalStudio({
+  preferModal=false,
   base,
   token,
   blocked,
@@ -33,6 +34,7 @@ export default function ModalStudio({
   canStart,
   room,
 }: {
+  preferModal?: boolean;
   base: string;
   token: string;
   blocked: boolean;
@@ -41,7 +43,7 @@ export default function ModalStudio({
   canStart: boolean;
   room: boolean;
 }) {
-  const [engine, choose] = useState("replicate"),
+  const [engine, choose] = useState(preferModal?"auto":"replicate"),
     [quality, setQuality] = useState("economy"),
     [seconds, duration] = useState(5);
   const [aspect, shape] = useState("9:16"),

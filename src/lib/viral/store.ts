@@ -1,3 +1,4 @@
+import { scenePrefix } from "../social-posts/play-scene";
 import { createHash } from "node:crypto";
 import { createServiceRoleClient } from "../supabase/admin";
 import { discover, competitors } from "./sources";
@@ -252,6 +253,19 @@ export async function handle({ action, id, ...body }: Data) {
       .limit(20)
       .throwOnError(),
   ]);
+  const linked = history.flatMap((r) => (r.postId ? [r.postId] : []));
+  if (linked.length) {
+    const { data } = await db()
+      .from("social_posts")
+      .select("id,goal")
+      .in("id", linked)
+      .eq("status", "draft")
+      .eq("media_type", "video");
+    const scenes = new Set(
+      data?.filter((p) => p.goal?.startsWith(scenePrefix)).map((p) => p.id),
+    );
+    for (const entry of history) entry.sceneReady = scenes.has(entry.postId);
+  }
   const current = versions[0].settings;
   const priority = report?.ids ?? (id ? [id] : []);
   history.sort(

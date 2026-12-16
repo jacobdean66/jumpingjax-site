@@ -11,6 +11,7 @@ import type { SocialPost } from "@/lib/social-posts/social-post-data";
 
 type Job = { kind: "image" | "video"; recover?: boolean; id: string };
 type Props = {
+  preferModal?: boolean;
   videoFailed: boolean; month: number; post: SocialPost; token: string; motion: string; pendingVideo: string | null;
   canEditFrame: boolean; lastVideoId: string | null; blocked: string | null; owner: boolean;
 };
@@ -36,7 +37,7 @@ function CartoonPreview({ notes, source }: { notes: string; source: string }) {
   </button>;
 }
 
-export default function PlaySceneRender({ videoFailed, month, post, token, motion, canEditFrame, pendingVideo, lastVideoId, blocked, owner }: Props) {
+export default function PlaySceneRender({ preferModal, videoFailed, month, post, token, motion, canEditFrame, pendingVideo, lastVideoId, blocked, owner }: Props) {
   const router = useRouter();
   const base = "/api/social-posts/" + post.id;
   const [job, setJob] = useState<Job | null>(() => {
@@ -125,7 +126,7 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
       });
       const data = await response.json();
       if (!response.ok || !data.post?.id) throw new Error(data.error || "Check drafts before retrying.");
-      router.push("/admin/social-posts/" + data.post.id + (token ? "?token=" + encodeURIComponent(token) : ""));
+      router.push("/admin/social-posts/" + data.post.id + (preferModal ? "?engine=modal" : token ? "?token=" + encodeURIComponent(token) : ""));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not create a draft.");
       locked.current = false;
@@ -299,7 +300,7 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
           <button disabled={busy || !owner} className={button} onClick={() => start("approve")}>{owner ? "Approve image · free" : "Owner review needed"}</button>
         </>}
         {approved && !stale && <>
-          {owner && !freeVideo ? <ModalStudio key={frame!} base={base} token={token} original={frame!} room={room} canStart blocked={busy||!!blocked} legacy={legacyControls}/> : legacyControls}
+          {owner && !freeVideo ? <ModalStudio preferModal={preferModal} key={frame!} base={base} token={token} original={frame!} room={room} canStart blocked={busy||!!blocked} legacy={legacyControls}/> : legacyControls}
         </>}
         {!room && owner && source && (!frame || stale) && <button type="button" className={button} disabled={busy || !!blocked}
           onClick={()=>start("image",true)}>Use original rental photo for video · free</button>}

@@ -1,0 +1,14 @@
+[Unit]
+Description=Mirror private Modal Video workspace status for Social Posts
+After=network-online.target cc-modal-video.service
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/cc-viral-intel.env
+LoadCredential=service:/etc/deployment-studio/production-access/supabase-service-role-key
+ExecStart=/usr/bin/python3 -I -B /opt/cc-viral-intel/modal-health.py
+TimeoutStartSec=55
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=strict
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6

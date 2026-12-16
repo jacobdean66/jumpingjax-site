@@ -48,6 +48,7 @@ type Entry = {
   draft?: Fields;
   metrics?: Record<string, number>;
   postId?: string;
+  sceneReady?: boolean;
 };
 type Data = {
   settings: SettingsData;
@@ -408,7 +409,7 @@ function Opportunity({
             Save as social draft
           </button>
         )}
-        {e.postId && (
+        {e.postId && !e.sceneReady && (
           <details className={s.box}>
             <summary>Prepare video in Studio</summary>
             <p>
@@ -443,9 +444,22 @@ function Opportunity({
           </details>
         )}
         {e.postId && (
-          <a href={"/admin/social-posts/" + encodeURIComponent(e.postId)}>
-            Open saved draft →
-          </a>
+          <>
+            <a href={"/admin/social-posts/" + encodeURIComponent(e.postId)}>
+              Open saved draft →
+            </a>
+            {e.sceneReady && (
+              <a
+                href={
+                  "/admin/social-posts/" +
+                  encodeURIComponent(e.postId) +
+                  "?engine=modal"
+                }
+              >
+                Open in Modal video →
+              </a>
+            )}
+          </>
         )}
       </div>
     </article>

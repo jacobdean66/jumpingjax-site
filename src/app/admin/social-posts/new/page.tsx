@@ -12,7 +12,7 @@ import { getAgentUiProtectionStatus } from "@/lib/social-posts/agents/agent-ui-p
 import { SOCIAL_SOURCE_IMAGES } from "@/lib/social-posts/social-source-images";
 
 export const dynamic = "force-dynamic";
-type Props = { searchParams?: Promise<{ token?: string; message?: string; error?: string; goal?: string; theme?: string }> };
+type Props = { searchParams?: Promise<{ token?: string; message?: string; error?: string; engine?: string; goal?: string; theme?: string }> };
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block"><span className="text-sm font-black text-slate-700">{label}</span><div className="mt-1">{children}</div></label>;
@@ -32,7 +32,7 @@ export default async function NewSocialPostPage({ searchParams }: Props) {
       {resolved?.message ? <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-950">{resolved.message}</div> : null}
       {resolved?.error ? <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-950">{resolved.error}</div> : null}
 
-      <PlaySceneForm sources={playSources()} token={token} />
+      <PlaySceneForm preferModal={auth.role==="owner"&&resolved?.engine==="modal"} sources={playSources()} token={token} />
       <details><summary className="min-h-11 cursor-pointer py-3 font-bold">Photo post</summary>
       <PhotoDraftForm options={photoDrafts} token={token} />
       </details>
