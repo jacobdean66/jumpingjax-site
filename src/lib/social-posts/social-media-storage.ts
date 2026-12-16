@@ -213,3 +213,33 @@ export async function persistSocialMediaFromRemoteUrl(input: {
     sourceUrl,
   };
 }
+
+export async function fetchPeopleLayer(url: string) {
+  const response = await fetch(validatedRemoteMediaUrl(url), {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok || !response.body) throw new Error("Missing people layer");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks);
+    total += value.byteLength;
+    if (total > 40 * 1024 * 1024) {
+      await reader.cancel();
+      throw new Error("People layer too large");
+    }
+    chunks.push(value);
+  }
+}
+
+export async function storeVenueAsset(id: string, key: string, kind: "cast" | "locked" | "clip", bytes: Buffer) {
+  await ensureSocialMediaBucket();
+  const video = kind === "clip";
+  const storagePath = validatedStorageSegment(id) + "/" + kind + "-" + validatedStorageSegment(key) + (video ? ".mp4" : ".png");
+  const bucket = createServiceRoleClient().storage.from(SOCIAL_MEDIA_BUCKET);
+  const { error } = await bucket.upload(storagePath, bytes, { contentType: video ? "video/mp4" : "image/png", upsert: false });
+  if (error) throw new Error(error.message);
+  return { storagePath, permanentUrl: bucket.getPublicUrl(storagePath).data.publicUrl };
+}

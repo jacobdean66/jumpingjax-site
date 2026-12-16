@@ -64,7 +64,7 @@ export default function PlaySceneForm({ sources, token }: { sources: SceneSource
       </div>
     </fieldset>
     <p className="mt-3 whitespace-pre-line break-words rounded-xl bg-slate-50 p-3 text-sm">{draft.caption}</p>
-    <details className="my-3 text-sm"><summary className="min-h-11 py-3">Preview the scene plan</summary><p>{draft.prompt}</p><p className="mt-2">{motion}</p></details>
+    {source.category === "facility" ? <p className="my-3 text-sm">The real room stays fixed. Choose the group and their actions on the mats after saving.</p> : <details className="my-3 text-sm"><summary className="min-h-11 py-3">Preview the scene plan</summary><p>{draft.prompt}</p><p className="mt-2">{motion}</p></details>}
     {error && <p role="alert">{error}</p>}
     <button disabled={busy || !theme.trim()} className="rounded-full bg-violet-700 px-5 py-3 font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save video draft and review scene"}</button>
     <p className="mt-2 text-xs">Saving is free. Image and video renders are separate paid actions. Nothing posts automatically.</p>

@@ -1,5 +1,5 @@
 import { correctedImageDirection, samePostFrame, sceneCorrection } from "@/lib/social-posts/scene-correction";
-import { scenePrefix } from "@/lib/social-posts/play-scene";
+import { peopleDirection, isRoomPhoto, scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminAccess } from "@/lib/admin/session";
@@ -164,13 +164,20 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
 
     const playScene = post.media_type === "video" && post.goal?.startsWith(scenePrefix);
+    const room = isRoomPhoto(resolvedSourceImageUrl);
+    if ((room || isRoomPhoto(post.source_image_url) ||
+      (assetResolved.asset?.focus === "facility-parties" && assetResolved.asset.assetKind !== "theme-artwork") ||
+      (post.business_focus === "facility-parties" && !isInvitationArtworkCategory(category))) &&
+      (!room || !playScene || body.editFrame !== undefined)) {
+      return NextResponse.json({ error: "Use Play scene with the original indoor photo. Facility backgrounds cannot be regenerated." }, { status: 409 });
+    }
     const editFrame = body.editFrame;
     if (editFrame !== undefined && (!playScene || !sceneCorrection(generationPrompt) ||
       post.image_generation_status !== "succeeded" || !editFrame || editFrame !== post.generated_image_url ||
       !samePostFrame(editFrame, id, process.env.NEXT_PUBLIC_SUPABASE_URL))) {
       return NextResponse.json({ error: "The frame changed. Reload to review the latest image." }, { status: 409 });
     }
-    const providerPrompt = playScene ? correctedImageDirection(generationPrompt) : generationPrompt;
+    const providerPrompt = room ? peopleDirection(post.goal!.slice(scenePrefix.length), sceneCorrection(generationPrompt)) : playScene ? correctedImageDirection(generationPrompt) : generationPrompt;
     let compliance;
     try {
       const posts = await listSocialPosts();
@@ -208,13 +215,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
       formatVariantId: post.format_variant_id,
     });
     const invitationArtwork = isInvitationArtworkCategory(category);
-    const mode = invitationArtwork
+    const mode = invitationArtwork || room
       ? "generate"
       : resolveImageGenerationMode({
           mode: body.mode,
           sourceImageUrl: resolvedSourceImageUrl,
         });
-    const providerSourceImageUrl = invitationArtwork
+    const providerSourceImageUrl = invitationArtwork || room
       ? null
       : editFrame ?? resolvedSourceImageUrl;
 
@@ -260,8 +267,12 @@ export async function POST(req: NextRequest, context: RouteContext) {
       prompt: providerPrompt,
       sourceImageUrl: providerSourceImageUrl,
       mode,
-      aspectRatio: mediaFormat.replicateAspectRatio,
+      aspectRatio: room ? "16:9" : mediaFormat.replicateAspectRatio,
     });
+    if (room) {
+      result.generatedImageUrl = null;
+      if (normalizeProviderStatus(result.status) === "succeeded") result.status = "processing";
+    }
 
     const sourceAsset = resolvedSourceImageUrl
       ? await findOrCreateSocialPostSourceAsset({
@@ -299,6 +310,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
         createdBy: "image_director",
         metadata: {
           mode,
+          locked_room: room ? resolvedSourceImageUrl : null,
           source_image_url: providerSourceImageUrl,
           post_placement: post.post_placement,
           format_variant_id: mediaFormat.variantId,

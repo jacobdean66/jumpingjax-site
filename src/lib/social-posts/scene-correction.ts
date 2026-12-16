@@ -31,9 +31,15 @@ export function samePostFrame(url: string | null, id: string, supabaseUrl?: stri
 }
 
 // A reusable starting point for this venue's empty play-floor photograph.
-export const birthdayGroup = [
+const legacyGroup = [
   "Show exactly seven fictional children of similar age, fully clothed in distinct bright outfits and socks, with one supervising adult.",
   "Two children bounce gently behind the purple castle mesh. One slides feet first, seated on the left slide. Two wait beside it, clear of the landing. Two clap on the colorful mats. The adult watches from the side.",
   "Keep the real room, red ramp, yellow and black inflatable on the right, equipment, colors and mat pattern intact. Frame at child height in portrait, with most of the picture filled by play and very little bare ceiling or gray floor.",
   "Keep the party pennants high and the play area clear. Bright indoor light, crisp limbs, natural proportions, contact shadows and believable depth. No blur, duplicate people, extra limbs, floating feet, added signs or close-up faces.",
 ].join(" ");
+
+export const birthdayGroup = "Seven fictional kids in different bright shirts and socks. Two are mid-hop, three clap, and two cheer. One adult watches from the side.";
+
+export function roomNotes(notes: string) {
+  return notes.replace(legacyGroup, birthdayGroup);
+}

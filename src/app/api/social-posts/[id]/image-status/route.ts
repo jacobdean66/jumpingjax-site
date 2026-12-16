@@ -1,3 +1,6 @@
+import { isRoomPhoto } from "@/lib/social-posts/play-scene";
+import { venueImage } from "@/lib/social-posts/venue-render";
+import { fetchPeopleLayer, storeVenueAsset } from "@/lib/social-posts/social-media-storage";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminAccess } from "@/lib/admin/session";
@@ -71,6 +74,11 @@ export async function GET(req: NextRequest, context: RouteContext) {
       );
     }
 
+    const room = isRoomPhoto(post.source_image_url) || isRoomPhoto(post.original_image_url);
+    if (room && ["succeeded", "failed", "canceled"].includes(post.image_generation_status ?? "")) {
+      return NextResponse.json({ ok: true, status: post.image_generation_status, post,
+        error: post.error_message, generatedImageUrl: post.generated_image_url });
+    }
     if (!post.image_prediction_id) {
       const generatedImageUrl = post.generated_image_url;
       const status = post.image_generation_status;
@@ -97,14 +105,40 @@ export async function GET(req: NextRequest, context: RouteContext) {
     }
 
     const statusResult = await getImageGenerationStatus(post.image_prediction_id);
-    const normalizedStatus = normalizeProviderStatus(statusResult.status);
+    let normalizedStatus = normalizeProviderStatus(statusResult.status);
 
     let generatedImageUrl =
       statusResult.generatedImageUrl ?? post.generated_image_url;
     let generatedImageSourceUrl = post.generated_image_source_url;
     let storagePath: string | null = null;
 
-    if (
+      const asset = await findSocialPostAssetByPrediction({
+        socialPostId: id,
+        predictionId: post.image_prediction_id,
+        assetType: "image",
+      });
+      if (!asset) {
+        throw new Error("Generated image asset not found.");
+      }
+    if (room || asset.metadata?.locked_room) {
+      generatedImageUrl = null;
+      generatedImageSourceUrl = null;
+      if (normalizedStatus === "succeeded") {
+        try {
+          if (!room || !asset.metadata?.locked_room || asset.metadata.locked_room !== post.source_image_url ||
+              !statusResult.generatedImageUrl) throw new Error("Missing locked photo");
+          const layers = await venueImage(await fetchPeopleLayer(statusResult.generatedImageUrl));
+          const key = crypto.randomUUID();
+          await storeVenueAsset(id, key, "cast", layers.cast);
+          const saved = await storeVenueAsset(id, key, "locked", layers.image);
+          generatedImageUrl = saved.permanentUrl;
+          storagePath = saved.storagePath;
+        } catch {
+          normalizedStatus = "failed";
+          statusResult.error = "Could not isolate or save the group. The room is unchanged. Review the people instructions before trying again.";
+        }
+      }
+    } else if (
       normalizedStatus === "succeeded" &&
       generatedImageUrl &&
       !isSupabaseSocialMediaPublicUrl(generatedImageUrl)
@@ -126,14 +160,6 @@ export async function GET(req: NextRequest, context: RouteContext) {
       generatedImageSourceUrl !== post.generated_image_source_url ||
       statusResult.error
     ) {
-      const asset = await findSocialPostAssetByPrediction({
-        socialPostId: id,
-        predictionId: post.image_prediction_id,
-        assetType: "image",
-      });
-      if (!asset) {
-        throw new Error("Generated image asset not found.");
-      }
       await updateSocialPostAsset({
         socialPostId: id,
         assetId: asset.id,
