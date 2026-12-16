@@ -225,3 +225,20 @@ export function warnings(p: Project) {
   }
   return [...notes];
 }
+
+// Geometry for strokes and masks is local to the layer, in canvas units.
+export function resizeLayer(l: Layer, w: number, h: number): Partial<Layer> {
+  const scaleX = w / l.w, scaleY = h / l.h;
+  const scale = (points: number[][]) => points.map(([x, y]): [number, number] => [
+    Math.max(-3000, Math.min(3000, x * scaleX)),
+    Math.max(-3000, Math.min(3000, y * scaleY)),
+  ]);
+  return {
+    w, h,
+    ...(l.points && {points: scale(l.points)}),
+    ...(l.erasures && {erasures: l.erasures.map(e => ({
+      ...e, points: scale(e.points),
+      width: Math.min(160, Math.max(1, e.width * Math.sqrt(scaleX * scaleY))),
+    }))}),
+  };
+}

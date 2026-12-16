@@ -25,7 +25,7 @@ function asData(blob: Blob): Promise<string> {
 export async function renderBoard(board: HTMLElement) {
   const svg = board.querySelector("svg")!.cloneNode(true) as SVGSVGElement;
   svg
-    .querySelectorAll('[data-layer] > rect[fill="transparent"],[data-scale]')
+    .querySelectorAll('[data-layer] > rect[fill="transparent"],[data-scale],[data-grid]')
     .forEach((n) => n.remove());
   svg.setAttribute("width", "2400");
   svg.setAttribute("height", "1600");

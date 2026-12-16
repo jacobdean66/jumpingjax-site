@@ -67,6 +67,9 @@ function Item({
   const text = wording(card, l.text);
   const x = l.align === "middle" ? w / 2 : l.align === "end" ? w : 0;
   const sharp = l.sharp;
+  const light = l.brightness * 2 ** l.exposure;
+  const offset = (1 - l.contrast) / 2;
+  const adjusted = light !== 1 || l.contrast !== 1 || l.saturation !== 1 || l.blur > 0 || sharp > 0;
   const size = Math.max(
     6,
     Math.min(
@@ -139,9 +142,21 @@ function Item({
             ))}
           </mask>
         ) : null}
-        {sharp > 0 && (
-          <filter id={id + "s"}>
-            <feConvolveMatrix
+        {/* WebKit ignores CSS filter chains on SVG image nodes. Use one
+            SVG pipeline for the editor, saved invitation and raster exports. */}
+        {adjusted && (
+          <filter id={id + "s"} colorInterpolationFilters="sRGB">
+            {(light !== 1 || l.contrast !== 1) && (
+              <feComponentTransfer>
+                <feFuncR type="linear" slope={light * l.contrast} intercept={offset}/>
+                <feFuncG type="linear" slope={light * l.contrast} intercept={offset}/>
+                <feFuncB type="linear" slope={light * l.contrast} intercept={offset}/>
+              </feComponentTransfer>
+            )}
+            {l.saturation !== 1 && <feColorMatrix type="saturate" values={String(l.saturation)}/>}
+            {l.blur > 0 && <feGaussianBlur stdDeviation={l.blur}/>}
+            {sharp > 0 && <feConvolveMatrix
+              preserveAlpha="true"
               order="3"
               kernelMatrix={[
                 0,
@@ -154,7 +169,14 @@ function Item({
                 -sharp,
                 0,
               ].join(" ")}
-            />
+            />}
+          </filter>
+        )}
+        {l.shadow !== "none" && (
+          <filter id={id+"shadow"} x="-60%" y="-60%" width="220%" height="220%" colorInterpolationFilters="sRGB">
+            {l.shadow === "shadow"
+              ? <feDropShadow dx="3" dy="6" stdDeviation="6" floodColor="#000000" floodOpacity=".4"/>
+              : <feDropShadow dx="0" dy="0" stdDeviation="12" floodColor={l.fill}/>}
           </filter>
         )}
       </defs>
@@ -162,14 +184,7 @@ function Item({
         mask={l.erasures?.length ? "url(#" + id + "m)" : undefined}
         opacity={l.opacity}
         transform={l.flip ? "translate(" + w + " 0) scale(-1 1)" : undefined}
-        style={{
-          filter:
-            l.shadow === "none"
-              ? undefined
-              : l.shadow === "shadow"
-                ? "drop-shadow(3px 6px 6px #0006)"
-                : "drop-shadow(0 0 12px " + l.fill + ")",
-        }}
+        filter={l.shadow === "none" ? undefined : "url(#"+id+"shadow)"}
       >
         {l.kind === "text" ? (
           <text
@@ -177,7 +192,7 @@ function Item({
             x={l.curve ? undefined : x}
             y={l.curve ? undefined : h / 2}
             dominantBaseline="central"
-            textAnchor={l.curve ? "middle" : l.align}
+            textAnchor={l.align}
             fontFamily={l.font + ", sans-serif"}
             fontWeight={l.bold ? 800 : 400}
             fontStyle={l.italic ? "italic" : "normal"}
@@ -185,7 +200,7 @@ function Item({
             letterSpacing={l.spacing}
           >
             {l.curve ? (
-              <textPath href={"#" + id + "t"} startOffset="50%">
+              <textPath href={"#" + id + "t"} startOffset={l.align==="start"?"0%":l.align==="end"?"100%":"50%"}>
                 {text}
               </textPath>
             ) : (
@@ -193,14 +208,10 @@ function Item({
             )}
           </text>
         ) : l.kind === "ink" ? (
-          <path
-            d={path(l.points)}
-            stroke={fill}
-            strokeWidth={l.size}
-            fill="none"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <g fill="none" strokeLinecap="round" strokeLinejoin="round">
+            {l.outline>0 && <path d={path(l.points)} stroke={l.stroke} strokeWidth={l.size+2*l.outline}/>}
+            <path d={path(l.points)} stroke={fill} strokeWidth={l.size}/>
+          </g>
         ) : l.kind === "ellipse" ? (
           <ellipse {...paint} cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} />
         ) : l.kind === "star" ? (
@@ -219,7 +230,7 @@ function Item({
           <rect {...paint} width={w} height={h} rx={16} />
         ) : src ? (
           <g clipPath={"url(#" + id + "c)"}>
-            <g filter={sharp ? "url(#" + id + "s)" : undefined}>
+            <g filter={adjusted ? "url(#" + id + "s)" : undefined}>
               <image
                 data-main-photo={l.kind==="photo" && l.opacity>0 ? "true":undefined}
                 href={src}
@@ -228,9 +239,6 @@ function Item({
                 x={((1 - l.zoom) * w * (1 - l.panX)) / 2}
                 y={((1 - l.zoom) * h * (1 - l.panY)) / 2}
                 preserveAspectRatio={l.stretch ? "none" : l.cover ? "xMidYMid slice" : "xMidYMid meet"}
-                style={{
-                  filter: `brightness(${l.brightness * 2 ** l.exposure}) contrast(${l.contrast}) saturate(${l.saturation}) blur(${l.blur}px)`,
-                }}
               />
             </g>
           </g>
@@ -320,9 +328,9 @@ export function Artboard({
               {editing && selected === i && !l.locked && (
                 <circle
                   data-scale=""
-                  cx={l.w}
-                  cy={l.h}
-                  r="23"
+                  cx={l.x+l.w>=1180 ? l.w-26 : l.w}
+                  cy={l.y+l.h>=780 ? l.h-26 : l.h}
+                  r="29"
                   fill="#0068ed"
                   stroke="white"
                   strokeWidth="5"
@@ -333,6 +341,7 @@ export function Artboard({
         )}
         {grid && (
           <path
+            data-grid=""
             d="M600 0V800M0 400H1200"
             stroke="#0276b5"
             strokeWidth="3"

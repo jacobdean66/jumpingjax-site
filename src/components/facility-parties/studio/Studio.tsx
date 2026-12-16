@@ -5,6 +5,7 @@ import {DesignLibrary,library,type SavedDesign} from "./DesignLibrary";
 import { useRouter } from "next/navigation";
 import {
   fitPictureToCard,
+  resizeLayer,
   fonts,
   studioSchema,
   starter,
@@ -34,7 +35,7 @@ type Props = PartyInvitationCardProps & {
   onSaved?: () => void;
   onReference?: (value: {path:string;label:string}) => void;
 };
-type Frame = { p: Project; picture?: ThemeDesign };
+type Frame = { p: Project; picture?: ThemeDesign; selected?: number };
 type Point = [number, number];
 const clamp = (v: number, min: number, max: number) =>
   Math.max(min, Math.min(v, max));
@@ -132,10 +133,21 @@ export default function Studio(props: Props) {
     },800);
     return ()=>clearTimeout(timer);
   },[p,picture,props.bookingId,at,history.length]);
-  function commit(next: Project, pic = picture) {
+  // One pointer drag is one undo step, regardless of how many input events fire.
+  const sliding = useRef<{element: HTMLInputElement; changed: boolean} | null>(null);
+  function revisit(position: number) {
+    const frame = history[position];
+    if (!frame) return;
+    sliding.current = null;
+    select(frame.selected ?? (frame.p.layers[index] ? index : -1));
+    go(position);
+    say("");
+  }
+  function commit(next: Project, pic = picture, selected = index) {
     const stack = [
-      ...history.slice(Math.max(0, at - 38), at + 1),
-      { p: next, picture: pic },
+      ...history.slice(Math.max(0, at - 38), at),
+      { ...history[at], selected: index },
+      { p: next, picture: pic, selected },
     ];
     setHistory(stack);
     go(stack.length - 1);
@@ -144,7 +156,11 @@ export default function Studio(props: Props) {
   function replace(i: number, update: Partial<Layer>) {
     return {
       ...p,
-      layers: p.layers.map((a, j) => (j === i ? { ...a, ...update } : a)),
+      layers: p.layers.map((a, j) => {
+        if (j !== i) return a;
+        const resized = update.w || update.h ? resizeLayer(a, update.w ?? a.w, update.h ?? a.h) : {};
+        return { ...a, ...resized, ...update };
+      }),
     };
   }
   function patch(update: Partial<Layer>) {
@@ -152,19 +168,19 @@ export default function Studio(props: Props) {
   }
   function add(item: Layer) {
     if (p.layers.length >= 80) return say("80 layers reached.");
-    commit({ ...p, layers: [...p.layers, item] });
+    commit({ ...p, layers: [...p.layers, item] }, picture, p.layers.length);
     select(p.layers.length);
     setTool("Select");
   }
   function fitPicture(saveInk: boolean) {
-    commit(fitPictureToCard(p, index, saveInk));
+    commit(fitPictureToCard(p, index, saveInk), picture, 0);
     select(0);
   }
   function move(to: number) {
     const layers = p.layers.slice();
     layers.splice(index, 1);
     layers.splice(to, 0, l);
-    commit({ ...p, layers });
+    commit({ ...p, layers }, picture, to);
     select(to);
   }
   function choose(t: string) {
@@ -256,7 +272,7 @@ export default function Studio(props: Props) {
       if (i < 0) layers.push(layer("photo", { x: 730, y: 60, w: 410, h: 410 }));
       else
         layers[i] = { ...layers[i], hidden: false, erasures: [], opacity: 1 };
-      commit({ ...p, layers }, d);
+      commit({ ...p, layers }, d, i < 0 ? layers.length - 1 : i);
       select(i < 0 ? layers.length - 1 : i);
       setTool("Select");
     }
@@ -391,16 +407,17 @@ export default function Studio(props: Props) {
             latest = { ...p, layers: [...p.layers, stroke] };
           }
         } else if (g.scale) {
-          const w = clamp(round(item.w + dx), 10, 2400),
-            h = clamp(round(item.h + dy), 10, 1600);
+          // Project the pointer movement onto the rotated layer axes.
+          const angle = item.rotation * Math.PI / 180;
+          const c = Math.cos(angle), s = Math.sin(angle);
+          const w = clamp(round(item.w + dx*c + dy*s), 10, 2400);
+          const h = clamp(round(item.h - dx*s + dy*c), 10, 1600);
+          const dw = (w-item.w)/2, dh = (h-item.h)/2;
           latest = replace(i, {
-            w,
-            h,
+            w, h,
+            x: clamp(item.x + dw*(c-1) - dh*s,-1200,1200),
+            y: clamp(item.y + dw*s + dh*(c-1),-800,800),
             size: clamp((item.size * h) / item.h, 8, 320),
-            points: item.points?.map(([u, v]) => [
-              (u * w) / item.w,
-              (v * h) / item.h,
-            ]),
           });
         } else
           latest = replace(i, {
@@ -417,8 +434,8 @@ export default function Studio(props: Props) {
       svg.onpointerup = null;
       svg.onpointercancel = null;
       gesture.current = null;
-      if (latest !== p && ev.type !== "pointercancel") {
-        commit(latest);
+      if (!g.pinch && latest !== p && ev.type !== "pointercancel") {
+        commit(latest, picture, draw && !erase ? p.layers.length : i);
         if (draw && !erase) select(p.layers.length);
       } else setHistory(history);
     }
@@ -453,7 +470,24 @@ export default function Studio(props: Props) {
           max={max}
           step={step}
           value={Number(l[key])}
-          onChange={(e) => patch({ [key]: Number(e.target.value) })}
+          aria-label={title}
+          disabled={(key==="panX" || key==="panY") && l.zoom===1}
+          onPointerDown={(e) => {
+            sliding.current = {element:e.currentTarget,changed:false};
+          }}
+          onPointerUp={() => { sliding.current = null; }}
+          onPointerCancel={() => { sliding.current = null; }}
+          onBlur={() => { sliding.current = null; }}
+          onChange={(e) => {
+            const next = replace(index,{[key]:Number(e.target.value)});
+            const drag = sliding.current;
+            if (drag?.element === e.currentTarget && drag.changed) {
+              setHistory(history.map((frame,i)=>i===at?{...frame,p:next}:frame));
+            } else {
+              if (drag?.element === e.currentTarget) drag.changed=true;
+              commit(next);
+            }
+          }}
         />
       </label>
     );
@@ -539,7 +573,7 @@ export default function Studio(props: Props) {
           <button
             disabled={p.layers.length === 1}
             onClick={() => {
-              commit({ ...p, layers: p.layers.filter((_, i) => i !== index) });
+              commit({ ...p, layers: p.layers.filter((_, i) => i !== index) }, picture, -1);
               select(-1);
             }}
           >
@@ -593,9 +627,9 @@ export default function Studio(props: Props) {
           )}
           {["photo", "logo", "image"].includes(l.kind) ? (
             <>
-              <button onClick={() => choose("Pictures")}>
+              {l.kind !== "logo" && <button onClick={() => choose("Pictures")}>
                 Add or replace picture
-              </button>
+              </button>}
               <button
                 aria-pressed={l.stretch}
                 onClick={() => patch({ stretch: !l.stretch })}
@@ -603,6 +637,7 @@ export default function Studio(props: Props) {
                 Stretch to fit
               </button>
               {slider("zoom", "Crop / zoom", 1, 5, 0.05)}
+              {l.zoom===1 && <p>Increase Crop / zoom above 1 to pan the picture.</p>}
               {slider("panX", "Pan across", -1, 1, 0.02)}
               {slider("panY", "Pan vertically", -1, 1, 0.02)}
               {src && (
@@ -658,6 +693,7 @@ export default function Studio(props: Props) {
             </>
           ) : (
             <>
+              {l.kind === "ink" && slider("size", "Stroke width", 8, 320)}
               {pick("Fill", l.fill, (fill) => patch({ fill }))}
               {pick("Gradient", l.end ?? l.fill, (end) => patch({ end }))}
               {l.end && (
@@ -698,11 +734,11 @@ export default function Studio(props: Props) {
           ))}
           {slider("opacity", "Opacity", 0, 1, 0.01)}
           {slider("rotation", "Rotate", -180, 180)}
-          <button onClick={() => patch({ flip: !l.flip })}>Flip</button>
+          <button aria-pressed={l.flip} onClick={() => patch({ flip: !l.flip })}>Flip</button>
           <button onClick={() => patch({ x: 600 - l.w / 2 })}>Center X</button>
           <button onClick={() => patch({ y: 400 - l.h / 2 })}>Center Y</button>
-          <button onClick={() => move(p.layers.length - 1)}>To front</button>
-          <button onClick={() => move(0)}>To back</button>
+          <button disabled={index===p.layers.length-1} onClick={() => move(p.layers.length - 1)}>To front</button>
+          <button disabled={index===0} onClick={() => move(0)}>To back</button>
           {slider("x", "X", -1200, 1200)}
           {slider("y", "Y", -800, 800)}
           {slider("w", "Width", 4, 2400)}
@@ -876,7 +912,7 @@ export default function Studio(props: Props) {
                   const layers = p.layers.slice();
                   layers.splice(i, 1);
                   layers.splice(i + 1, 0, item);
-                  commit({ ...p, layers });
+                  commit({ ...p, layers }, picture, i + 1);
                   select(i + 1);
                 }}
               >
@@ -889,7 +925,7 @@ export default function Studio(props: Props) {
                   const layers = p.layers.slice();
                   layers.splice(i, 1);
                   layers.splice(i - 1, 0, item);
-                  commit({ ...p, layers });
+                  commit({ ...p, layers }, picture, i - 1);
                   select(i - 1);
                 }}
               >
@@ -898,7 +934,7 @@ export default function Studio(props: Props) {
             </div>
           ))
           .reverse()}
-        <button onClick={() => choose("Select")}>Edit selected layer</button>
+        <button disabled={!l} onClick={() => choose("Select")}>Edit selected layer</button>
         {p.layers.filter((a) => !a.hidden && !a.locked).length >= 3 && (
           <button
             onClick={() => {
@@ -938,7 +974,7 @@ export default function Studio(props: Props) {
             style={{ background: bg, color: i === 3 ? "white" : "#15234b" }}
             key={title}
             onClick={() => {
-              commit(starter(i));
+              commit(starter(i), picture, 4);
               select(4);
             }}
           >
@@ -980,7 +1016,7 @@ export default function Studio(props: Props) {
               onClick={() =>
                 run(async () => {
                   commit(
-                    studioSchema.parse(JSON.parse(localStorage.getItem(key)!)),
+                    studioSchema.parse(JSON.parse(localStorage.getItem(key)!)), picture, -1,
                   );
                   select(-1);
                 })
@@ -1004,7 +1040,7 @@ export default function Studio(props: Props) {
         <details>
           <summary>Version history</summary>
           {history.map((_, i) => (
-            <button aria-pressed={at === i} key={i} onClick={() => go(i)}>
+            <button aria-pressed={at === i} key={i} onClick={() => revisit(i)}>
               Version {i + 1}
             </button>
           ))}
@@ -1064,6 +1100,7 @@ export default function Studio(props: Props) {
             accept=".json"
             onChange={(e) => {
               const file = e.target.files?.[0];
+              e.target.value = "";
               if (file)
                 void run(async () => {
                   if (file.size > 120000) throw Error("File too large.");
@@ -1071,7 +1108,7 @@ export default function Studio(props: Props) {
                     JSON.parse(await file.text()),
                   );
                   if (!parsed.success) throw Error("Invalid project.");
-                  commit(parsed.data);
+                  commit(parsed.data, picture, -1);
                   select(-1);
                 });
             }}
@@ -1093,7 +1130,7 @@ export default function Studio(props: Props) {
         Open invitation designer
       </button>
       <DesignLibrary remix={props.onRemix} booking={props.bookingId} open={item=>{
-        if(item.studio){commit(item.studio,item.picture??picture);select(-1);setTool("Select");}
+        if(item.studio){commit(item.studio,item.picture??picture,-1);select(-1);setTool("Select");}
         else if(item.picture)applyPhoto(item.picture);
         if(item.picture)label(item.picture.sourceText);
         show(false);modal.current?.showModal();
@@ -1116,19 +1153,19 @@ export default function Studio(props: Props) {
             !(e.target instanceof HTMLInputElement)
           ) {
             e.preventDefault();
-            go(clamp(at + (e.shiftKey ? 1 : -1), 0, history.length - 1));
+            revisit(clamp(at + (e.shiftKey ? 1 : -1), 0, history.length - 1));
           }
         }}
       >
         <fieldset disabled={busy}>
           <header>
             <strong>Invitation designer</strong>
-            <button disabled={!at} onClick={() => go(at - 1)}>
+            <button disabled={!at} onClick={() => revisit(at - 1)}>
               Undo
             </button>
             <button
               disabled={at >= history.length - 1}
-              onClick={() => go(at + 1)}
+              onClick={() => revisit(at + 1)}
             >
               Redo
             </button>
@@ -1194,16 +1231,16 @@ export default function Studio(props: Props) {
                 </div>
               </div>
               <footer>
-                <button onClick={() => magnify(Math.max(1, zoom - 0.25))}>
+                <button disabled={zoom<=1} onClick={() => magnify(Math.max(1, zoom - 0.25))}>
                   −
                 </button>
                 <button onClick={() => magnify(1)}>
                   {Math.round(zoom * 100)}%
                 </button>
-                <button onClick={() => magnify(Math.min(3, zoom + 0.25))}>
+                <button disabled={zoom>=3} onClick={() => magnify(Math.min(3, zoom + 0.25))}>
                   +
                 </button>
-                <button aria-pressed={grid} onClick={() => snap(!grid)}>
+                <button disabled={preview} aria-pressed={grid} onClick={() => snap(!grid)}>
                   Snap
                 </button>
                 {!preview && <button type="button" aria-pressed={tool==="Agent"} onClick={()=>choose("Agent")}>Agent</button>}
