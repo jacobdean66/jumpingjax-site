@@ -740,3 +740,9 @@
   .social-posts-theme .sp-scene .sp-frame { height: 19svh; }
 }
 .social-posts-theme .sp-scene:has(#scene-notes:focus) video[controls] { max-height: 12svh; }
+
+.social-posts-theme .sp-scene button:has(img[alt="Cartoon group"]) img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

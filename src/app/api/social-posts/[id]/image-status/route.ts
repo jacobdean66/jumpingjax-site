@@ -1,7 +1,8 @@
+import { studio } from "@/lib/social-posts/party-cast";
 import { readStyle } from "@/lib/social-posts/scene-ideas";
 import { sceneCorrection } from "@/lib/social-posts/scene-correction";
 import { isRoomPhoto } from "@/lib/social-posts/play-scene";
-import { venueImage } from "@/lib/social-posts/venue-render";
+import { venueImage, venuePlate, partyFrame } from "@/lib/social-posts/venue-render";
 import { fetchPeopleLayer, storeVenueAsset } from "@/lib/social-posts/social-media-storage";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
@@ -106,7 +107,9 @@ export async function GET(req: NextRequest, context: RouteContext) {
       });
     }
 
-    const statusResult = await getImageGenerationStatus(post.image_prediction_id);
+    const local = room && post.image_generation_provider === studio;
+    const statusResult = local ? { status: "succeeded", generatedImageUrl: null, predictionId: post.image_prediction_id,
+      error: null as string | null, provider: studio, model: studio } : await getImageGenerationStatus(post.image_prediction_id);
     let normalizedStatus = normalizeProviderStatus(statusResult.status);
 
     let generatedImageUrl =
@@ -127,17 +130,26 @@ export async function GET(req: NextRequest, context: RouteContext) {
       generatedImageSourceUrl = null;
       if (normalizedStatus === "succeeded") {
         try {
-          if (!room || !asset.metadata?.locked_room || asset.metadata.locked_room !== post.source_image_url ||
-              !statusResult.generatedImageUrl) throw new Error("Missing locked photo");
-          const layers = await venueImage(await fetchPeopleLayer(statusResult.generatedImageUrl), readStyle(sceneCorrection(post.image_generation_prompt)).cartoon);
+          if (!room || !asset.metadata?.locked_room || asset.metadata.locked_room !== post.source_image_url) {
+            throw new Error("Missing locked photo");
+          }
           const key = crypto.randomUUID();
-          await storeVenueAsset(id, key, "cast", layers.cast);
-          const saved = await storeVenueAsset(id, key, "locked", layers.image);
+          const style = readStyle(sceneCorrection(post.image_generation_prompt));
+          let image: Buffer;
+          if (local && style.cartoon) {
+            image = await partyFrame(await venuePlate(1080),1080,style.notes).png().toBuffer();
+          } else {
+            if (!statusResult.generatedImageUrl) throw new Error("Missing foreground");
+            const layers = await venueImage(await fetchPeopleLayer(statusResult.generatedImageUrl), style.cartoon);
+            await storeVenueAsset(id, key, "cast", layers.cast);
+            image = layers.image;
+          }
+          const saved = await storeVenueAsset(id, key, "locked", image);
           generatedImageUrl = saved.permanentUrl;
           storagePath = saved.storagePath;
         } catch {
           normalizedStatus = "failed";
-          statusResult.error = "Could not isolate or save the group. The room is unchanged. Review the people instructions before trying again.";
+          statusResult.error = local ? "Cartoon could not be saved. Your preview is still available. Retry for free." : "Could not isolate or save the group. The room is unchanged. Review the people instructions before trying again.";
         }
       }
     } else if (

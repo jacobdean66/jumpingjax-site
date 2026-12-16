@@ -1,3 +1,4 @@
+import { partyCast } from "./party-cast";
 import sharp from "sharp";
 import { join } from "node:path";
 import { facilityPhoto } from "./play-scene";
@@ -68,4 +69,8 @@ export async function venueImage(bytes: Buffer, cartoon = false) {
   const plate = await sharp(await venuePlate(1080)).removeAlpha().raw().toBuffer();
   const image = await sharp(overlayPeople(plate,1080,rgb,cartoon), { raw:{width:1080,height:1920,channels:3} }).png().toBuffer();
   return { image, cast };
+}
+
+export function partyFrame(plate: Buffer, width: number, notes: string, time = 0) {
+  return sharp(plate).composite([{ input: Buffer.from(partyCast(notes,time,width)), gravity:"center" }]);
 }
