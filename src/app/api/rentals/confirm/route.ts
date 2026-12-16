@@ -222,7 +222,7 @@ async function loadRentalItems(
 ) {
   const { data: rentalItemRows } = await supabase
     .from("booking_rental_items")
-    .select("rental_item, rental_name")
+    .select("rental_item, rental_name, quantity, unit_price")
     .eq("booking_id", id);
 
   return rentalItemRows && rentalItemRows.length > 0

@@ -23,6 +23,7 @@ export const RENTAL_PRICES_INCLUDE_TAX = true;
 
 export type RentalLineInput = {
   quantity?: number;
+  unit_price?: number | null;
   rental_item?: string;
   rental_name?: string;
   starting_price?: number;
@@ -342,6 +343,11 @@ export function buildRentalListWithPrices(
           ? foamDurationLabel.trim()
           : null;
       const displayName = foamLabel ? `${name} — ${foamLabel}` : name;
+      // Post-booking communications must retain the booked rate even if the catalog changes.
+      if (typeof item.unit_price === "number" && Number.isFinite(item.unit_price)) {
+        const saved = Math.round(item.unit_price * 100) * (item.quantity ?? 1) / 100;
+        return `- ${displayName} (estimated ${formatUsd(saved)})`;
+      }
       if (startingPrice == null) {
         return `- ${displayName}`;
       }

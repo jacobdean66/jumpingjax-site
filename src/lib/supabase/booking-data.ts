@@ -175,7 +175,9 @@ export async function insertPendingBooking(
         return {
           ok: false,
           code: "conflict",
-          message: formatRentalUnavailableMessage(
+          message: typeof error.details === "string" && /^[a-z0-9-]+ has [0-9]+ left$/.test(error.details)
+            ? error.details + ". Review your quantities or choose another date. Nothing was reserved."
+            : formatRentalUnavailableMessage(
             input.rental_items.map((item) => item.rental_name?.trim() || item.rental_item),
           ),
         };

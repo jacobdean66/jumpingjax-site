@@ -104,6 +104,14 @@ async function buildRentalInvoice(bookingId: string): Promise<BookingInvoice | n
     ? items
     : [{ rental_item: String(data.rental_item), rental_name: data.rental_name as string | null }, ...items];
   const dayCharges = (data.rental_day_charges ?? []) as RentalDayCharge[];
+  const baseSubtotal = money(data.subtotal) - rentalExtraTotal(dayCharges);
+  // Keep the offer separate from unit rates. Never distribute a promotional
+  // discount over accessories that were not eligible for it.
+  const quotedSubtotal = items.length && items.length === effectiveItems.length &&
+    items.every(line => line.unit_price != null && Number.isFinite(line.unit_price))
+    ? money(items.reduce((sum,line) => sum + Number(line.unit_price) * (line.quantity ?? 1),0))
+    : baseSubtotal;
+  const discount = Math.max(0, money(quotedSubtotal - baseSubtotal));
   const eventDate = String(data.event_date).slice(0, 10);
   const eventTime = clean(data.event_start_time);
   const deliveryWindow = clean(data.requested_delivery_window) || clean(data.delivery_time);
@@ -135,11 +143,11 @@ async function buildRentalInvoice(bookingId: string): Promise<BookingInvoice | n
       duration: clean(data.duration) || "One Day",
       foamDuration: clean(data.foam_duration),
       spanDays: data.rental_day_charges === null ? Math.max(1, money(data.span_days) || 1) : 1,
-      storedSubtotal: money(data.subtotal) - rentalExtraTotal(dayCharges),
+      storedSubtotal: money(baseSubtotal + discount),
     }), ...dayCharges.map(day => ({ id: `rental-extra-day-${day.day}`,
       description: `Day ${day.day} (${rentalDatePlusDays(eventDate, day.day - 1)}) — ${day.choice}`, quantity: 1, unitPrice: day.amount }))],
     deliveryFee: data.total != null && data.subtotal != null ? Math.max(0, money(Number(data.total) - Number(data.subtotal))) : money(data.delivery_fee),
-    discount: 0,
+    discount,
     tax: 0,
     paymentsReceived: sumBookingPaymentCents((await loadBookingPaymentMap("rental", [bookingId])).get(bookingId) ?? []) / 100,
     notes: clean(data.setup_notes),
