@@ -1,3 +1,5 @@
+import { playSources } from "@/lib/social-posts/play-sources";
+import { persistSocialMediaFromRemoteUrl } from "@/lib/social-posts/social-media-storage";
 import { studio } from "@/lib/social-posts/party-cast";
 import { readStyle, gameDayProvider, isGameDay } from "@/lib/social-posts/scene-ideas";
 import { correctedImageDirection, samePostFrame, sceneCorrection } from "@/lib/social-posts/scene-correction";
@@ -56,6 +58,7 @@ type RouteContext = {
 };
 
 type GenerateImageRequest = {
+  catalogOnly?: boolean;
   token?: string;
   finalImagePrompt?: string;
   editFrame?: string;
@@ -173,6 +176,11 @@ export async function POST(req: NextRequest, context: RouteContext) {
       (!room || !playScene || body.editFrame !== undefined)) {
       return NextResponse.json({ error: "Use Play scene with the original indoor photo. Facility backgrounds cannot be regenerated." }, { status: 409 });
     }
+    const catalogOnly = body.catalogOnly === true;
+    if (catalogOnly && (auth.role !== "owner" || !playScene || room || body.editFrame !== undefined ||
+      !playSources().some(item => item.category !== "facility" && item.url === resolvedSourceImageUrl))) {
+      return NextResponse.json({error:"Select a current rental catalog photo and review it as owner."},{status:409});
+    }
     const editFrame = body.editFrame;
     if (editFrame !== undefined && (!playScene || !sceneCorrection(generationPrompt) ||
       post.image_generation_status !== "succeeded" || !editFrame || editFrame !== post.generated_image_url ||
@@ -232,7 +240,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       prompt: generationPrompt,
       preset,
       mode,
-      assetId: editFrame ?? assetResolved.asset?.url ?? null,
+      assetId: catalogOnly ? "catalog-still:" + resolvedSourceImageUrl : editFrame ?? assetResolved.asset?.url ?? null,
       aspectRatio: mediaFormat.aspectRatio,
     });
     const idempotencyKey = normalizeIdempotencyKey(
@@ -267,7 +275,12 @@ export async function POST(req: NextRequest, context: RouteContext) {
 
     const style = readStyle(sceneCorrection(generationPrompt));
     const local = room && (style.cartoon ? studio : isGameDay(style.notes) ? gameDayProvider : null);
-    const result = local ? {
+    const result = catalogOnly ? {
+      provider:"catalog-still", model:"catalog-still", predictionId:"catalog-still-"+crypto.randomUUID(),
+      status:"succeeded", generatedImageUrl:(await persistSocialMediaFromRemoteUrl({
+        postId:id,remoteUrl:resolvedSourceImageUrl!,kind:"image"
+      })).permanentUrl,
+    } : local ? {
       provider: local, model: local, predictionId: local + "-" + crypto.randomUUID(),
       status: "processing", generatedImageUrl: null,
     } : await startImageGeneration({
