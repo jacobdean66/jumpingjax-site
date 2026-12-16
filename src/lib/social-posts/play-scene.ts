@@ -48,7 +48,7 @@ export function buildPlayScene(source: SceneSource, theme: string, promotion: st
   const motion = indoor ? peopleDirection(theme, corrections, true) : [
     readStyle(corrections).cartoon ? "Animate in an original cartoon style. Keep ink outlines and cel shading consistent. Show clear anticipation, action, and a playful follow-through." : "",
     "Animate this approved " + theme.trim() + " scene in a single five-second vertical shot.",
-    corrections ? "Maintain the exact number and appearance of the people in the approved frame. Animate their safe play according to these already-applied scene notes, without adding anyone during the shot: " + corrections : action,
+    readStyle(corrections).notes ? "Maintain the exact number and appearance of the people in the approved frame. Animate their safe play according to these already-applied scene notes, without adding anyone during the shot: " + corrections : action,
     "Hold the camera steady. End on the reaction.",
     "Keep the same fully clothed children, supervising adult, decorations and exact equipment throughout. Natural gravity and contact, no flips, collisions, face close-ups, new people, text or cuts.",
   ].join(" ");

@@ -1,6 +1,6 @@
 "use client";
 
-import { sceneIdeas, readStyle, styleNotes, cartoonTag } from "@/lib/social-posts/scene-ideas";
+import { sceneIdeas, readStyle, styleNotes, cartoonTag, locationTag } from "@/lib/social-posts/scene-ideas";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { birthdayGroup, roomNotes, reviseScenePrompt, sceneCorrection, correctionLimit } from "@/lib/social-posts/scene-correction";
@@ -9,11 +9,11 @@ import type { SocialPost } from "@/lib/social-posts/social-post-data";
 
 type Job = { kind: "image" | "video"; id: string };
 type Props = {
-  month: number; post: SocialPost; token: string; motion: string; pendingVideo: string | null;
+  videoFailed: boolean; month: number; post: SocialPost; token: string; motion: string; pendingVideo: string | null;
   canEditFrame: boolean; lastVideoId: string | null; blocked: string | null; owner: boolean;
 };
 
-export default function PlaySceneRender({ month, post, token, motion, canEditFrame, pendingVideo, lastVideoId, blocked, owner }: Props) {
+export default function PlaySceneRender({ videoFailed, month, post, token, motion, canEditFrame, pendingVideo, lastVideoId, blocked, owner }: Props) {
   const router = useRouter();
   const base = "/api/social-posts/" + post.id;
   const [job, setJob] = useState<Job | null>(() => {
@@ -35,7 +35,7 @@ export default function PlaySceneRender({ month, post, token, motion, canEditFra
   const [cartoon, setCartoon] = useState(post.media_url ? true : saved.cartoon);
   const ideas = sceneIdeas(room, month);
   const [notes, setNotes] = useState(savedNotes);
-  const [useFrame, setUseFrame] = useState(canEditFrame && savedNotes !== birthdayGroup);
+  const [useFrame, setUseFrame] = useState(canEditFrame && !savedNotes.startsWith(locationTag) && saved.cartoon === readStyle(sceneCorrection(post.image_generation_prompt)).cartoon);
   const party = room && post.campaign_id === "birthday-parties";
   const dirty = notes.trim() !== savedNotes || cartoon !== saved.cartoon;
   const instructions = styleNotes(notes, cartoon);
@@ -223,6 +223,7 @@ export default function PlaySceneRender({ month, post, token, motion, canEditFra
         </>}
       </>}
     </>}
+    {videoFailed && !job && !error && approved && !stale && <p role="alert">Last video failed. No new clip was saved. Review your image before retrying.</p>}
     {blocked && <p role="alert">{blocked}</p>}
     {error && <p role="alert">{error}</p>}
     {!job && progress && <p role="status" className="font-bold">{progress}</p>}

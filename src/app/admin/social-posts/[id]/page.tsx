@@ -51,7 +51,7 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
           {back}
           <h1 className="min-w-0 flex-1 truncate font-bold" title={post.title ?? ""}>{post.title}</h1>
         </div>
-        <PlaySceneRender month={Number(new Intl.DateTimeFormat("en-US", { month: "numeric", timeZone: "America/New_York" }).format(new Date()))} key={post.updated_at + pendingVideo + lastVideo?.generation_status} lastVideoId={lastVideo?.id ?? null} post={post} token={token} motion={scene.motion}
+        <PlaySceneRender videoFailed={lastVideo?.generation_status === "failed"} month={Number(new Intl.DateTimeFormat("en-US", { month: "numeric", timeZone: "America/New_York" }).format(new Date()))} key={post.updated_at + pendingVideo + lastVideo?.generation_status} lastVideoId={lastVideo?.id ?? null} post={post} token={token} motion={scene.motion}
         canEditFrame={samePostFrame(post.generated_image_url, id, process.env.NEXT_PUBLIC_SUPABASE_URL)} owner={auth.role === "owner"} blocked={blocked} pendingVideo={pendingVideo} />
         <details className="border-b border-slate-700">
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Caption, scheduling and post settings</summary>

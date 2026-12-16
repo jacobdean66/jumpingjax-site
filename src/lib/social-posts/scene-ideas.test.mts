@@ -31,3 +31,11 @@ test("five seasonal ideas per scene, no location changes for the venue, style su
     }
   }
 });
+
+test("selecting cartoon alone preserves the inflatable-specific activity", () => {
+  const source = playSources().find(s=>s.category==="water-slides")!;
+  const notes = styleNotes("",true);
+  const draft = buildPlayScene(source,"Summer","",notes);
+  assert.match(correctedImageDirection(reviseScenePrompt(draft.prompt,notes)),/feet first/);
+  assert.match(draft.motion,/feet first/);
+});

@@ -18,6 +18,7 @@ export function correctedImageDirection(prompt: string) {
   if (!sceneCorrection(prompt)) return prompt;
   const { cartoon, notes } = readStyle(sceneCorrection(prompt));
   let direction = cartoon ? prompt.replace("realistic vertical commercial photograph", "vertical original cel-shaded cartoon illustration with bold outlines and vivid flat colors") : prompt;
+  if (!notes) return direction;
   if (notes.startsWith(locationTag)) {
     direction = direction.replace("Set the pictured inflatable on a level grassy lawn in daylight.", "Use the rental setting below.")
       .replace(/Theme for background decorations only: .*?No added text/, "No added text");
