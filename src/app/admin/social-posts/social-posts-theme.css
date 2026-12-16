@@ -703,3 +703,13 @@
     overflow-wrap: anywhere;
   }
 }
+
+.social-posts-theme .sp-scene {
+  padding: 0 .75rem max(.5rem, env(safe-area-inset-bottom));
+}
+.social-posts-theme .sp-scene > .sp-container { max-width: 48rem; }
+.social-posts-theme .sp-frame { height: clamp(112px, 28svh, 320px); }
+@media (max-width: 767px) {
+  .social-posts-theme .sp-scene:has(#scene-notes:focus) .sp-frame { height: 12svh; }
+  .social-posts-theme .sp-scene #scene-notes:focus { min-height: 7rem; }
+}

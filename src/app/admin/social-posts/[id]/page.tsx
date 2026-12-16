@@ -41,13 +41,27 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
     checks.find(c => c.decision !== "allow")?.summary ?? null;
   const marketingMemory = replayMarketingMemory({ posts, campaigns: SOCIAL_CAMPAIGNS });
 
+  const header = <SocialPostsPageHeader title={post.title ?? "Untitled Social Post"} query={query.slice(1)} singleLineTitle />;
+  const editor = <SocialPostsAdminClient sceneMode={!!scene} posts={[post]} token={token} sourceImages={SOCIAL_SOURCE_IMAGES} marketingMemory={marketingMemory} agentUiProtection={agentUiProtection} ownerMode={auth.role === "owner"} detailMode />;
+  const back = <Link href={`/admin/social-posts${query}`} className="inline-flex min-h-11 items-center font-bold text-sky-300">← Drafts</Link>;
   return (
-    <main className="sp-page"><section className="sp-container">
-      <SocialPostsPageHeader title={post.title ?? "Untitled Social Post"} description="Complete editor, generation controls, approval, and scheduling for this post only." query={query.slice(1)} singleLineTitle />
-      <Link href={`/admin/social-posts${query}`} className="mt-4 inline-flex text-sm font-black text-violet-700 hover:text-violet-900">← Back to draft cards</Link>
-      {scene && <PlaySceneRender key={post.updated_at + pendingVideo + lastVideo?.generation_status} lastVideoId={lastVideo?.id ?? null} post={post} token={token} motion={scene.motion}
-        canEditFrame={samePostFrame(post.generated_image_url, id, process.env.NEXT_PUBLIC_SUPABASE_URL)} owner={auth.role === "owner"} blocked={blocked} pendingVideo={pendingVideo} />}
-      <SocialPostsAdminClient sceneMode={!!scene} posts={[post]} token={token} sourceImages={SOCIAL_SOURCE_IMAGES} marketingMemory={marketingMemory} agentUiProtection={agentUiProtection} ownerMode={auth.role === "owner"} detailMode />
+    <main className={scene ? "sp-page sp-scene" : "sp-page"}><section className="sp-container">
+      {scene ? <>
+        <div className="flex min-w-0 items-center gap-3 text-sm">
+          {back}
+          <h1 className="min-w-0 flex-1 truncate font-bold" title={post.title ?? ""}>{post.title}</h1>
+        </div>
+        <PlaySceneRender key={post.updated_at + pendingVideo + lastVideo?.generation_status} lastVideoId={lastVideo?.id ?? null} post={post} token={token} motion={scene.motion}
+        canEditFrame={samePostFrame(post.generated_image_url, id, process.env.NEXT_PUBLIC_SUPABASE_URL)} owner={auth.role === "owner"} blocked={blocked} pendingVideo={pendingVideo} />
+        <details open={!!post.media_url} className="border-b border-slate-700">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Caption, scheduling and post settings</summary>
+          {editor}
+        </details>
+        <details>
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Dashboard navigation</summary>
+          {header}
+        </details>
+      </> : <>{header}{back}{editor}</>}
     </section></main>
   );
 }
