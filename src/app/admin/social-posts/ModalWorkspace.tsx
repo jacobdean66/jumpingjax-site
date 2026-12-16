@@ -21,6 +21,7 @@ export async function ModalStatus() {
         )
         .single(),
     ]);
+    if (!control) throw new Error("Missing video controls");
     const fresh = health && Date.now() - Date.parse(health.checked_at) < 660000;
     const holds = control?.cycle_start
       ? await db
@@ -29,17 +30,15 @@ export async function ModalStatus() {
           .gte("created_at", control.cycle_start)
           .throwOnError()
       : { data: [] };
-    const budget =
-      control &&
-      videoBudget(
-        control,
-        holds.data.map((h) => h.reserve),
-      );
+    const budget = videoBudget(
+      control,
+      holds.data.map((h) => h.reserve),
+    );
     const available =
       fresh &&
       health.connected &&
       health.deployed > 0 &&
-      budget?.engines.length > 0;
+      budget.engines.length > 0;
     return (
       <aside
         aria-label="Modal workspace status"
@@ -57,7 +56,7 @@ export async function ModalStatus() {
             {available ? "Renderer online" : "Rendering locked"}
           </span>
         </div>
-        {budget?.limit > 0 && (
+        {budget.limit > 0 && (
           <p>
             USD ${(budget.limit / 100).toFixed(2)} cycle limit · $
             {(budget.available / 100).toFixed(2)} available after holds and the
@@ -78,7 +77,7 @@ export async function ModalStatus() {
             {control?.allowance_cents === 0
               ? "No render credits authorized. "
               : ""}
-            {control?.enabled && budget?.available < 230
+            {control?.enabled && budget.available < 230
               ? "Insufficient remaining allowance. "
               : ""}
             You can prepare a draft without starting a GPU job.
