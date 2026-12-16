@@ -44,6 +44,11 @@ test("combine a pasted picture, theme and instructions, then require a signed pr
       if (req.method === "POST") {
         starts++;
         const { input } = await req.json();
+        if (input.input_image === undefined) {
+          assert.match(input.prompt, /Bluey/);
+          assert.match(input.prompt, /scary with an AI takeover twist/);
+          return Response.json({ id: "job1", status: "starting" });
+        }
         assert.match(input.input_image, /^data:image\/jpeg;base64,/);
         assert.match(input.prompt, /Fortnite/);
         assert.ok(input.prompt.includes(brief.description));
@@ -114,4 +119,19 @@ test("combine a pasted picture, theme and instructions, then require a signed pr
   const [red, green, blue] = await sharp(stored).resize(1, 1).raw().toBuffer();
   assert.ok(green > 250 && red < 5 && blue < 5, "the second picture is displayed instead of the purple reference");
   assert.equal(approvals, 1);
+
+  const idea = { action: "generate" as const, theme: "Bluey", description: "Make it scary with an AI takeover twist", requestId: randomUUID() };
+  const request = inspirationRequest.parse(idea);
+  assert.equal(inspirationRequest.safeParse({ ...idea, scene: {mode:"revise",labels:["Bluey"],extra:[]} }).success, false);
+  const started = await inspiredArtwork(request, staff);
+  assert.equal(started.status, 202);
+  assert.deepEqual(await inspiredArtwork(request, staff), started);
+  assert.equal(starts, 2);
+  const nextTicket = (started.body as {ticket:string}).ticket;
+  const preview = await inspiredArtwork({action:"status", ticket:nextTicket}, staff, async () => artwork);
+  const choice = readThemeSelection((preview.body as {candidate:{selectionToken:string}}).candidate.selectionToken);
+  assert.equal(choice?.candidate.label, "Bluey");
+  assert.match(choice?.candidate.inspiration?.primary ?? "", /^#00FF0/);
+  assert.equal(approvals, 1);
+  assert.ok(!JSON.stringify(asset).includes(idea.description));
 });

@@ -18,6 +18,8 @@ import {
 } from "@/lib/facility-parties/invitations/visual-edits";
 import type { Project } from "@/lib/facility-parties/invitations/studio";
 import { opacityPreview } from "@/lib/facility-parties/invitations/command";
+import { InvitationInspiration } from "./InvitationInspiration";
+import type { ThemeDesign } from "@/lib/facility-parties/invitations/theme-search";
 import { pictureReference } from "./useInvitationPicture";
 
 type Turn = { message: string; advice: Advice; project?: Project };
@@ -38,6 +40,7 @@ type Props = {
   selected?: number;
   photoIndex?: number;
   onEdit?: (p: Project) => void;
+  onPicture?: (design: ThemeDesign) => void;
   onSearch?: (term: string) => void;
 };
 export function InvitationAssistant({
@@ -52,6 +55,7 @@ export function InvitationAssistant({
   selected = -1,
   photoIndex = -1,
   onEdit,
+  onPicture,
   onSearch,
 }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]),
@@ -65,6 +69,8 @@ export function InvitationAssistant({
   const latest = turns.at(-1),
     advice = latest?.advice;
   const answer = useRef<HTMLDivElement>(null);
+  const [creating, setCreating] = useState(false);
+  const idea = text.trim() || latest?.message || "";
   const editsCard = !!onCommand;
   useEffect(() => {
     if (
@@ -215,7 +221,7 @@ export function InvitationAssistant({
                 {onEdit && (
                   <button
                     type="button"
-                    disabled={disabled || busy}
+                    disabled={disabled || busy || creating}
                     onClick={() => apply(s)}
                   >
                     Preview focus
@@ -224,7 +230,7 @@ export function InvitationAssistant({
                 {onSearch && (
                   <button
                     type="button"
-                    disabled={disabled || busy}
+                    disabled={disabled || busy || creating}
                     className="font-bold text-sky-800 underline"
                     onClick={() => onSearch(s.subject)}
                   >
@@ -266,7 +272,7 @@ export function InvitationAssistant({
           className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2 text-base font-normal text-slate-950"
           rows={2}
           maxLength={800}
-          disabled={disabled || busy}
+          disabled={disabled || busy || creating}
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={
@@ -278,6 +284,10 @@ export function InvitationAssistant({
           }
         />
       </label>
+      {onPicture && theme.trim() && idea && (
+        <InvitationInspiration key={JSON.stringify([theme, idea])} theme={theme} prompt={idea} onBusy={setCreating}
+          disabled={busy || disabled} onConfirmed={onPicture} />
+      )}
       {onCommand && (
         <p className="mt-2 text-xs leading-5">
           Artwork changes generate one new image. Layout changes reuse the
@@ -288,7 +298,7 @@ export function InvitationAssistant({
         <button
           className="rounded-lg border border-sky-300 bg-white px-3 py-2 font-bold text-sky-900 disabled:opacity-50"
           type="button"
-          disabled={disabled || busy || !text.trim()}
+          disabled={disabled || busy || creating || !text.trim()}
           onClick={() => void ask(text.trim())}
         >
           {busy ? "Reviewing…" : "Ask agent"}
@@ -297,7 +307,7 @@ export function InvitationAssistant({
           <button
             className="font-bold text-sky-800 underline"
             type="button"
-            disabled={disabled || busy}
+            disabled={disabled || busy || creating}
             onClick={() =>
               void ask(
                 "Suggest focal points for this invitation. " +

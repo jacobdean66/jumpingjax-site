@@ -18,8 +18,11 @@ export async function postArtwork(path: string, body: unknown, signal: AbortSign
 }
 
 /** Remount on a new theme or picture. A late response can never confirm an older design. */
-export function InvitationInspiration({ input, theme, onConfirmed }: {
-  input: ReturnType<typeof useInvitationPicture>;
+export function InvitationInspiration({ input, theme, onConfirmed, prompt, disabled, onBusy }: {
+  onBusy?: (busy: boolean) => void;
+  prompt?: string;
+  disabled?: boolean;
+  input?: ReturnType<typeof useInvitationPicture>;
   theme: string;
   onConfirmed: (design: ThemeDesign) => void;
 }) {
@@ -30,10 +33,16 @@ export function InvitationInspiration({ input, theme, onConfirmed }: {
   const pending = useRef<AbortController | null>(null);
   const other = useRef<HTMLInputElement>(null);
   useEffect(() => () => pending.current?.abort(), []);
-  const ready = Boolean(theme.trim() && input.description.trim() && !busy);
+  useEffect(() => {
+    if (!busy || !onBusy) return;
+    onBusy(true);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
+  const description = (input?.description ?? prompt ?? "").trim();
+  const ready = Boolean(theme.trim() && description && description.length <= 800 && !busy && !disabled);
 
   async function run(action: NonNullable<typeof busy>, file?: File) {
-    if (!input.picture || !ready || pending.current) return;
+    if ((input && !input.picture) || !ready || pending.current) return;
     if (file && (file.size > 4 * 1024 * 1024 || !["image/png","image/jpeg","image/webp"].includes(file.type))) {
       setError("Choose a JPG, PNG or WebP up to 4 MB.");
       return;
@@ -50,13 +59,13 @@ export function InvitationInspiration({ input, theme, onConfirmed }: {
         if (!signal.aborted) onConfirmed(design);
         return;
       }
-      const reference = await pictureReference(input.picture.url);
+      const reference = input?.picture ? await pictureReference(input.picture.url) : undefined;
       const artworkUrl = file && URL.createObjectURL(file);
       let artwork;
       try { artwork = artworkUrl ? await pictureReference(artworkUrl, 1400) : undefined; }
       finally { if (artworkUrl) URL.revokeObjectURL(artworkUrl); }
       let result: Preview = await postArtwork(endpoint, {
-        action, theme: theme.trim(), description: input.description.trim(), reference,
+        action, theme: theme.trim(), description, reference,
         ...(action === "generate" ? { requestId: crypto.randomUUID() } : { artwork }),
       }, signal);
       while ("ticket" in result) {
@@ -66,7 +75,7 @@ export function InvitationInspiration({ input, theme, onConfirmed }: {
       }
       if (!signal.aborted) { setLoaded(false); setCandidate(result.candidate); }
     } catch (cause) {
-      if (!controller.signal.aborted) setError(signal.aborted ? "The preview timed out. Your design instructions are still here." :
+      if (pending.current === controller && !controller.signal.aborted) setError(signal.aborted ? "The preview timed out. Your design instructions are still here." :
         cause instanceof Error ? cause.message : "Couldn’t create a preview. Please try again.");
     } finally {
       if (pending.current === controller) { pending.current = null; setBusy(null); }
@@ -74,7 +83,7 @@ export function InvitationInspiration({ input, theme, onConfirmed }: {
   }
 
   return <div className="mt-4 border-t border-white/20 pt-4">
-    <label className="block text-sm font-bold">Describe your design
+    {input ? <><label className="block text-sm font-bold">Describe your design
       <textarea className="mt-2 block w-full rounded-xl bg-white p-3 font-normal text-slate-950" rows={3}
         maxLength={800} disabled={!!busy} value={input.description} onPaste={input.paste}
         onChange={event => { input.setDescription(event.target.value); setCandidate(null); setError(""); }}
@@ -89,6 +98,13 @@ export function InvitationInspiration({ input, theme, onConfirmed }: {
       }} />
     </div>
     <p className="mt-2 text-xs text-slate-300">Have your own artwork? Choose “Style a different picture” to keep it intact and use the reference colors and your description for the invitation accents.</p>
+    </> : <>
+      <button type="button" className={button} disabled={!ready} onClick={() => void run("generate")}>
+        {candidate ? "Generate another version" : "Generate artwork from idea"}
+      </button>
+      <p className="mt-2 text-xs">Creates one new preview from “{theme}” and your description. Leave out personal details.</p>
+      {description.length > 800 && <p role="alert">Shorten your combined details to 800 characters or fewer.</p>}
+    </>}
     {busy && <p role="status" className="mt-3 text-sm font-bold">{busy === "generate" ? "Creating your artwork…" : busy === "style" ? "Preparing your colors and artwork…" : "Confirming your artwork…"}
       <button type="button" className="ml-3 underline" onClick={() => { pending.current?.abort(); pending.current = null; setBusy(null); }}>Cancel</button>
     </p>}
@@ -102,7 +118,7 @@ export function InvitationInspiration({ input, theme, onConfirmed }: {
         <span className="size-5 rounded-full border" style={{ backgroundColor: candidate.inspiration.secondary }} />
         Invitation accents · {candidate.inspiration.pattern}
       </p>}
-      <button type="button" className={button} disabled={!!busy || !loaded} onClick={() => void run("confirm")}>Use this design</button>
+      <button type="button" className={button} disabled={!ready || !loaded} onClick={() => void run("confirm")}>Use this design</button>
     </div>}
   </div>;
 }

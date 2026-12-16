@@ -18,7 +18,7 @@ export async function POST(request: Request) {
   const { action } = parsed.data;
   try {
     if (action === "generate" && (await paidGenerationProtectionBlock() || !process.env.REPLICATE_API_TOKEN?.trim())) {
-      return privateJson({ error: "New artwork is unavailable right now. You can still style a different picture below." }, 503);
+      return privateJson({ error: "New artwork is unavailable right now. You can still search or upload a picture." }, 503);
     }
     const limited = await socialPostAdminRateLimitResponse(request, {
       route: "/api/admin/facility/invitation-artwork/inspire",
@@ -30,6 +30,6 @@ export async function POST(request: Request) {
   } catch {
     return privateJson({ error: action === "ideas" ? "Couldn’t prepare five ideas. Your pictures are still here. Try again." : action === "style"
       ? "Couldn’t prepare this artwork. Try a picture at least 240 pixels on each side."
-      : "Couldn’t finish the new artwork. Your reference and instructions are still here. You can also style another picture." }, 503);
+      : "Couldn’t finish the new artwork. Your instructions are still here. Try again or upload a picture." }, 503);
   }
 }

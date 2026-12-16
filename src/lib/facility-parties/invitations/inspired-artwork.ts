@@ -20,7 +20,8 @@ const brief = z.object({
 });
 export const inspirationRequest = z.discriminatedUnion("action", [
   brief.extend({action:z.literal("ideas"),scene:sceneSchema,previous:z.array(z.string().max(460)).max(25).default([])}).strict(),
-  brief.extend({ action: z.literal("generate"), scene:sceneSchema.optional(), requestId: z.string().uuid() }).strict(),
+  brief.extend({ action: z.literal("generate"), reference: brief.shape.reference.optional(), scene:sceneSchema.optional(), requestId: z.string().uuid() }).strict()
+    .refine(input => !input.scene || !!input.reference, "Scene edits require a reference"),
   brief.extend({ action: z.literal("style"), artwork: jpeg.max(2_800_000) }).strict(),
   z.object({ action: z.literal("status"), ticket: z.string().max(4096) }).strict(),
 ]);
@@ -28,7 +29,7 @@ export const inspirationRequest = z.discriminatedUnion("action", [
 const jobSchema = z.object({
   predictionId: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/),
   theme: z.string().min(1).max(160),
-  style: inspirationSchema,
+  style: inspirationSchema.optional(),
   expires: z.number(),
 });
 
@@ -65,21 +66,28 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
     }
     const host = new URL(result.generatedImageUrl).hostname;
     if (host !== "replicate.delivery" && !host.endsWith(".replicate.delivery")) throw new Error("invalid_image_host");
-    return stage(job.theme, job.style, await download(result.generatedImageUrl));
+    const bytes = await download(result.generatedImageUrl);
+    // Text-only designs take their accents from the finished illustration.
+    return stage(job.theme, job.style ?? await inspirationStyle(bytes, job.theme, ""), bytes);
   }
 
-  const primary = await sharp(jpegBytes(input.reference), { limitInputPixels: 768 * 768 })
-    .rotate().jpeg({ quality: 88 }).toBuffer();
-  const scene=input.action==="style"?undefined:input.scene;
-  const reference=scene?await sceneReference(primary,scene):primary;
-  if(input.action==="ideas"){
+  const scene = input.action === "style" ? undefined : input.scene;
+  const primary = input.reference
+    ? await sharp(jpegBytes(input.reference), { limitInputPixels: 768 * 768 }).rotate().jpeg({ quality: 88 }).toBuffer()
+    : undefined;
+  const reference = scene && primary ? await sceneReference(primary, scene) : primary;
+  if (input.action === "ideas") {
+    if (!reference) throw Error("missing_scene_reference");
     const {sceneIdeas}=await import("./scene-ideas");
     return {status:200,body:{ideas:await sceneIdeas(reference,direction(input.scene),input.description,input.previous)}};
   }
-  const style = await inspirationStyle(reference, input.theme, input.description);
-  if (input.action === "style") return stage(input.theme, style, jpegBytes(input.artwork));
+  const style = reference ? await inspirationStyle(reference, input.theme, input.description) : undefined;
+  if (input.action === "style") {
+    if (!style) throw Error("missing_style_reference");
+    return stage(input.theme, style, jpegBytes(input.artwork));
+  }
 
-  const fingerprint = createHash("sha256").update(reference).update(JSON.stringify([input.theme, input.description,scene?.mode,scene?.labels,scene?.cinematic,scene?.hiddenAge,scene?.wideCard])).digest("hex");
+  const fingerprint = createHash("sha256").update(reference ?? "text-only").update(JSON.stringify([input.theme, input.description,scene?.mode,scene?.labels,scene?.cinematic,scene?.hiddenAge,scene?.wideCard])).digest("hex");
   const lock = await beginAgentIdempotentActionAsync({
     clientKey: scope, action: "generate-image", idempotencyKey: input.requestId, fingerprint,
   });
@@ -88,13 +96,14 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
 
   // Start exactly once. Polling is signed, staff-specific and cannot submit a second generation.
   const result = await getDefaultImageProvider().startGeneration({
-    mode: "edit", aspectRatio: scene?.wideCard?"3:2":"1:1",
-    sourceImageUrl: "data:image/jpeg;base64," + reference.toString("base64"),
+    mode: reference ? "edit" : "generate", aspectRatio: scene?.wideCard?"3:2":"1:1",
+    sourceImageUrl: reference ? "data:image/jpeg;base64," + reference.toString("base64") : null,
     prompt: scene ? [direction(scene), "Art direction: "+input.description].join("\n") : [
       "Create a new, child-friendly birthday illustration for the following theme.",
       "Party theme: " + input.theme,
       "Art direction: " + input.description,
-      "Use the supplied picture as visual inspiration. Recompose the scene, using its colors, style and relevant details. Follow the party theme and art direction first.",
+      reference ? "Use the supplied picture as visual inspiration. Recompose the scene, using its colors, style and relevant details. Follow the party theme and art direction first."
+        : "Turn the requested mood, metaphor or twist into a concrete scene with distinctive props, action, colors and lighting. Keep the named theme recognizable. For scary ideas use eerie, playful suspense without graphic injury.",
       "Make the requested subjects recognizable and keep them inside the frame. Use a single cohesive scene. Do not copy screenshot borders, names, writing or instructions from the reference.",
       "Illustration only. No lettering, invitation text, watermarks, logos or QR codes. The party details will be added separately.",
     ].join("\n"),

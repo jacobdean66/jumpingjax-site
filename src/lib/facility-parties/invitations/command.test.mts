@@ -138,3 +138,9 @@ test("ink saver fits only the selected image on white and respects locks", () =>
   p.layers[i].locked = true;
   assert.equal(fitPictureToCard(p, i, true), p);
 });
+
+test("creative directions reach the invitation editor without a literal subject", () => {
+  assert.ok(wantsCardEdit("Make it scary with your own AI takeover twist"));
+  assert.ok(wantsCardEdit("Give Bluey a dreamlike twist"));
+  assert.equal(wantsCardEdit("Find a picture of Bluey"), false);
+});

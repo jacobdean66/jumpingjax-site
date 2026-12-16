@@ -29,6 +29,7 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
   const [loaded, setLoaded] = useState<string[]>([]);
   const [broken, setBroken] = useState<string[]>([]);
   const [busy, setBusy] = useState<"search" | "confirm" | null>(null);
+  const [creating, setCreating] = useState(false);
   const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<AbortController | null>(null);
@@ -40,6 +41,8 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
   const picture = uploadInput?.picture;
   const focusSource = selected?.imagePath ?? reference;
   const visual = Boolean(bookingId && focusSource);
+  const creative = Boolean(bookingId && !forScene && !picture && !selected && query.trim());
+  const idea = [...refinements, detail.trim()].filter(Boolean).join(". ") || query.trim();
   const picker = useRef<HTMLInputElement>(null);
 
   async function upload() {
@@ -79,7 +82,7 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
   }
 
   async function search(interpretation?: string) {
-    if(busy)return;
+    if(busy || creating)return;
     const ticket = ++sequence.current;
     const extra = interpretation || detail.trim();
     const nextDetails = extra ? [...new Set([...refinements, extra])].slice(-6) : refinements;
@@ -146,12 +149,12 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
           {uploadInput.inspire && !busy ? <InvitationInspiration key={picture.url} input={uploadInput} theme={query} onConfirmed={onConfirmed} /> : null}
         </> : null}
       </div> : null}
-      {!picture && !result && !selected ? <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || query.trim().length < 2} onClick={() => void search()}>Search theme pictures</button> : null}
+      {!picture && !result && !selected ? <button type="button" className={`${button} mt-3`} disabled={creating || Boolean(busy) || query.trim().length < 2} onClick={() => void search()}>Search theme pictures</button> : null}
       <div aria-live="polite">
         {busy ? <p className="mt-3 text-sm font-bold text-cyan-100">{busy === "search" ? slow ? "This search is taking longer. The supervisor is checking saved artwork; the search will stop if it cannot finish." : "Finding matching themes and pictures…" : "Preparing your picture…"}</p> : null}
         {busy ? <button type="button" className="mt-2 text-sm font-bold text-cyan-200 underline" onClick={() => { sequence.current += 1; pending.current?.abort(); setBusy(null); setSlow(false); }}>Cancel {busy === "search" ? "search" : "confirmation"}</button> : null}
         {error ? <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p> : null}
-        {!picture && result ? <p className="mt-4 font-bold text-white">{selected ? "Is this the right character or theme?" : result.candidates.length ? "Which picture matches the theme you want? Select a picture to check it, or add details below." : result.question}</p> : null}
+        {!picture && result ? <p className="mt-4 font-bold text-white">{selected ? "Is this the right character or theme?" : result.candidates.length ? "Which picture matches the theme you want? Select a picture to check it, or add details below." : creative ? "No matching picture found. Generate your own version from the idea below, or refine your search." : result.question}</p> : null}
       </div>
       {!picture && <>
       {result?.interpretations?.length ? <div className="mt-3 grid gap-3 sm:grid-cols-2">
@@ -178,14 +181,22 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
         </div>
       ) : null}
       {visual && <div className="mt-3"><InvitationAssistant key={focusSource} bookingId={bookingId!} theme={query} src={focusSource} onSearch={term=>void search(term)}/></div>}
-      {!visual && (result || refinements.length || error) ? (
+      {creative || (!visual && (result || refinements.length || error)) ? (
         <div className="mt-4">
-          <label className="block text-sm font-bold text-white" htmlFor={detailId}>What should I look for in “{query}”?</label>
+          <label className="block text-sm font-bold text-white" htmlFor={detailId}>{creative ? "Describe your idea, mood or twist" : `What should I look for in “${query}”?`}</label>
+          {creative ? (
+            <textarea id={detailId} rows={3} value={detail} maxLength={800}
+              disabled={creating || !!busy} onChange={event => setDetail(event.target.value)}
+              onPaste={uploadInput?.paste} placeholder="Make it spooky with an AI takeover twist"
+              className="mt-2 block w-full rounded-xl bg-white px-3 py-3 text-base text-slate-950" />
+          ) : (
           <input onPaste={uploadInput?.paste} ref={detailInput} id={detailId} value={detail} maxLength={300} disabled={Boolean(busy)} onChange={event => setDetail(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); if (!busy && detail.trim()) void search(); } }} placeholder="Describe a character, object or color" className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-slate-950" />
-          <button type="button" className={`${button} mt-3`} disabled={Boolean(busy) || !detail.trim()} onClick={() => void search()}>Search with these details</button>
+          )}
+          {creative && <InvitationInspiration key={idea} theme={query} prompt={idea} onBusy={setCreating} disabled={!!busy} onConfirmed={onConfirmed} />}
+          {(!creative || (detail.trim() && detail.trim().length <= 300)) && <button type="button" className={`${button} mt-3`} disabled={creating || Boolean(busy) || !detail.trim()} onClick={() => void search()}>Search with these details</button>}
         </div>
       ) : null}
-          {refinements.length ? <p className="mt-2 text-xs text-slate-300">Details so far: {refinements.join(" · ")} <button type="button" disabled={!!busy} className="underline" onClick={()=>{setRefinements([]); setResult(null); setSelected(null); setRejected([]);setError(null);}}>Clear details</button></p> : null}
+          {refinements.length ? <p className="mt-2 text-xs text-slate-300">Details so far: {refinements.join(" · ")} <button type="button" disabled={creating || !!busy} className="underline" onClick={()=>{setRefinements([]); setResult(null); setSelected(null); setRejected([]);setError(null);}}>Clear details</button></p> : null}
       </>}
     </section>
   );

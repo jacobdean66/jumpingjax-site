@@ -355,7 +355,7 @@ export function AdminInvitationEditor(props: {
           onInspire={inspire}
           onPicture={confirmPicture}
           artwork={currentArt}
-          artworkLabel={reference?.label ?? design?.theme.label}
+          artworkLabel={reference?.label ?? design?.theme.label ?? query}
         />
       </details>
     </div>

@@ -71,7 +71,7 @@ export function wantsCardEdit(message: string) {
     return false;
   return (
     !!explicitBackdrop(message) ||
-    /\b(characters?|scene|illustration|draw|paint|generate|recreate|replace|back\s?ground|opacity|transparen\w*|contrast|font|colors?|colours?|lighting|larger|smaller|bigger|darker|brighter|move|resize|crop|redesign|regenerate|redraw|remix|reimagine|whole card|entire invitation|whole invitation|change (?:the |my )?(?:picture|artwork|image)|edit (?:the |my )?(?:picture|artwork|image))\b/i.test(
+    /\b(make (it|this|the picture) |twist|reinterpret|mood|style|characters?|scene|illustration|draw|paint|generate|recreate|replace|back\s?ground|opacity|transparen\w*|contrast|font|colors?|colours?|lighting|larger|smaller|bigger|darker|brighter|move|resize|crop|redesign|regenerate|redraw|remix|reimagine|whole card|entire invitation|whole invitation|change (?:the |my )?(?:picture|artwork|image)|edit (?:the |my )?(?:picture|artwork|image))\b/i.test(
       message,
     )
   );

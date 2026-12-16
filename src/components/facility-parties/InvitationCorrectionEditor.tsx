@@ -90,7 +90,7 @@ export function InvitationCorrectionEditor({ bookingId, savedRevision,selection,
     <div id={"invitation-command-"+bookingId} className="scroll-mt-20">
     {artwork&&(selection||card.snapshot.confirmedTheme)?
       <InvitationCommandBar key={artwork} askRef={commands} card={card} original={original??card} bookingId={bookingId} theme={artworkLabel||selection?.sourceText||card.snapshot.sourceText} artwork={artwork} revision={savedRevision} selection={selection} onBusy={setBusy}/>:
-      <InvitationAssistant key={artwork} bookingId={bookingId} theme={artworkLabel || card.snapshot.sourceText} src={artwork} />}
+      <InvitationAssistant onPicture={onPicture} key={artwork} bookingId={bookingId} theme={artworkLabel || card.snapshot.sourceText} src={artwork} />}
     </div>
     <details open={Boolean(initialRequest)}><summary className="cursor-pointer py-3 font-bold">Request wording, layout or artwork changes</summary>
     <a className="mt-3 inline-block font-bold text-sky-800 underline" href="#create-invitation">Add a picture or screenshot</a>
