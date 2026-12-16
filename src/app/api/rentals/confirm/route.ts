@@ -1,3 +1,5 @@
+import { rentalCardInstructions } from "@/lib/payments/rental-approval";
+import { loadBookingInvoice } from "@/lib/invoices/store";
 import { after } from "next/server";
 
 import {
@@ -830,6 +832,7 @@ async function handleRentalConfirm(
         action === "confirm" ? "Selected rentals:" : null,
         action === "confirm" ? rentalListText : null,
         action === "confirm" ? estimatedTotalLine : null,
+        await rentalCardInstructions(action,booking.payment_method,String(booking.id),bookingTotal,loadBookingInvoice),
         `Event date: ${eventDate}`,
         booking.event_start_time?.trim()
           ? `Official party start time: ${booking.event_start_time.trim()}`
