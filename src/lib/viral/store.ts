@@ -1,0 +1,247 @@
+import { createHash } from "node:crypto";
+import { createServiceRoleClient } from "../supabase/admin";
+import { discover, competitors } from "./sources";
+import { score, learning } from "./engine";
+
+// Owner cookies are scoped to one installation. Never accept a browser tenant or API key.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Data = Record<string, any>;
+const hash = (x: unknown) =>
+  createHash("sha256").update(JSON.stringify(x)).digest("hex");
+export const tenant = () =>
+  new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).hostname;
+const db = () => createServiceRoleClient();
+export const rows = () => db().from("viral_entries");
+export const read = (kind: string) =>
+  rows().select("*").eq("tenant", tenant()).eq("kind", kind);
+export async function list(kind: string, count = 1) {
+  const { data, error } = await read(kind)
+    .order("created", { ascending: false })
+    .limit(count);
+  if (error) throw error;
+  return data.map((r) => ({ ...r.payload, id: r.id, created: r.created }));
+}
+export async function add(
+  kind: string,
+  payload: Data,
+  fingerprint?: string,
+  state = "done",
+) {
+  const { data, error } = await rows()
+    .insert({ tenant: tenant(), kind, payload, fingerprint, state })
+    .select()
+    .single();
+  if (error?.code === "23505" && fingerprint)
+    return (
+      await read(kind).eq("fingerprint", fingerprint).single().throwOnError()
+    ).data!;
+  if (error) throw error;
+  return data;
+}
+export async function get(kind: string, id: string) {
+  const { data, error } = await read(kind).eq("id", id).single();
+  if (error) throw Error("Entry unavailable.");
+  return data;
+}
+export async function patch(r: Data, payload: Data) {
+  const { data, error } = await rows()
+    .update({ payload: { ...r.payload, ...payload } })
+    .eq("tenant", tenant())
+    .eq("id", r.id)
+    .eq("kind", "result")
+    .eq("payload", JSON.stringify(r.payload))
+    .select("id")
+    .single();
+  if (error || !data) throw Error("Entry changed. Refresh and retry.");
+}
+export async function settings() {
+  const s = (await list("settings"))[0]?.settings;
+  if (!s) throw Error("Install the business profile first.");
+  return s;
+}
+const trim = (v: unknown) =>
+  String(v ?? "")
+    .trim()
+    .slice(0, 2000);
+function profile(v: Data) {
+  const strings = Object.fromEntries(
+    [
+      "business",
+      "location",
+      "industry",
+      "audience",
+      "brand",
+      "facts",
+      "cta",
+    ].map((k) => [k, trim(v[k])]),
+  );
+  const values = (x: unknown) =>
+    Array.isArray(x) ? x.map(trim).filter(Boolean).slice(0, 32) : [];
+  if (!strings.business || !values(v.topics).length)
+    throw Error("Provide a business and at least one topic.");
+  return {
+    ...strings,
+    topics: values(v.topics),
+    competitors: values(v.competitors),
+    threshold: Math.max(1, Math.min(100, Number(v.threshold) || 75)),
+    revisions: Number(v.revisions) > 0 ? 1 : 0,
+  };
+}
+export async function search(s: Data, q: Data) {
+  const query = Object.fromEntries(
+    Object.entries(q)
+      .map(([k, v]) => [k, trim(v).slice(0, 150)])
+      .sort(),
+  );
+  const fingerprint = hash([s, query, Math.floor(Date.now() / 900000)]);
+  const prev = await read("search")
+    .eq("fingerprint", fingerprint)
+    .maybeSingle();
+  if (prev.data?.state === "done") return prev.data.payload;
+  const run = await add("search", { query }, fingerprint, "running");
+  if (
+    prev.data?.state === "running" &&
+    Date.now() - Date.parse(run.created) < 60000
+  )
+    throw Error("Search running. Retry shortly.");
+  try {
+    const { items, status } = await discover(
+      s,
+      query,
+      JSON.parse(process.env.VIRAL_CONNECTIONS || "{}"),
+    );
+    const history = await list("result", 150);
+    const ranked = items
+      .slice(0, 30)
+      .map((item) => ({ item, score: score(item, s, history), query }))
+      .sort((a, b) => b.score.total - a.score.total);
+    const ids: string[] = [];
+    if (ranked.length) {
+      const batch = ranked.map((payload, i) => ({
+        tenant: tenant(),
+        kind: "result",
+        payload,
+        fingerprint: hash([fingerprint, payload.item.url]),
+        created: new Date(Date.now() - i).toISOString(),
+      }));
+      await rows()
+        .upsert(batch, {
+          onConflict: "tenant,kind,fingerprint",
+          ignoreDuplicates: true,
+        })
+        .throwOnError();
+      const { data } = await read("result")
+        .in(
+          "fingerprint",
+          batch.map((x) => x.fingerprint),
+        )
+        .order("created", { ascending: false })
+        .throwOnError();
+      ids.push(...data.map((x) => x.id));
+    }
+    const payload = { query, status, ids };
+    await rows()
+      .update({ payload, state: "done" })
+      .eq("tenant", tenant())
+      .eq("id", run.id)
+      .throwOnError();
+    return payload;
+  } catch (e) {
+    await rows()
+      .update({ state: "failed" })
+      .eq("tenant", tenant())
+      .eq("id", run.id);
+    throw e;
+  }
+}
+export async function handle({ action, id, ...body }: Data) {
+  let report;
+  const s = await settings();
+  if (action === "settings")
+    await add("settings", { settings: profile(body.settings) });
+  else if (action === "restore")
+    await add("settings", {
+      settings: (await get("settings", id)).payload.settings,
+      restored: id,
+    });
+  else if (action === "search") report = await search(s, body.query || {});
+  else if (action === "video") {
+    const raw = body.item;
+    const item = {
+      url: "",
+      title: trim(raw.title),
+      description: trim(raw.description),
+      published: null,
+      platform: "local",
+      metrics: raw.metrics || {},
+      analysis: raw.analysis,
+    };
+    await add(
+      "result",
+      { item, score: score(item, s, await list("result", 150)) },
+      hash([item, Date.now() >> 12]),
+    );
+  } else if (action === "generate") {
+    const r = await get("result", id);
+    if (r.payload.postId) throw Error("Open the saved draft to edit it.");
+    const job = await add(
+      "job",
+      { target: id, settings: s },
+      hash([id, s, Math.floor(Date.now() / 600000)]),
+      "queued",
+    );
+    return { job: job.id };
+  } else if (action === "poll") {
+    const job = await get("job", id);
+    if (job.state === "failed")
+      throw Error("Review failed. Start a new run after ten minutes.");
+    if (job.state !== "done") return { job: id };
+    id = job.payload.target;
+  } else if (action === "metrics") {
+    const r = await get("result", id);
+    const metrics = Object.fromEntries(
+      Object.entries(body.metrics).filter(
+        ([k, v]) =>
+          /^(views|likes|comments|shares|saves|watchTime|visits|inquiries|bookings|revenue)$/.test(
+            k,
+          ) &&
+          typeof v === "number" &&
+          v >= 0,
+      ),
+    );
+    await patch(r, { metrics, observed: new Date().toISOString() });
+  } else if (action === "draft") {
+    await db()
+      .rpc("viral_save", { p_tenant: tenant(), p_id: id })
+      .throwOnError();
+  } else if (action !== "load") throw Error("Unknown action.");
+  const [history, versions, last, used] = await Promise.all([
+    list("result", 150),
+    list("settings", 30),
+    list("search"),
+    read("job").gte("created", new Date(Date.now() - 86400000).toISOString()),
+  ]);
+  const current = versions[0].settings;
+  const priority = report?.ids ?? (id ? [id] : []);
+  history.sort(
+    (a, b) => Number(priority.includes(b.id)) - Number(priority.includes(a.id)),
+  );
+  const insights = [
+    ...competitors(
+      history.map((x) => x.item),
+      current,
+    ),
+    ...learning(history).map(
+      (x) => x.topic + " · " + x.bookingsPer1000 + " bookings per 1,000 views",
+    ),
+  ];
+  return {
+    history,
+    versions,
+    settings: current,
+    insights,
+    status: report?.status ?? last[0]?.status ?? [],
+    usage: used.data?.length ?? 0,
+    matched: report?.ids,
+  };
+}

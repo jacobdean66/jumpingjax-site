@@ -1,0 +1,18 @@
+[Unit]
+Description=Social Posts research and CPU reviews
+After=network-online.target docker.service
+[Service]
+DynamicUser=yes
+WorkingDirectory=/opt/cc-viral-intel
+LoadCredential=service:/etc/deployment-studio/production-access/supabase-service-role-key
+EnvironmentFile=/etc/cc-viral-intel.env
+ExecStart=/usr/local/bin/node worker.mjs
+Restart=always
+RestartSec=15
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+MemoryMax=512M
+[Install]
+WantedBy=multi-user.target

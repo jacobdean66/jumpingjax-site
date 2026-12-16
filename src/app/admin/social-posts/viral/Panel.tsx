@@ -1,0 +1,936 @@
+"use client";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  Radar,
+  Users,
+  ChartNoAxesCombined,
+  Film,
+  Settings,
+  ExternalLink,
+  Sparkles,
+  History,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
+import s from "./Panel.module.css";
+
+type Fields = Record<string, unknown>;
+type SettingsData = Record<string, string | number | string[]> & {
+  topics: string[];
+  competitors: string[];
+  business: string;
+};
+type Entry = {
+  id: string;
+  created: string;
+  item: {
+    title: string;
+    description: string;
+    url: string;
+    published: string | null;
+    platform: string;
+    metrics: Fields;
+    embed?: string;
+    eventAt?: string;
+    thumbnail?: string;
+    video?: string;
+    analysis?: Fields;
+    competitor?: string;
+  };
+  score: {
+    total: number;
+    parts: Record<string, number>;
+    confidence: string;
+    tips: string[];
+    missing: string[];
+    evidence?: Record<string, string>;
+  };
+  draft?: Fields;
+  metrics?: Record<string, number>;
+  postId?: string;
+};
+type Data = {
+  settings: SettingsData;
+  history: Entry[];
+  status: string[];
+  insights: string[];
+  versions: { id: string; created: string; settings: SettingsData }[];
+  usage: number;
+  matched?: string[];
+};
+const tabs = [
+  ["Discover", Radar],
+  ["Competitors", Users],
+  ["My video", Film],
+  ["Results", ChartNoAxesCombined],
+  ["History", History],
+  ["Settings", Settings],
+] as const;
+const outcomes = [
+  "views",
+  "likes",
+  "comments",
+  "shares",
+  "saves",
+  "watchTime",
+  "visits",
+  "inquiries",
+  "bookings",
+  "revenue",
+];
+const date = (v: string) =>
+  new Date(v).toLocaleString(undefined, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+const label = (v: string) =>
+  v
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/_/g, " ")
+    .replace(/^./, (c) => c.toUpperCase());
+const secure = (v?: string) => (v && /^https:\/\//i.test(v) ? v : undefined);
+function Values({ value }: { value: unknown }) {
+  if (value == null) return null;
+  if (Array.isArray(value))
+    return (
+      <ol>
+        {value.map((v, i) => (
+          <li key={i}>
+            <Values value={v} />
+          </li>
+        ))}
+      </ol>
+    );
+  if (typeof value === "object")
+    return (
+      <dl className={s.values}>
+        {Object.entries(value)
+          .filter(([, v]) => v != null)
+          .map(([k, v]) => (
+            <div key={k}>
+              <dt>{label(k)}</dt>
+              <dd>
+                <Values value={v} />
+              </dd>
+            </div>
+          ))}
+      </dl>
+    );
+  return <span>{String(value)}</span>;
+}
+
+function loaded(el: HTMLVideoElement, event: string) {
+  return new Promise<void>((resolve, reject) => {
+    const finish = () => {
+      clearTimeout(timer);
+      el.removeEventListener(event, ok);
+      el.removeEventListener("error", fail);
+    };
+    const ok = () => {
+      finish();
+      resolve();
+    };
+    const fail = () => {
+      finish();
+      reject(new Error("Cannot decode this clip. Try H.264 MP4."));
+    };
+    const timer = setTimeout(fail, 10000);
+    el.addEventListener(event, ok);
+    el.addEventListener("error", fail);
+  });
+}
+async function inspect(url: string, progress: (msg: string) => void) {
+  const v = document.createElement("video");
+  v.muted = true;
+  v.playsInline = true;
+  v.preload = "auto";
+  const canvas = document.createElement("canvas");
+  canvas.width = 48;
+  canvas.height = 48;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("Canvas analysis unavailable on this device.");
+  try {
+    const ready = loaded(v, "loadeddata");
+    v.src = url;
+    await ready;
+    const { duration, videoWidth: width, videoHeight: height } = v;
+    if (!Number.isFinite(duration) || duration <= 0)
+      throw new Error(
+        "Missing clip duration. Export a file with a fixed duration.",
+      );
+    const end = Math.min(3, duration);
+    const times = [...Array.from({ length: 10 }, (_, i) => (end * i) / 10)];
+    if (duration > 3)
+      for (let i = 0; i < 32; i++) times.push(3 + ((duration - 3) * i) / 32);
+    let brightness = 0,
+      contrast = 0,
+      openingMotion = 0;
+    const transitions: number[] = [];
+    const prev = new Float32Array(48 * 48);
+    for (const [index, t] of times.entries()) {
+      progress("Sampling frames · " + (index + 1) + " / " + times.length);
+      if (t > 0) {
+        const seek = loaded(v, "seeked");
+        v.currentTime = t;
+        await seek;
+      }
+      context.drawImage(v, 0, 0, 48, 48);
+      const pixels = context.getImageData(0, 0, 48, 48).data;
+      let sum = 0,
+        square = 0,
+        delta = 0;
+      for (let i = 0; i < prev.length; i++) {
+        const j = i * 4;
+        const y =
+          0.2126 * pixels[j] + 0.7152 * pixels[j + 1] + 0.0722 * pixels[j + 2];
+        delta += Math.abs(y - prev[i]);
+        prev[i] = y;
+        sum += y;
+        square += y * y;
+      }
+      const avg = sum / prev.length;
+      brightness += avg;
+      contrast += Math.sqrt(Math.max(0, square / prev.length - avg * avg));
+      delta /= prev.length;
+      if (index > 0 && index < 10) openingMotion += delta / 9;
+      if (index && delta > 40) transitions.push(+t.toFixed(2));
+    }
+    brightness = Math.round(brightness / times.length);
+    contrast = Math.round(contrast / times.length);
+    const tips = [
+      width >= height
+        ? "Preview a vertical crop and keep the subject centered."
+        : "Keep captions clear of the top and bottom interface controls.",
+      openingMotion < 6
+        ? "Test starting directly on the action."
+        : "Check that the opening action leaves the headline readable.",
+      brightness < 55
+        ? "Lift the shadows."
+        : brightness > 205
+          ? "Reduce highlight clipping."
+          : contrast < 30
+            ? "Add contrast behind the caption."
+            : "Check text contrast on the busiest frame.",
+      duration > 30
+        ? "Test a tighter 15-second cut before the full version."
+        : "Keep a single closing call to action.",
+    ];
+    return {
+      metrics: {
+        duration: +duration.toFixed(2),
+        width,
+        height,
+        sceneChanges: transitions.length,
+        contrast,
+        brightness,
+        openingMotion: +openingMotion.toFixed(2),
+      },
+      analysis: {
+        tips,
+        transitions,
+        samples: times.length,
+        method:
+          "Sampled luminance on a 48 × 48 grid. Opening motion covers up to 3 seconds. Changes over 40/255 suggest cuts or movement. Audio and retention unknown.",
+      },
+    };
+  } finally {
+    v.removeAttribute("src");
+    v.load();
+  }
+}
+function Opportunity({
+  entry: e,
+  run,
+}: {
+  entry: Entry;
+  run: (action: string, payload: Fields) => void;
+}) {
+  const { item, score, draft, id } = e;
+  const video = secure(item.video);
+  const [failed, setFailed] = useState(false);
+  const embed =
+    item.embed &&
+    /^https:\/\/(?:www\.youtube-nocookie\.com\/embed|www\.dailymotion\.com\/embed\/video)\/[a-zA-Z0-9_-]+$/.test(
+      item.embed,
+    )
+      ? item.embed
+      : undefined;
+  const [play, setPlay] = useState(false);
+  return (
+    <article className={s.card}>
+      <div className={s.line}>
+        <div>
+          <small>
+            {item.platform} {item.competitor}{" "}
+            {item.published && " · " + date(item.published)}
+          </small>
+          <h3>{item.title}</h3>
+        </div>
+        <div className={s.score}>
+          <b>{score.total}</b> Viral Score
+        </div>
+      </div>
+      {video && !embed && (
+        <video
+          controls
+          playsInline
+          src={video}
+          preload="metadata"
+          poster={secure(item.thumbnail)}
+          onError={() => setFailed(true)}
+        />
+      )}
+      {failed && <p>Preview unavailable. Open the source to watch.</p>}
+      {embed && play ? (
+        <iframe allowFullScreen title={item.title} src={embed} />
+      ) : (
+        !video &&
+        secure(item.thumbnail) && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={item.thumbnail}
+            referrerPolicy="no-referrer"
+            alt=""
+            loading="lazy"
+            onError={(ev) => {
+              ev.currentTarget.hidden = true;
+            }}
+          />
+        )
+      )}
+      <div className={s.line}>
+        {embed && !play && (
+          <button onClick={() => setPlay(true)}>Play preview</button>
+        )}
+        {secure(item.url) && (
+          <a href={item.url} target="_blank" rel="noopener noreferrer">
+            Open source <ExternalLink size={16} />
+          </a>
+        )}
+        <small>Collected {date(e.created)}</small>
+      </div>
+      {item.eventAt && <p>Event · {date(item.eventAt)}</p>}
+      <p>{item.description}</p>
+      {item.analysis && <Values value={item.analysis} />}
+      <details>
+        <summary>Source metrics</summary>
+        {Object.values(item.metrics ?? {}).some((v) => v != null) ? (
+          <Values value={item.metrics} />
+        ) : (
+          <p>No measurements available.</p>
+        )}
+      </details>
+      <details>
+        <summary>Estimated score · {score.confidence} confidence</summary>
+        <p>Use this rubric to compare ideas. Audience response is uncertain.</p>
+        {Object.entries(score.parts).map(([key, v]) => (
+          <div key={key} className={s.part}>
+            <span>{label(key)}</span>
+            <progress max={100} value={v} />
+            <b>{v}</b>
+            <small>{score.evidence?.[key]}</small>
+          </div>
+        ))}
+        {!!score.missing?.length && (
+          <p>Missing data · {score.missing.join(", ")}</p>
+        )}
+      </details>
+      <details open={item.platform === "local"}>
+        <summary>AI recommendations & scoring tips</summary>
+        <Values value={score.tips} />
+      </details>
+      {draft && (
+        <div className={s.box}>
+          <h3>Creative brief</h3>
+          <Values
+            value={{
+              title: draft.title,
+              caption: draft.caption,
+              script: draft.script,
+              status: draft.status,
+            }}
+          />
+          <details>
+            <summary>Independent reviews</summary>
+            <Values value={draft.reviews} />
+          </details>
+          <details>
+            <summary>Storyboard, prompts & variations</summary>
+            <Values
+              value={Object.fromEntries(
+                Object.entries(draft).filter(
+                  ([k]) =>
+                    ![
+                      "title",
+                      "caption",
+                      "script",
+                      "status",
+                      "versions",
+                      "reviews",
+                    ].includes(k),
+                ),
+              )}
+            />
+          </details>
+          <details>
+            <summary>Revision history</summary>
+            <Values value={draft.versions} />
+          </details>
+        </div>
+      )}
+      <div className={s.line}>
+        {!e.postId && (
+          <button
+            className={draft ? "" : s.primary}
+            onClick={() => run("generate", { id })}
+          >
+            <Sparkles size={16} />
+            {draft
+              ? "Regenerate brief"
+              : item.platform === "local"
+                ? "Improve my video"
+                : "Generate from trend"}
+          </button>
+        )}
+        {draft && !e.postId && (
+          <button className={s.primary} onClick={() => run("draft", { id })}>
+            Save as social draft
+          </button>
+        )}
+        {e.postId && (
+          <a href={"/admin/social-posts/" + encodeURIComponent(e.postId)}>
+            Open saved draft →
+          </a>
+        )}
+      </div>
+    </article>
+  );
+}
+
+function form(ev: FormEvent<HTMLFormElement>) {
+  ev.preventDefault();
+  return Object.fromEntries(new FormData(ev.currentTarget)) as Record<
+    string,
+    string
+  >;
+}
+async function request(action: string, payload: Fields) {
+  const response = await fetch("/api/social-posts/viral", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, ...payload }),
+    signal: AbortSignal.timeout(90000),
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body || body.error)
+    throw new Error(
+      typeof body?.error === "string"
+        ? body.error
+        : "Request failed (" + response.status + "). Check your admin session.",
+    );
+  return body as Data & { job?: string };
+}
+export default function Panel() {
+  const [data, setData] = useState<Data>();
+  const [tab, setTab] = useState(0);
+  const [busy, setBusy] = useState("Loading research…");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [filter, setFilter] = useState("All");
+  const [limit, setLimit] = useState(6);
+  const [clip, setClip] = useState("");
+  const [selected, setSelected] = useState("");
+  const retry = useRef(() => {});
+  const active = useRef(false);
+  const anchor = useRef<HTMLDivElement>(null);
+  useEffect(
+    () => () => {
+      if (clip) URL.revokeObjectURL(clip);
+    },
+    [clip],
+  );
+  function navigate(t: number) {
+    setTab(t);
+    setLimit(6);
+    setFilter("All");
+    setSelected("");
+    setMessage("");
+    setError("");
+  }
+  async function run(action: string, payload: Fields = {}) {
+    if (active.current) return;
+    active.current = true;
+    retry.current = () => void run(action, payload);
+    setError("");
+    setMessage("");
+    if (action !== "load") anchor.current?.scrollIntoView({ block: "start" });
+    setBusy(
+      action === "search"
+        ? "Searching sources…"
+        : action === "generate"
+          ? "Preparing creative brief…"
+          : "Updating workspace…",
+    );
+    try {
+      if (action === "video") {
+        const result = await inspect(clip, setBusy);
+        payload = {
+          item: {
+            title: payload.title,
+            description: payload.description,
+            platform: "local",
+            url: "",
+            published: null,
+            ...result,
+          },
+        };
+      }
+      let state = await request(action, payload);
+      const started = Date.now();
+      while (state.job) {
+        const id = state.job;
+        retry.current = () => void run("poll", { id });
+        const seconds = Math.round((Date.now() - started) / 1000);
+        if (seconds > 420)
+          throw new Error(
+            "Review is taking longer than expected. Retry to check the same job.",
+          );
+        setBusy("Waiting for independent reviews · " + seconds + "s");
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+        state = await request("poll", { id });
+      }
+      if (!Array.isArray(state.history))
+        throw new Error("Incomplete workspace response.");
+      setData(state);
+      if (action === "search") {
+        navigate(0);
+        setFilter("Matches");
+        setMessage("Search complete. Check source coverage below.");
+      }
+      if (action === "video") {
+        setSelected(
+          state.history.find((e) => e.item.platform === "local")?.id || "",
+        );
+        setMessage("Clip analyzed. See recommendations below.");
+      }
+      if (["generate", "draft", "poll"].includes(action)) {
+        if (action === "poll") {
+          navigate(0);
+          setFilter("Briefs");
+        } else setSelected(String(payload.id));
+        setMessage(
+          action === "draft"
+            ? "Saved to Social Posts."
+            : "Brief ready. Check reviewer feedback before saving.",
+        );
+      }
+      if (["settings", "restore", "metrics"].includes(action))
+        setMessage(action === "restore" ? "Settings restored." : "Saved.");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not complete the request.",
+      );
+    } finally {
+      active.current = false;
+      setBusy("");
+    }
+  }
+  useEffect(() => {
+    void run("load");
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const history = data?.history ?? [];
+  const settings = data?.settings;
+  const measured = history.filter(
+    (e) => e.metrics && Object.keys(e.metrics).length,
+  );
+  const filtered = history.filter((e) =>
+    selected
+      ? e.id === selected
+      : tab === 2
+        ? e.item.platform === "local"
+        : tab === 1
+          ? !!e.item.competitor
+          : filter === "Matches"
+            ? !!data?.matched?.includes(e.id)
+            : filter === "Trending videos"
+              ? !!(e.item.embed || e.item.video)
+              : filter === "Briefs"
+                ? !!e.draft
+                : true,
+  );
+  if (filter === "Top scores" || tab === 1)
+    filtered.sort((a, b) => b.score.total - a.score.total);
+  const more = (count: number) =>
+    limit < count && (
+      <button onClick={() => setLimit(limit + 6)}>
+        Show more · {count - limit} left
+      </button>
+    );
+  return (
+    <div className={s.root} ref={anchor}>
+      <div className={s.line}>
+        <div>
+          <small>{settings?.business} · Research workspace</small>
+          <h2>Research overview</h2>
+        </div>
+        <small>
+          {history.length} saved signals · {measured.length} measured
+        </small>
+      </div>
+      <div role="status">
+        {busy && (
+          <div className={s.box}>
+            {busy}
+            <progress />
+          </div>
+        )}
+        {message && <p>{message}</p>}
+      </div>
+      {error && (
+        <div role="alert" className={s.box}>
+          {error} <button onClick={() => retry.current()}>Retry</button>
+        </div>
+      )}
+      {settings && data && (
+        <fieldset disabled={!!busy} className={s.stack}>
+          <nav className={s.tabs}>
+            {tabs.map(([name, Icon], i) => (
+              <button
+                key={i}
+                aria-pressed={tab === i}
+                onClick={() => navigate(i)}
+              >
+                <Icon size={17} />
+                {name}
+              </button>
+            ))}
+          </nav>
+          {tab === 0 && (
+            <form
+              className={s.card}
+              onSubmit={(ev) => run("search", { query: form(ev) })}
+            >
+              <h3>Discover trends</h3>
+              <div className={s.search}>
+                <input
+                  type="search"
+                  name="keyword"
+                  aria-label="Keyword"
+                  placeholder={settings.topics[0] || "Search a topic"}
+                />
+                <button className={s.primary}>
+                  <Search size={16} />
+                  Viral search
+                </button>
+              </div>
+              <details>
+                <summary>
+                  <SlidersHorizontal size={15} /> Filters & dates
+                </summary>
+                <div className={s.grid}>
+                  <label>
+                    Platform
+                    <select name="platform">
+                      <option value="">All platforms</option>
+                      {[
+                        "dailymotion",
+                        "trends",
+                        "events",
+                        "youtube",
+                        "reddit",
+                        "instagram",
+                        "facebook",
+                        "tiktok",
+                      ].map((p) => (
+                        <option key={p} value={p}>
+                          {p === "trends" ? "Google Trends" : label(p)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {[
+                    "industry",
+                    "location",
+                    "competitor",
+                    "audience",
+                    "format",
+                    "topic",
+                    "from",
+                    "to",
+                  ].map((k) => (
+                    <label key={k}>
+                      {k === "topic" ? "Trending topic" : label(k)}
+                      <input
+                        name={k}
+                        type={["from", "to"].includes(k) ? "date" : "text"}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </details>
+              {!!data.status?.length && (
+                <details open>
+                  <summary>Source coverage</summary>
+                  <Values value={data.status} />
+                </details>
+              )}
+            </form>
+          )}
+          {(tab === 1 || tab === 5) && (
+            <form
+              key={JSON.stringify(settings) + tab}
+              className={s.card}
+              onSubmit={(ev) => {
+                const changes: Fields = form(ev);
+                for (const key of ["topics", "competitors"])
+                  if (typeof changes[key] === "string")
+                    changes[key] = changes[key]
+                      .split(/\n/)
+                      .map((x) => x.trim())
+                      .filter(Boolean);
+                for (const key of ["threshold", "revisions"])
+                  if (key in changes) changes[key] = Number(changes[key]);
+                void run("settings", { settings: { ...settings, ...changes } });
+              }}
+            >
+              <h3>{tab === 1 ? "Competitor tracker" : "Research settings"}</h3>
+              {tab === 1 ? (
+                <>
+                  <label>
+                    Public accounts · one per line
+                    <textarea
+                      name="competitors"
+                      rows={5}
+                      defaultValue={settings.competitors.join("\n")}
+                    />
+                  </label>
+                  <Values value={data.insights} />
+                </>
+              ) : (
+                <>
+                  <small>Review jobs in the last 24 hours · {data.usage}</small>
+                  <div className={s.grid}>
+                    {[
+                      "business",
+                      "industry",
+                      "location",
+                      "audience",
+                      "threshold",
+                      "revisions",
+                    ].map((k) => (
+                      <label key={k}>
+                        {label(k)}
+                        <input
+                          name={k}
+                          defaultValue={settings[k]}
+                          min={0}
+                          max={k === "revisions" ? 1 : 100}
+                          type={
+                            ["threshold", "revisions"].includes(k)
+                              ? "number"
+                              : "text"
+                          }
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  {["brand", "facts", "cta", "topics"].map((k) => (
+                    <label key={k}>
+                      {k === "topics"
+                        ? "Topics · one per line"
+                        : k === "cta"
+                          ? "Call to action"
+                          : label(k)}
+                      <textarea
+                        name={k}
+                        rows={k === "topics" ? 6 : 3}
+                        defaultValue={
+                          k === "topics"
+                            ? settings.topics.join("\n")
+                            : settings[k]
+                        }
+                      />
+                    </label>
+                  ))}
+                </>
+              )}
+              <button className={s.primary}>
+                Save {tab === 1 ? "competitors" : "settings"}
+              </button>
+            </form>
+          )}
+          {tab === 1 &&
+            settings.competitors.map((c) => (
+              <button
+                key={c}
+                onClick={() => run("search", { query: { competitor: c } })}
+              >
+                Research {c}
+              </button>
+            ))}
+          {tab === 2 && (
+            <form className={s.card} onSubmit={(ev) => run("video", form(ev))}>
+              <h3>Analyze my video</h3>
+              <p>
+                Frames stay in this browser. The title, notes and measurements
+                go into research history. Reopen your file to preview it again
+                later.
+              </p>
+              <input
+                aria-label="Choose a video"
+                type="file"
+                accept="video/*"
+                onChange={(ev) => {
+                  const f = ev.target.files?.[0];
+                  setClip(f ? URL.createObjectURL(f) : "");
+                  setSelected("");
+                }}
+              />
+              {clip && <video controls playsInline src={clip} />}
+              <label>
+                Clip title
+                <input name="title" required />
+              </label>
+              <label>
+                Opening line, captions or transcript
+                <textarea name="description" rows={3} />
+              </label>
+              <button className={s.primary} disabled={!clip}>
+                Analyze clip
+              </button>
+            </form>
+          )}
+          {tab === 0 && (
+            <div className={s.line}>
+              <h3>Content opportunities</h3>
+              <div className={s.line}>
+                {[
+                  ...(data.matched ? ["Matches"] : []),
+                  "All",
+                  "Top scores",
+                  "Trending videos",
+                  "Briefs",
+                ].map((k) => (
+                  <button
+                    key={k}
+                    aria-pressed={!selected && filter === k}
+                    onClick={() => {
+                      setFilter(k);
+                      setSelected("");
+                      setLimit(6);
+                    }}
+                  >
+                    {k}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {tab <= 2 && (
+            <>
+              {selected && (
+                <button onClick={() => setSelected("")}>
+                  View all opportunities
+                </button>
+              )}
+              {!filtered.length && <p>No matching research yet.</p>}
+              <div className={filtered.length > 1 ? s.cards : s.stack}>
+                {filtered.slice(0, limit).map((entry) => (
+                  <Opportunity key={entry.id} entry={entry} run={run} />
+                ))}
+              </div>
+              {more(filtered.length)}
+            </>
+          )}
+          {tab === 3 && (
+            <>
+              <h3>Performance analytics</h3>
+              <p>
+                Compare the initial score with cumulative first-party results.
+                Leave unknown values blank.
+              </p>
+              {!measured.length && <p>No measured outcomes yet.</p>}
+              {measured.map((e) => (
+                <div className={s.box} key={e.id}>
+                  <b>
+                    {e.item.title} · {e.score.total}/100
+                  </b>
+                  <Values value={e.metrics} />
+                </div>
+              ))}
+              {history.slice(0, limit).map((e) => (
+                <details key={e.id} className={s.card}>
+                  <summary>Record results · {e.item.title}</summary>
+                  <form
+                    onSubmit={(ev) => {
+                      const metrics = Object.fromEntries(
+                        Object.entries(form(ev))
+                          .filter(([, v]) => v !== "")
+                          .map(([k, v]) => [k, Number(v)]),
+                      );
+                      void run("metrics", { id: e.id, metrics });
+                    }}
+                  >
+                    <div className={s.grid}>
+                      {outcomes.map((k) => (
+                        <label key={k}>
+                          {k === "watchTime" ? "Watch time (s)" : label(k)}
+                          <input
+                            type="number"
+                            step={
+                              ["revenue", "watchTime"].includes(k) ? "any" : 1
+                            }
+                            min={0}
+                            defaultValue={e.metrics?.[k]}
+                            name={k}
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <button className={s.primary}>Save results</button>
+                  </form>
+                </details>
+              ))}
+              {more(history.length)}
+            </>
+          )}
+          {tab === 4 && (
+            <>
+              <h3>Learning history</h3>
+              <Values value={data.insights} />
+              {data.versions.map((v) => (
+                <details key={v.id} className={s.card}>
+                  <summary>Settings · {date(v.created)}</summary>
+                  <Values value={v.settings} />
+                  <button onClick={() => run("restore", { id: v.id })}>
+                    Restore settings
+                  </button>
+                </details>
+              ))}
+              {history.slice(0, limit).map((e) => (
+                <div key={e.id} className={s.card}>
+                  <small>
+                    {date(e.created)} · {e.score.total}/100
+                  </small>
+                  <h3>{e.item.title}</h3>
+                  <Values value={e.metrics} />
+                  <button
+                    onClick={() => {
+                      navigate(0);
+                      setSelected(e.id);
+                      anchor.current?.scrollIntoView();
+                    }}
+                  >
+                    View evidence & brief
+                  </button>
+                </div>
+              ))}
+              {more(history.length)}
+            </>
+          )}
+        </fieldset>
+      )}
+    </div>
+  );
+}

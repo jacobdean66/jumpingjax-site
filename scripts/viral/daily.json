@@ -1,0 +1,62 @@
+{
+  "name": "Social Posts \u00b7 Viral intelligence \u00b7 private daily cycle",
+  "nodes": [
+    {
+      "name": "Daily discovery and recovery",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "id": "09b37b36-13e2-49a4-8a3c-040292c2f3cc",
+      "position": [
+        0,
+        240
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "17 6,9,12 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Rank, plan, queue CPU reviews and roll up outcomes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "id": "534cb0ad-b8a5-405d-bfa5-2b492be1b891",
+      "position": [
+        320,
+        240
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://172.19.0.1:17861/daily",
+        "options": {
+          "timeout": 160000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Daily discovery and recovery": {
+      "main": [
+        [
+          {
+            "node": "Rank, plan, queue CPU reviews and roll up outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  }
+}

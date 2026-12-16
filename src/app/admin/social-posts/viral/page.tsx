@@ -1,0 +1,18 @@
+import { verifyAdminOwnerAccess } from "@/lib/admin/session";
+import { AdminAuthError } from "@/app/admin/auth-gate";
+import Header from "../SocialPostsPageHeader";
+import Panel from "./Panel";
+export const dynamic = "force-dynamic";
+export default async function Page() {
+  const auth = await verifyAdminOwnerAccess();
+  if (auth.ok && auth.identity.readOnly) return null;
+  if (!auth.ok) return <AdminAuthError reason={auth.reason} />;
+  return (
+    <main className="sp-page">
+      <section className="sp-container">
+        <Header title="Viral intelligence" />
+        <Panel />
+      </section>
+    </main>
+  );
+}
