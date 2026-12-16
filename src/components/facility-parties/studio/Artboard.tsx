@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
-import { useId, useMemo, type PointerEventHandler } from "react";
-import qr from "qrcode-generator";
+import { useId, type PointerEventHandler } from "react";
+import {useInvitationQr} from "../InvitationQrSource";
 import type { Layer, Project } from "@/lib/facility-parties/invitations/studio";
 import { birthdayLine } from "@/lib/facility-parties/invitations/details";
 import { FACILITY_INVITATION_VENUE as venue } from "@/lib/facility-parties/invitations/snapshot";
@@ -33,13 +33,6 @@ export function wording(card: Card, value: string) {
     qr: d?.qrCaption ?? "Scan to check in",
   };
   return value.replace(/\{(\w+)\}/g, (token, key) => data[key] ?? token);
-}
-function code(url: string) {
-  const q = qr(0, "M");
-  q.addData(url);
-  q.make();
-  // Vector modules keep sharp edges when a PDF viewer rescales a four-up sheet.
-  return "data:image/svg+xml;base64," + btoa(q.createSvgTag(8,32));
 }
 function path(points: number[][] = []) {
   return points.length
@@ -272,10 +265,7 @@ export function Artboard({
   grid?: boolean;
 }) {
   const id = "art" + useId().replace(/[^a-zA-Z0-9]/g, "");
-  const src = useMemo(
-    () => (card.waiverUrl ? code(card.waiverUrl) : card.qrUrl),
-    [card.waiverUrl, card.qrUrl],
-  );
+  const src = useInvitationQr(card.waiverUrl,true)??card.qrUrl;
   return (
     <div
       data-artboard=""

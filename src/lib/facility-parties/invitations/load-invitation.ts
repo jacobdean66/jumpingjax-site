@@ -51,6 +51,16 @@ type InvitationRow = {
 export async function loadFacilityInvitationView(
   bookingId: string,
 ): Promise<FacilityInvitationView | null> {
+  const loaded = await loadInspectionInput(bookingId);
+  if (!loaded) return null;
+  const {view, original, invitation, supabase} = loaded;
+  const releaseErrors=facts(view,original);
+  if(await savedReleaseBlocked(supabase,bookingId,invitation,original).catch(()=>true))releaseErrors.push("Staff must recheck the saved invitation.");
+  return releaseErrors.length?{...view,releaseErrors}:view;
+}
+
+// Inspection computes a fresh verdict. Guest release still requires the saved verdict above.
+export async function loadInspectionInput(bookingId: string) {
   if (!isValidBookingId(bookingId)) return null;
 
   const supabase = createServiceRoleClient();
@@ -102,7 +112,5 @@ export async function loadFacilityInvitationView(
     invitationQuantity: normalizeInvitationQuantity(data.invitation_quantity),
   };
   const original={childName:data.child_name??"",childAge:data.child_age??"",dateLabel:data.readable_date??"",timeLabel:data.readable_time??"",customerPhone:data.phone??""};
-  const releaseErrors=facts(view,original);
-  if(await savedReleaseBlocked(supabase,bookingId,data.invitation,original).catch(()=>true))releaseErrors.push("Staff must recheck the saved invitation.");
-  return releaseErrors.length?{...view,releaseErrors}:view;
+  return {view, original, invitation:data.invitation, supabase};
 }

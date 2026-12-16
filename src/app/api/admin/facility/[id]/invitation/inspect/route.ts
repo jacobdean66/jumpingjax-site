@@ -3,13 +3,12 @@ import sharp from "sharp";
 import { scanInvitation, redactCode } from "@/lib/facility-parties/invitations/inspection-image";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
-import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { recordInvitationEvent } from "@/lib/agent-manager/invitation-run";
 import {
   inspect,
   observations,
 } from "@/lib/facility-parties/invitations/quality";
-import { loadFacilityInvitationView } from "@/lib/facility-parties/invitations/load-invitation";
+import { loadInspectionInput } from "@/lib/facility-parties/invitations/load-invitation";
 import { invitationRevision } from "@/lib/facility-parties/invitations/admin-save";
 import { invitationThemeSearchLimit } from "@/lib/facility-parties/invitations/theme-search-limit";
 import { review } from "@/lib/facility-parties/invitations/visual-review";
@@ -37,15 +36,10 @@ export async function POST(
   if (!input.success || !z.string().uuid().safeParse(id))
     return privateJson({ error: "Render a smaller preview and retry." }, 400);
   const { o, jpeg, ai, revision } = input.data;
-  const db = createServiceRoleClient();
-  const { data: row } = await db
-    .from("facility_bookings")
-    .select("invitation,child_name,child_age,readable_date,readable_time,phone")
-    .eq("id", id)
-    .maybeSingle();
-  const card = await loadFacilityInvitationView(id);
-  if (!row || !card || invitationRevision(row.invitation) !== revision)
+  const loaded = await loadInspectionInput(id);
+  if (!loaded || invitationRevision(loaded.invitation) !== revision)
     return privateJson({ error: "Reload the latest invitation." }, 409);
+  const {view:card, original, invitation, supabase:db} = loaded;
   const image = Buffer.from(jpeg.split(",")[1], "base64");
   const raw = await sharp(image, { limitInputPixels: 8500000 })
     .ensureAlpha()
@@ -86,14 +80,6 @@ export async function POST(
       note: "QR region masked for privacy",
     }).catch(() => undefined);
   }
-  const original = {
-    childName: row.child_name ?? "",
-    childAge: row.child_age ?? "",
-    dateLabel: row.readable_date ?? "",
-    timeLabel: row.readable_time ?? "",
-    customerPhone: row.phone ?? "",
-  };
-
   const current = await library()
     .select("id,contents,inspection")
     .eq("booking_id", id)
@@ -128,7 +114,7 @@ export async function POST(
           kind: "version",
           title:
             card.snapshot.sourceText.slice(0, 160) || "Inspected invitation",
-          contents: row.invitation ?? {},
+          contents: invitation ?? {},
           inspection,
         });
   if (saved.error)
