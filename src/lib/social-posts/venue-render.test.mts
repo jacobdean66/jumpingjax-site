@@ -35,6 +35,7 @@ test("locked room pixels outside a synthetic subject are unchanged and bad backg
 });
 
 test("five-second keyed video encodes a portrait H264 clip and rejects a scene change",async()=>{
+  execFileSync(process.execPath, ["scripts/pack-venue-encoder.mjs"]);
   const sample = (filter:string) => execFileSync(ffmpeg.path,["-v","error","-f","lavfi","-i","color=0x00ff00:s=480x270:r=16:d=5","-vf",filter,"-c:v","libx264","-threads","2","-movflags","frag_keyframe+empty_moov","-f","mp4","pipe:1"]);
   const clip=await venueVideo(sample("drawbox=x=180:y=50:w=120:h=170:color=red:t=fill"));
   assert.ok(clip.includes(Buffer.from("avc1")));
