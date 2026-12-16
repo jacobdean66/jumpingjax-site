@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import sharp from "sharp";
 import { frameSize, overlayPeople, venuePlate } from "./venue-render";
 
-export async function venueVideo(bytes: Buffer) {
+export async function venueVideo(bytes: Buffer, cartoon = false) {
   const cwd = await mkdtemp(join(tmpdir(), "venue-"));
   const ffmpeg = join(cwd, process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg");
   const run = (args: string[]) => promisify(execFile)(ffmpeg, ["-nostdin","-v","error","-threads","2",
@@ -25,7 +25,7 @@ export async function venueVideo(bytes: Buffer) {
     try {
       for (let n=0; n<80; n++) {
         const offset = Math.min(n*frameSize, people.length-frameSize);
-        await out.writeFile(overlayPeople(plate,720,people.subarray(offset,offset+frameSize)));
+        await out.writeFile(overlayPeople(plate,720,people.subarray(offset,offset+frameSize),cartoon));
       }
     } finally { await out.close(); }
     await run(["-f","rawvideo","-pix_fmt","rgb24","-s","720x1280","-r","16","-i","clip.rgb",

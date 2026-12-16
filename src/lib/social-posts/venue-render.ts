@@ -20,7 +20,7 @@ export const frameSize = castWidth * castHeight * 3;
 
 // Keep the overlay inside the foreground of this particular play-floor photograph.
 // Require an open green border and gaps. Discard a bad matte instead of using a full AI frame.
-export function overlayPeople(plate: Buffer, width: number, rgb: Buffer) {
+export function overlayPeople(plate: Buffer, width: number, rgb: Buffer, cartoon = false) {
   if (rgb.length !== frameSize) throw new Error("Incomplete foreground");
   const result = Buffer.from(plate);
   const w = Math.round(width * .6), h = Math.round(w * 9 / 16);
@@ -39,6 +39,19 @@ export function overlayPeople(plate: Buffer, width: number, rgb: Buffer) {
       if (!alpha) continue;
       solid += alpha;
       const j = ((y+y0)*width+x+x0)*3;
+      if (cartoon) {
+        // Ink the silhouette and quantize only the people, leaving the room untouched.
+        let ink = false;
+        for (const offset of [-6,6,-6*castWidth,6*castWidth]) {
+          const k = i+offset;
+          if (rgb[k+1] - Math.max(rgb[k], rgb[k+2]) > 65) ink = true;
+        }
+        for (let c=0; c<3; c++) {
+          const tone = ink ? 24 : Math.round(rgb[i+c]/51)*51;
+          result[j+c] = Math.round(tone*alpha + (1-alpha)*plate[j+c]);
+        }
+        continue;
+      }
       result[j] = Math.round(r*alpha + (1-alpha)*plate[j]);
       result[j+1] = Math.round((g-Math.max(0,excess))*alpha + (1-alpha)*plate[j+1]);
       result[j+2] = Math.round(b*alpha + (1-alpha)*plate[j+2]);
@@ -48,11 +61,11 @@ export function overlayPeople(plate: Buffer, width: number, rgb: Buffer) {
   return result;
 }
 
-export async function venueImage(bytes: Buffer) {
+export async function venueImage(bytes: Buffer, cartoon = false) {
   const cast = await sharp(bytes, { limitInputPixels: 16000000 }).removeAlpha().toColourspace("srgb")
     .resize(castWidth*2,castHeight*2,{fit:"fill"}).png().toBuffer();
   const rgb = await sharp(cast).resize(castWidth,castHeight).raw().toBuffer();
   const plate = await sharp(await venuePlate(1080)).removeAlpha().raw().toBuffer();
-  const image = await sharp(overlayPeople(plate,1080,rgb), { raw:{width:1080,height:1920,channels:3} }).png().toBuffer();
+  const image = await sharp(overlayPeople(plate,1080,rgb,cartoon), { raw:{width:1080,height:1920,channels:3} }).png().toBuffer();
   return { image, cast };
 }

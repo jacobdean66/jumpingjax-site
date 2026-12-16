@@ -41,3 +41,15 @@ test("five-second keyed video encodes a portrait H264 clip and rejects a scene c
   assert.ok(clip.includes(Buffer.from("avc1")));
   await assert.rejects(venueVideo(sample("drawbox=x=0:y=0:w=480:h=270:color=red:t=fill:enable='gt(t,2)'")),/Unusable/);
 });
+
+test("cartoon ink changes only the foreground and never recolors the venue", async () => {
+  const { overlayPeople, frameSize } = await import("./venue-render");
+  const rgb = Buffer.alloc(frameSize, Buffer.from([0,255,0]));
+  for(let y=40;y<220;y++) rgb.fill(Buffer.from([241,100,20]),(480*y+155)*3,(480*y+325)*3);
+  const plate = Buffer.alloc(720*1280*3, 128);
+  const real = overlayPeople(plate,720,rgb);
+  const cartoon = overlayPeople(plate,720,rgb,true);
+  assert.notDeepEqual(real,cartoon);
+  for(let i=0;i<plate.length;i++) if(real[i]===128 && cartoon[i]!==128) assert.fail("room changed");
+  assert.ok(cartoon.includes(Buffer.from([24,24,24])));
+});

@@ -439,7 +439,7 @@ export async function updateSocialPostImageGenerationStatus(
 
 export async function saveScenePrompt(post: SocialPost, prompt: string) {
   const { data, error } = await createServiceRoleClient().from("social_posts")
-    .update({ prompt, approved_image_url: null })
+    .update({ prompt, approved_image_url: null, updated_at: new Date().toISOString() })
     .eq("id", post.id).eq("updated_at", post.updated_at)
     .eq("status", "draft").is("media_url", null)
     .select(SOCIAL_POST_SELECT).maybeSingle<SocialPost>();

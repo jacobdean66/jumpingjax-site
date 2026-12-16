@@ -1,3 +1,4 @@
+import { readStyle } from "./scene-ideas";
 import { roomNotes } from "./scene-correction";
 
 export const scenePrefix = "Play scene · ";
@@ -45,8 +46,9 @@ export function buildPlayScene(source: SceneSource, theme: string, promotion: st
     "Keep natural body proportions, contact shadows and realistic occlusion. Keep exits clear.",
   ].join(" ");
   const motion = indoor ? peopleDirection(theme, corrections, true) : [
+    readStyle(corrections).cartoon ? "Animate in an original cartoon style. Keep ink outlines and cel shading consistent. Show clear anticipation, action, and a playful follow-through." : "",
     "Animate this approved " + theme.trim() + " scene in a single five-second vertical shot.",
-    corrections ? "Maintain the exact number and appearance of the people in the approved frame. Animate their safe play according to these already-applied scene notes, without adding anyone during the shot: " + corrections : action,
+    readStyle(corrections).notes ? "Maintain the exact number and appearance of the people in the approved frame. Animate their safe play according to these already-applied scene notes, without adding anyone during the shot: " + corrections : action,
     "Hold the camera steady. End on the reaction.",
     "Keep the same fully clothed children, supervising adult, decorations and exact equipment throughout. Natural gravity and contact, no flips, collisions, face close-ups, new people, text or cuts.",
   ].join(" ");
@@ -64,12 +66,14 @@ export function buildPlayScene(source: SceneSource, theme: string, promotion: st
 }
 
 export function peopleDirection(theme: string, notes: string, animate = false) {
+  const { cartoon, notes: actions } = readStyle(roomNotes(notes));
   return [
-    animate ? "Animate only the existing people for five seconds. Keep their number and appearance fixed. Locked camera." :
-      "Photoreal full-body group viewed from behind, slightly elevated camera, bright overhead indoor light. Show the start of the action.",
+    cartoon ? "Original cartoon characters with thick ink outlines, bold flat colors and cel shading. Expressive full-body poses." : "Photoreal people.",
+    animate ? "Animate only the existing people over five seconds. Start the gesture immediately, reach its peak at second two, then land and cheer. Show clear limb movement throughout. Keep their number and appearance fixed. Locked camera." :
+      "Full-body group viewed from behind, slightly elevated camera, bright overhead indoor light. Show the start of the action.",
     "Fictional fully clothed children in distinct bright shirts and socks with one supervising adult at the side.",
     "Use " + theme.trim() + " only for clothing colors. No green clothing.",
-    "People and gestures only, in place: " + (roomNotes(notes) || (animate ? activities.facility : "Four children hop and clap.")),
+    "People and gestures only, in place: " + (actions || (animate ? activities.facility : "Four children hop and clap.")),
     "Keep everyone separated, entirely in frame with space on every edge and feet near the bottom.",
     "Pure seamless chroma key green (#00FF00) floor and background throughout, including between people. No shadows, objects, scenery, graphics or text.",
   ].join(" ");

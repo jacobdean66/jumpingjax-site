@@ -1,3 +1,5 @@
+import { readStyle } from "@/lib/social-posts/scene-ideas";
+import { sceneCorrection } from "@/lib/social-posts/scene-correction";
 import { isRoomPhoto } from "@/lib/social-posts/play-scene";
 import { venueVideo } from "@/lib/social-posts/venue-video";
 import { fetchPeopleLayer, storeVenueAsset } from "@/lib/social-posts/social-media-storage";
@@ -172,7 +174,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
         if (!isRoomPhoto(post.source_image_url) || asset.metadata?.locked_room !== post.source_image_url) {
           throw new Error("Missing locked photo");
         }
-        const clip = await venueVideo(await fetchPeopleLayer(mediaUrl));
+        const clip = await venueVideo(await fetchPeopleLayer(mediaUrl), readStyle(sceneCorrection(post.image_generation_prompt)).cartoon);
         const saved = await storeVenueAsset(id, crypto.randomUUID(), "clip", clip);
         mediaUrl = saved.permanentUrl;
         mediaSourceUrl = null;
