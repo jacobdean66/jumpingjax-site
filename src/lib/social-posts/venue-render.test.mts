@@ -68,3 +68,19 @@ test("the failed birthday brief plays without a provider or color key and keeps 
   const top = (b:Buffer)=>sharp(b).extract({top:370,left:0,width:720,height:120}).raw().toBuffer();
   assert.deepEqual(await top(still),await top(plate));
 });
+
+test("Game Day supplies its own transparent group for the locked play floor", async () => {
+  const { isGameDay, sceneIdeas } = await import("./scene-ideas");
+  const { gameDayImage } = await import("./venue-render");
+  assert.ok(isGameDay(sceneIdeas(true,12)[0].prompt));
+  assert.ok(!isGameDay("Four kids play football."));
+  const {cast,image}=await gameDayImage();
+  const plate=await venuePlate(1080);
+  const raw=(bytes:Buffer)=>sharp(bytes).removeAlpha().raw().toBuffer();
+  const before=await raw(plate);
+  const after=await raw(image);
+  assert.deepEqual(before.subarray(0,774*1080*3),after.subarray(0,774*1080*3));
+  assert.notDeepEqual(before,after);
+  assert.deepEqual(before.subarray(1051*1080*3),after.subarray(1051*1080*3));
+  await venueImage(cast);
+});

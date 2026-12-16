@@ -74,3 +74,13 @@ export async function venueImage(bytes: Buffer, cartoon = false) {
 export function partyFrame(plate: Buffer, width: number, notes: string, time = 0) {
   return sharp(plate).composite([{ input: Buffer.from(partyCast(notes,time,width)), gravity:"center" }]);
 }
+
+// Reuse a reviewed transparent group instead of asking a model to draw a keyable background.
+export async function gameDayImage() {
+  const group = await sharp(join(process.cwd(),"public/marketing/game-day-group.webp")).resize(820).png().toBuffer();
+  const cast = await sharp({create:{width:960,height:540,channels:3,background:"#00ff00"}})
+    .composite([{input:group,left:70,top:10}]).png().toBuffer();
+  const foreground = await sharp(group).resize(554).png().toBuffer();
+  const image = await sharp(await venuePlate(1080)).composite([{input:foreground,left:306,top:774}]).png().toBuffer();
+  return {cast,image};
+}
