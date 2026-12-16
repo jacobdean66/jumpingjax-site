@@ -1,3 +1,4 @@
+import ViralBrief from "../ViralBrief";
 import { sceneCorrection, samePostFrame } from "@/lib/social-posts/scene-correction";
 import {ModalStatus} from "../ModalWorkspace";
 import PlaySceneRender from "../PlaySceneRender";
@@ -45,6 +46,7 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
   const header = <SocialPostsPageHeader title={post.title ?? "Untitled Social Post"} query={query.slice(1)} singleLineTitle />;
   const editor = <SocialPostsAdminClient sceneMode={!!scene} posts={[post]} token={token} sourceImages={SOCIAL_SOURCE_IMAGES} marketingMemory={marketingMemory} agentUiProtection={agentUiProtection} ownerMode={auth.role === "owner"} detailMode />;
   const modal=resolved?.engine==="modal"&&auth.role==="owner"&&!auth.identity.readOnly;
+  const brief=auth.role==="owner"&&!auth.identity.readOnly&&post.status==="draft"&&post.media_type==="video"?<ViralBrief postId={id}/>:null;
   const back = modal?<Link href="/admin/social-posts?view=modal" className="inline-flex min-h-11 items-center font-bold">← Modal video</Link>: <Link href={`/admin/social-posts${query}`} className="inline-flex min-h-11 items-center font-bold text-sky-300">← Drafts</Link>;
   return (
     <main className={scene ? "sp-page sp-scene" : "sp-page"}><section className="sp-container">
@@ -53,6 +55,7 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
           {back}
           <h1 className="min-w-0 flex-1 truncate font-bold" title={post.title ?? ""}>{post.title}</h1>
         </div>
+        {brief}
         {modal&&<ModalStatus/>}
         <PlaySceneRender preferModal={modal} videoFailed={lastVideo?.generation_status === "failed"} month={Number(new Intl.DateTimeFormat("en-US", { month: "numeric", timeZone: "America/New_York" }).format(new Date()))} key={post.updated_at + pendingVideo + lastVideo?.generation_status} lastVideoId={lastVideo?.id ?? null} post={post} token={token} motion={scene.motion}
         canEditFrame={samePostFrame(post.generated_image_url, id, process.env.NEXT_PUBLIC_SUPABASE_URL)} owner={auth.role === "owner"} blocked={blocked} pendingVideo={pendingVideo} />
@@ -64,7 +67,7 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Dashboard navigation</summary>
           {header}
         </details>
-      </> : <>{header}{back}{editor}</>}
+      </> : <>{header}{back}{brief}{editor}</>}
     </section></main>
   );
 }

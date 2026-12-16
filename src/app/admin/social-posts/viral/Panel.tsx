@@ -36,6 +36,7 @@ type Entry = {
     video?: string;
     analysis?: Fields;
     competitor?: string;
+    occasion?: { theme: string; game: string; link: string; date: string };
   };
   score: {
     total: number;
@@ -46,11 +47,13 @@ type Entry = {
     evidence?: Record<string, string>;
   };
   draft?: Fields;
+  preview?: string;
   metrics?: Record<string, number>;
   postId?: string;
   sceneReady?: boolean;
 };
 type Data = {
+  calendar?: string;
   settings: SettingsData;
   history: Entry[];
   status: string[];
@@ -257,7 +260,9 @@ function Opportunity({
   run: (action: string, payload: Fields) => void;
 }) {
   const { item, score, draft, id } = e;
-  const [photo, choose] = useState("");
+  const matched = (draft?.occasion as { photo?: string } | undefined)?.photo;
+  const [picked, choose] = useState("");
+  const photo = matched || picked;
   const video = secure(item.video);
   const [failed, setFailed] = useState(false);
   const embed =
@@ -282,6 +287,15 @@ function Opportunity({
           <b>{score.total}</b> Viral Score
         </div>
       </div>
+      {item.occasion && (
+        <p>
+          <b>{item.occasion.theme}</b> · {item.occasion.date} ·{" "}
+          <a href={item.occasion.link} target="_blank" rel="noreferrer">
+            {item.occasion.game}
+          </a>{" "}
+          · Calendar match, no engagement measured
+        </p>
+      )}
       {video && !embed && (
         <video
           controls
@@ -353,6 +367,19 @@ function Opportunity({
       </details>
       {draft && (
         <div className={s.box}>
+          {e.preview && (
+            <>
+              <h3>Private ad preview</h3>
+              <video
+                src={e.preview}
+                aria-label="Seasonal ad preview"
+                controls
+                playsInline
+                preload="metadata"
+              />
+              <p>12 seconds · original soundtrack · review before use</p>
+            </>
+          )}
           <h3>Creative brief</h3>
           <Values
             value={{
@@ -399,9 +426,11 @@ function Opportunity({
             <Sparkles size={16} />
             {draft
               ? "Regenerate brief"
-              : item.platform === "local"
-                ? "Improve my video"
-                : "Generate from trend"}
+              : item.occasion
+                ? "Create themed ad preview"
+                : item.platform === "local"
+                  ? "Improve my video"
+                  : "Generate from trend"}
           </button>
         )}
         {draft && !e.postId && (
@@ -413,11 +442,11 @@ function Opportunity({
           <details className={s.box}>
             <summary>Prepare video in Studio</summary>
             <p>
-              For an untouched draft, use a catalog photo and replace its script
-              field with the Studio scene prompt. Your script stays here. No
-              render starts.
+              Prepare a five-second scene from a catalog photo. The full script
+              stays visible in the editor. No render starts.
             </p>
             <select
+              disabled={!!matched}
               aria-label="Catalog photo"
               value={photo}
               onChange={(ev) => choose(ev.target.value)}
@@ -562,6 +591,11 @@ export default function Panel({ sources }: Library) {
       if (!Array.isArray(state.history))
         throw new Error("Incomplete workspace response.");
       setData(state);
+      if (action === "calendar") {
+        navigate(0);
+        setSelected(state.history[0]?.id || "");
+        setMessage("Game matched to the seasonal calendar and rental catalog.");
+      }
       if (action === "search") {
         navigate(0);
         setFilter("Matches");
@@ -673,6 +707,15 @@ export default function Panel({ sources }: Library) {
               onSubmit={(ev) => run("search", { query: form(ev) })}
             >
               <h3>Discover trends</h3>
+              {data.calendar && (
+                <div className={s.box}>
+                  <strong>Seasonal game day</strong>
+                  <p>{data.calendar}</p>
+                  <button type="button" onClick={() => run("calendar")}>
+                    View game and rental match
+                  </button>
+                </div>
+              )}
               <div className={s.search}>
                 <input
                   type="search"

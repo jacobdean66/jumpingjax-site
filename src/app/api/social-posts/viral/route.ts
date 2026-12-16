@@ -1,3 +1,4 @@
+import { previewUrl } from "@/lib/viral/preview";
 import { prepareStudio } from "@/lib/viral/studio";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
 import { handle } from "@/lib/viral/store";
@@ -27,9 +28,16 @@ export async function POST(req: Request) {
     const body = JSON.parse(raw);
     if (body.action === "studio") {
       await prepareStudio(body.id, body.url);
-      return reply(await handle({ action: "load", id: body.id }));
+      body.action = "load";
     }
-    return reply(await handle(body));
+    const result = await handle(body);
+    if (result.history)
+      await Promise.all(
+        result.history.map(async (e) => {
+          if (e.preview) e.preview = await previewUrl(e.id, e.preview);
+        }),
+      );
+    return reply(result);
   } catch (e) {
     const msg =
       e instanceof Error ? e.message : (e as { message?: string })?.message;

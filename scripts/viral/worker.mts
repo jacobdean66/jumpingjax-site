@@ -1,5 +1,6 @@
 import {
   add,
+  calendarMatch,
   read,
   rows,
   get,
@@ -15,6 +16,7 @@ import { generate, learning } from "../../src/lib/viral/engine";
 import { createServer } from "node:http";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { renderSpot } from "./spot";
 async function work() {
   const { data } = await read("job")
     .or(
@@ -48,9 +50,10 @@ async function work() {
         job.payload.settings,
         await library(),
       );
+      const preview = await renderSpot(draft, row.id, job.id);
       const fresh = await get("result", row.id);
       if (!fresh.payload.postId)
-        await patch(fresh, { draft, reviewJob: job.id });
+        await patch(fresh, { draft, preview, reviewJob: job.id });
       console.log(job.id, draft.status, draft.compute);
     }
     await jobs({ state: "done" }).throwOnError();
@@ -86,24 +89,27 @@ async function cycle() {
     const result = await search({ ...s, competitors: [] }, query);
     reports.push(result);
   }
+  const calendar = await calendarMatch(s);
   const history = await library();
   const ids = new Set(reports.flatMap((r) => r.ids));
-  const choice = history
-    .filter(
-      (h) =>
-        ids.has(h.id) &&
-        !h.draft &&
-        !h.item.competitor &&
-        s.topics.some((t: string) =>
-          t
-            .toLowerCase()
-            .split(/\s+/)
-            .some(
-              (w) => w.length > 4 && h.item.title.toLowerCase().includes(w),
-            ),
-        ),
-    )
-    .sort((a, b) => b.score.total - a.score.total)[0];
+  const choice =
+    history.find((h) => h.id === calendar?.id && !h.draft) ??
+    history
+      .filter(
+        (h) =>
+          ids.has(h.id) &&
+          !h.draft &&
+          !h.item.competitor &&
+          s.topics.some((t: string) =>
+            t
+              .toLowerCase()
+              .split(/\s+/)
+              .some(
+                (w) => w.length > 4 && h.item.title.toLowerCase().includes(w),
+              ),
+          ),
+      )
+      .sort((a, b) => b.score.total - a.score.total)[0];
   if (choice)
     await add(
       "job",

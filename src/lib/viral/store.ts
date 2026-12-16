@@ -1,3 +1,4 @@
+import { activeGame, matchLocalGame } from "./occasion";
 import { scenePrefix } from "../social-posts/play-scene";
 import { createHash } from "node:crypto";
 import { createServiceRoleClient } from "../supabase/admin";
@@ -131,7 +132,11 @@ export async function search(s: Data, q: Data) {
     const history = await library();
     const ranked = items
       .slice(0, 30)
-      .map((item) => ({ item, score: score(item, s, history), query }))
+      .map((item) => ({
+        item: { ...item, occasion: matchLocalGame(item, s) },
+        score: score(item, s, history),
+        query,
+      }))
       .sort((a, b) => b.score.total - a.score.total);
     const ids: string[] = [];
     if (ranked.length) {
@@ -172,10 +177,26 @@ export async function search(s: Data, q: Data) {
     throw e;
   }
 }
+export async function calendarMatch(s: Data) {
+  const item = activeGame(s);
+  if (!item) return;
+  return add(
+    "result",
+    { item, score: score(item, s, await library()) },
+    "sports-" + item.eventAt + "-" + item.url,
+  );
+}
 export async function handle({ action, id, ...body }: Data) {
   let report;
   const s = await settings();
-  if (action === "settings")
+  if (action === "calendar") {
+    const match = await calendarMatch(s);
+    if (!match)
+      throw Error(
+        "Entry unavailable. No verified game and rental match for this date.",
+      );
+    id = match.id;
+  } else if (action === "settings")
     await add("settings", { settings: profile(body.settings) });
   else if (action === "restore")
     await add("settings", {
@@ -202,6 +223,11 @@ export async function handle({ action, id, ...body }: Data) {
   } else if (action === "generate") {
     const r = await get("result", id);
     if (r.payload.postId) throw Error("Open the saved draft to edit it.");
+    if (
+      r.payload.item.occasion &&
+      (!activeGame(s) || Date.parse(r.payload.item.eventAt) <= Date.now())
+    )
+      throw Error("Entry is out of season. Refresh the game search.");
     const job = await add(
       "job",
       { target: id, settings: s },
@@ -223,7 +249,9 @@ export async function handle({ action, id, ...body }: Data) {
     await patch(r, {
       metrics: previous.metrics ?? null,
       observed: previous.observed ?? null,
-      ...(r.payload.postId ? {} : { draft: previous.draft ?? null }),
+      ...(r.payload.postId
+        ? {}
+        : { draft: previous.draft ?? null, preview: previous.preview ?? null }),
     });
   } else if (action === "metrics") {
     const r = await get("result", id);
@@ -253,6 +281,14 @@ export async function handle({ action, id, ...body }: Data) {
       .limit(20)
       .throwOnError(),
   ]);
+  if (
+    id &&
+    !history.some((e) => e.id === id) &&
+    ["calendar", "poll", "draft", "studio", "generate"].includes(action)
+  ) {
+    const row = await get("result", id);
+    history.unshift({ ...row.payload, id, created: row.created });
+  }
   const linked = history.flatMap((r) => (r.postId ? [r.postId] : []));
   if (linked.length) {
     const { data } = await db()
@@ -282,6 +318,7 @@ export async function handle({ action, id, ...body }: Data) {
   ];
   return {
     history,
+    calendar: activeGame(current)?.title,
     versions,
     settings: current,
     insights,

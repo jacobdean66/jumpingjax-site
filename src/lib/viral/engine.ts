@@ -31,6 +31,7 @@ type Settings = {
   timezone?: string;
 };
 type Item = {
+  occasion?: import("./occasion").Occasion;
   title?: string;
   description?: string;
   url?: string;
@@ -440,7 +441,7 @@ export function score(item: Item, s: Settings, history: History[] = []) {
   };
 }
 
-function plan(
+export function plan(
   item: Item,
   s: Settings,
   history: History[],
@@ -466,6 +467,88 @@ function plan(
   const local = text(s.location, 65),
     city = local.split(",")[0],
     business = text(s.business, 80);
+  if (item.occasion) {
+    const g = item.occasion;
+    const hook = g.hooks[weak.includes(panel[0][0]) ? 1 : 0];
+    const cta = weak.includes(panel[2][0])
+      ? "Ask about dates"
+      : "Check your date";
+    const creative = {
+      hook,
+      challenge: g.challenge,
+      product: g.game,
+      city: local.replace(", South Carolina", ", SC"),
+      cta,
+      domain: g.domain,
+    };
+    const lines = [hook, g.challenge, g.game, cta + " • " + creative.domain];
+    const shots = [
+      "A bouncing basketball reveals the inflatable Basketball Shootout rental and holiday challenge.",
+      "Show three shots at a graphic hoop, one per beat.",
+      "Whip cut to the actual inflatable hoop rental photo and name.",
+      "Hold the logo, city and booking address.",
+    ];
+    const scenes = shots.map((shot, i) => ({
+      seconds: 3,
+      description: shot + " Overlay “" + lines[i] + "”",
+      imagePrompt:
+        g.theme +
+        " • " +
+        shot +
+        " Use the approved catalog reference. No team marks.",
+      videoPrompt:
+        "Vertical 9:16. " +
+        shot +
+        " " +
+        (weak.includes(panel[1][0])
+          ? "Keep the copy centered and still."
+          : "Cut on the beat."),
+    }));
+    const hashtags = [
+      "#" + city.replace(/[^a-z0-9]/gi, ""),
+      "#" + g.theme.replace(/\s/g, ""),
+      "#FamilyGames",
+    ];
+    const caption =
+      hook +
+      (/[?!]$/.test(hook) ? " " : "! ") +
+      g.challenge +
+      " Challenge the family with a " +
+      g.game +
+      " rental from " +
+      business +
+      " in " +
+      city +
+      ". " +
+      cta +
+      " → " +
+      g.link +
+      "\n" +
+      hashtags.join(" ");
+    return {
+      topic: g.game,
+      title: g.theme + " • " + g.game,
+      hooks: g.hooks,
+      creative,
+      occasion: g,
+      scenes,
+      voiceover: lines.join(" "),
+      script: lines
+        .map((l, i) => "[" + i * 3 + "–" + (i + 1) * 3 + "s] " + l)
+        .join("\n"),
+      caption,
+      hashtags,
+      cta,
+      variations: g.hooks.map((h) => caption.replace(hook, h)),
+      source: g.url,
+      postingTime:
+        "Test an evening post before " +
+        g.date +
+        ". Confirm rental dates first.",
+      rationale:
+        "A scheduled holiday game gives families a reason to play at halftime. Match the sport to the rental. No audience lift or availability assumed.",
+    };
+  }
   const rain = /rain|weather|storm|forecast/i.test(content(item));
   const date = item.eventAt && new Date(item.eventAt);
   const event =

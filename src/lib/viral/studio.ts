@@ -1,4 +1,5 @@
 import { playSources } from "../social-posts/play-sources";
+import { reviseScenePrompt } from "../social-posts/scene-correction";
 import { buildPlayScene } from "../social-posts/play-scene";
 import { createServiceRoleClient } from "../supabase/admin";
 import { get } from "./store";
@@ -10,6 +11,12 @@ export async function prepareStudio(id: string, url: string) {
   if (!source || !payload.postId || !payload.draft)
     throw Error("Entry unavailable.");
   const draft = payload.draft;
+  const occasion = draft.occasion;
+  if (occasion && source.url !== occasion.photo)
+    throw Error("Entry requires the matched catalog game.");
+  const notes = occasion
+    ? "A player takes a basketball shot at the actual hoop. A friend cheers. Warm holiday lights and evergreen garlands beyond the play area. No team colors or marks."
+    : "";
   const {
     goal,
     prompt,
@@ -17,12 +24,17 @@ export async function prepareStudio(id: string, url: string) {
     business_focus,
     motion_preset,
     camera_preset,
-  } = buildPlayScene(source, draft.topic, draft.caption);
+  } = buildPlayScene(
+    source,
+    occasion?.theme ?? draft.topic,
+    draft.caption,
+    notes,
+  );
   const { data, error } = await createServiceRoleClient()
     .from("social_posts")
     .update({
       goal,
-      prompt,
+      prompt: reviseScenePrompt(prompt, notes),
       campaign_id,
       business_focus,
       motion_preset,
