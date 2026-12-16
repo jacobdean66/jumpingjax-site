@@ -82,7 +82,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       post.image_generation_provider === "replicate" && post.prompt === post.image_generation_prompt &&
       post.image_prediction_id && req.nextUrl.searchParams.get("predictionId") === post.image_prediction_id &&
       req.nextUrl.searchParams.get("recover") === "1";
-    if (!retry && room && ["succeeded", "failed", "canceled"].includes(post.image_generation_status ?? "")) {
+    if (!retry && (room || post.image_generation_provider === "catalog-still") && ["succeeded", "failed", "canceled"].includes(post.image_generation_status ?? "")) {
       return NextResponse.json({ ok: true, status: post.image_generation_status, post,
         error: post.error_message, generatedImageUrl: post.generated_image_url });
     }

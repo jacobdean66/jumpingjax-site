@@ -153,7 +153,7 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
     }
   }
 
-  async function start(kind: "image" | "approve" | "video") {
+  async function start(kind: "image" | "approve" | "video", catalogOnly = false) {
     if (dirty) return;
     if (locked.current || job) return;
     locked.current = true;
@@ -162,17 +162,23 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
     const approve = kind === "approve";
     setProgress(approve ? "Saving approval…" : kind === "video" ? "Starting video…" : "Starting image…");
     const payload = approve ? { action: "accept_image", expectedImageUrl: frame } :
-      kind === "image" ? { mode: "edit",
-        editFrame: !room && savedNotes && useFrame && frame ? frame : undefined, finalImagePrompt: post.prompt, sourceImageUrl: post.source_image_url } :
+      kind === "image" ? { mode: "edit", catalogOnly,
+        editFrame: !catalogOnly && !room && savedNotes && useFrame && frame ? frame : undefined, finalImagePrompt: post.prompt, sourceImageUrl: post.source_image_url } :
       { finalPrompt: motion, sourceImageUrl: frame, qualityMode: high ? "high" : "draft" };
     try {
       const res = await fetch(base + (approve ? "" : kind === "image" ? "/generate-image" : "/generate-media"), {
         method: approve ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ token, ...payload, idempotencyKey: post.id + "-" + kind + "-" + (kind === "video" && lastVideoId ? lastVideoId : post.updated_at) }),
+        body: JSON.stringify({ token, ...payload, idempotencyKey: post.id + "-" + (catalogOnly ? "catalog" : kind) + "-" + (kind === "video" && lastVideoId ? lastVideoId : post.updated_at) }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.compliance?.summary || data.error || "Unable to start.");
-      if (kind === "approve") { router.refresh(); return; }
+      if (kind === "approve" || (catalogOnly && data.generatedImageUrl)) {
+        setProgress(catalogOnly ? "Catalog still saved. Review it before rendering." : "");
+        router.refresh();
+        locked.current=false;
+        setBusy(false);
+        return;
+      }
       if (!data.predictionId) throw new Error("No render ID. Reload before retrying.");
       setProgress("");
       setJob({ kind, id: data.predictionId });
@@ -225,7 +231,7 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
           className="relative min-w-0 overflow-hidden rounded-xl bg-slate-950">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={url} alt={i ? "Generated scene" : "Original photo"} className="sp-frame w-full object-contain" />
-          <span className="block py-1 text-center text-xs font-bold text-sky-200">{i ? stale ? "Previous image" : gameDay ? "Saved Game Day" : freeVideo ? "Saved cartoon" : "AI image" : "Original"} ↗</span>
+          <span className="block py-1 text-center text-xs font-bold text-sky-200">{i ? stale ? "Previous image" : gameDay ? "Saved Game Day" : freeVideo ? "Saved cartoon" : post.image_generation_provider==="catalog-still" ? "Catalog still" : "AI image" : "Original"} ↗</span>
         </a>)}
       </div>}
       {room && <p role="status" className="text-xs font-semibold">
@@ -295,6 +301,8 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
         {approved && !stale && <>
           {owner && !freeVideo ? <ModalStudio key={frame!} base={base} token={token} original={frame!} room={room} canStart blocked={busy||!!blocked} legacy={legacyControls}/> : legacyControls}
         </>}
+        {!room && owner && source && (!frame || stale) && <button type="button" className={button} disabled={busy || !!blocked}
+          onClick={()=>start("image",true)}>Use original rental photo for video · free</button>}
         <button disabled={busy || !!blocked} className={frame && !stale ? "min-h-11 rounded-full border border-slate-500 font-bold" : button} onClick={() => start("image")}>
           {busy ? "Working…" : gameDay ? "Save Game Day image · free" : local ? "Save cartoon image · free" : cartoon && (!frame || stale) ? "Create cartoon image · paid" : obsolete ? "Create image with original room · paid" : pending ? "Render revised image · paid" : frame ? "Regenerate image · paid" : "Create image · paid"}
         </button>
