@@ -318,14 +318,15 @@ export async function loadAdminRentalBookings(input: {
 
   const ids = rows.map((row) => row.id);
   const itemMap = new Map<string, RentalItemRow[]>();
-  const paymentMap = await loadBookingPaymentMap("rental", ids.map(String));
-  const googleOfferMap = await loadBookingGoogleOffers("rental",ids.map(String));
+  const [paymentMap, googleOfferMap, items] = await Promise.all([
+    loadBookingPaymentMap("rental", ids.map(String)),
+    loadBookingGoogleOffers("rental", ids.map(String)),
+    ids.length ? supabase.from("booking_rental_items")
+      .select("booking_id, rental_item, rental_name").in("booking_id", ids) : null,
+  ]);
 
-  if (ids.length > 0) {
-    const { data: itemRows, error: itemError } = await supabase
-      .from("booking_rental_items")
-      .select("booking_id, rental_item, rental_name")
-      .in("booking_id", ids);
+  if (items) {
+    const { data: itemRows, error: itemError } = items;
 
     if (itemError) throw new Error(itemError.message);
     for (const item of (itemRows ?? []) as RentalItemRow[]) {
@@ -397,21 +398,28 @@ export async function loadAdminRentalBookings(input: {
   return { bookings, summary: summaryFromStatuses(bookings) };
 }
 
-export async function loadAdminFacilityBookings(input: {
+type FacilityFilters = {
   from?: string;
   to?: string;
   status: string;
   view?: FacilityPartyView;
   today?: string;
   search?: string;
-}): Promise<{ bookings: AdminFacilityBooking[]; summary: AdminStatusSummary }> {
+};
+
+const PARTY_TASK_SELECT = "id,status,start_time,customer_name,email,phone,parent_name,child_name,readable_date,readable_time,total";
+
+type TaskRow = Pick<FacilityRow, "id" | "status" | "start_time" | "customer_name" | "email" | "phone" | "parent_name" | "child_name" | "readable_date" | "readable_time" | "total">;
+function facilityRows(input: FacilityFilters, columns: typeof PARTY_TASK_SELECT): Promise<TaskRow[]>;
+function facilityRows(input: FacilityFilters, columns: typeof FACILITY_SELECT): Promise<FacilityRow[]>;
+async function facilityRows(input: FacilityFilters, columns: string) {
   const supabase = createServiceRoleClient();
   const bounds = input.view && input.today
     ? facilityDashboardBounds({ ...input, view: input.view, today: input.today })
     : facilityAdminUtcBoundsForYmdRange({ from: input.from ?? defaultFromYmd(), to: input.to ?? defaultToYmd(input.from ?? defaultFromYmd()) });
   let query = supabase
     .from("facility_bookings")
-    .select(FACILITY_SELECT)
+    .select(columns)
     .order("start_time", { ascending: input.view !== "past" })
     .order("id", { ascending: true });
 
@@ -422,19 +430,43 @@ export async function loadAdminFacilityBookings(input: {
     query = query.eq("status", input.status);
   }
 
-  const rows: FacilityRow[] = [];
+  const rows: TaskRow[] = [];
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await query.range(offset, offset + 499);
     if (error) throw new Error(error.message);
-    const page = (data ?? []) as FacilityRow[];
+    const page = (data ?? []) as unknown as TaskRow[];
     rows.push(...page.filter((row) => matchesFacilityPartySearch({
       childName: row.child_name, parentName: row.parent_name, customerName: row.customer_name,
       phone: row.phone, startTime: row.start_time, readableDate: row.readable_date,
     }, input.search ?? "")));
     if (page.length < 500) break;
   }
+  return rows;
+}
+
+// Deposits and invitations only need the matching parties and their payment ledger.
+export async function loadPartyTaskBookings(input: FacilityFilters) {
+  const rows = await facilityRows(input, PARTY_TASK_SELECT);
+  const ledger = await loadBookingPaymentMap("facility", rows.map(row => row.id));
+  return rows.map(row => ({
+    id: row.id,
+    status: clean(row.status) ?? "pending",
+    startTime: row.start_time,
+    customerName: clean(row.customer_name) ?? "Guest",
+    childName: clean(row.child_name),
+    email: clean(row.email),
+    readableDate: clean(row.readable_date),
+    readableTime: clean(row.readable_time),
+    total: moneyNumber(row.total),
+    paymentEntries: ledger.get(row.id) ?? [],
+  }));
+}
+
+export async function loadAdminFacilityBookings(input: FacilityFilters): Promise<{ bookings: AdminFacilityBooking[]; summary: AdminStatusSummary }> {
+  const supabase = createServiceRoleClient();
+  const rows = await facilityRows(input, FACILITY_SELECT);
   const bookingIds = rows.map((row) => row.id);
-  const googleOfferMap = await loadBookingGoogleOffers("facility",bookingIds);
+  const googleOfferMap = new Map<string, SavedGoogleOffer>();
   const agreementMap = new Map<string, AdminAgreementSummary[]>();
   const paymentMap = new Map<string, AgreementPayment[]>();
   const bookingPaymentMap = new Map<string, BookingPaymentEntry[]>();
@@ -444,17 +476,19 @@ export async function loadAdminFacilityBookings(input: {
   >();
   for (let offset = 0; offset < bookingIds.length; offset += 100) {
     const batchIds = bookingIds.slice(offset, offset + 100);
-    const [history, payments] = await Promise.all([
-      loadAgreementHistoryForBookings(batchIds), loadBookingPaymentMap("facility", batchIds),
+    const [history, offers, workflowResult] = await Promise.all([
+      loadAgreementHistoryForBookings(batchIds),
+      loadBookingGoogleOffers("facility", batchIds),
+      supabase.from("booking_integration_workflows")
+        .select("booking_id, calendar_status, decision_email_status, last_error_class")
+        .eq("booking_kind", "facility")
+        .in("booking_id", batchIds),
     ]);
+    for (const [id, offer] of offers) googleOfferMap.set(id, offer);
     for (const [id, items] of history.agreementMap) agreementMap.set(id, items);
     for (const [id, items] of history.paymentMap) paymentMap.set(id, items);
-    for (const [id, items] of payments) bookingPaymentMap.set(id, items);
-    const { data: workflows, error: workflowError } = await supabase
-      .from("booking_integration_workflows")
-      .select("booking_id, calendar_status, decision_email_status, last_error_class")
-      .eq("booking_kind", "facility")
-      .in("booking_id", batchIds);
+    for (const [id, items] of history.ledger) bookingPaymentMap.set(id, items);
+    const { data: workflows, error: workflowError } = workflowResult;
     if (workflowError) {
       console.error("[admin/facility] workflow load failed", {
         code: workflowError.code,

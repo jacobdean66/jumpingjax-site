@@ -1,3 +1,4 @@
+import type { BookingPaymentEntry } from "@/lib/payments/booking-payments";
 import { loadBookingPaymentMap } from "@/lib/payments/store";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { formatStoredFacilityAddons } from "@/lib/facility-parties/addons";
@@ -63,7 +64,7 @@ type AgreementRow = {
 export async function loadAgreementHistoryForBookings(bookingIds: string[]) {
   const agreementMap = new Map<string, AdminAgreementSummary[]>();
   const paymentMap = new Map<string, AgreementPayment[]>();
-  if (bookingIds.length === 0) return { agreementMap, paymentMap };
+  if (bookingIds.length === 0) return { agreementMap, paymentMap, ledger: new Map<string, BookingPaymentEntry[]>() };
 
   const supabase = createServiceRoleClient();
   const [{ data: agreements, error: agreementError }, ledger] =
@@ -112,7 +113,7 @@ export async function loadAgreementHistoryForBookings(bookingIds: string[]) {
       recordedBy: e.recordedBy, notes: e.notes,
     })));
   }
-  return { agreementMap, paymentMap };
+  return { agreementMap, paymentMap, ledger };
 }
 
 export async function loadAgreementByToken(token: string): Promise<AgreementRow | null> {

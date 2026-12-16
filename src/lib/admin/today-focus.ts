@@ -65,8 +65,12 @@ export async function loadTodayFocusItems(): Promise<TodayFocusItem[]> {
   const today = todayYmd();
   const items: TodayFocusItem[] = [...morningBriefFocusItems(today)];
 
-  try {
-    const events = await loadScheduleEvents({ from: today, to: today });
+  const [schedule, routes] = await Promise.allSettled([
+    loadScheduleEvents({ from: today, to: today }),
+    loadAdminDeliveries(today),
+  ]);
+  if (schedule.status === "fulfilled") {
+    const events = schedule.value;
     for (const event of events) {
       const rentalEvent =
         event.type === "rental" || event.type === "foam-party";
@@ -84,12 +88,12 @@ export async function loadTodayFocusItems(): Promise<TodayFocusItem[]> {
         href: focusHrefForEvent(event),
       });
     }
-  } catch (error) {
-    console.error("[today-focus] schedule load failed", error);
+  } else {
+    console.error("[today-focus] schedule load failed", schedule.reason);
   }
 
-  try {
-    const deliveries = await loadAdminDeliveries(today);
+  if (routes.status === "fulfilled") {
+    const deliveries = routes.value;
     for (const booking of deliveries.bookings) {
       const already = items.some(
         (item) => item.id === `rental-${booking.id}` || item.href.includes(`booking-${booking.id}`),
@@ -103,8 +107,8 @@ export async function loadTodayFocusItems(): Promise<TodayFocusItem[]> {
         href: `/admin/rentals?from=${encodeURIComponent(today)}&to=${encodeURIComponent(today)}#booking-${encodeURIComponent(booking.id)}`,
       });
     }
-  } catch (error) {
-    console.error("[today-focus] deliveries load failed", error);
+  } else {
+    console.error("[today-focus] deliveries load failed", routes.reason);
   }
 
   return items;

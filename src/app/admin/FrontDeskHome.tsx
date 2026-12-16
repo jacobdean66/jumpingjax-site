@@ -12,6 +12,6 @@ export default async function AdminHomePage() {
       {auth.reason === "invalid_token" ? <div className="mt-6"><AdminTokenGate /></div> : null}
     </section>
   </main>;
-  const focusItems = await loadTodayFocusItems().catch(() => null);
+  const focusItems = loadTodayFocusItems().catch(() => null);
   return <FrontDeskDashboard role={auth.role} name={auth.identity.name} focusItems={focusItems} />;
 }

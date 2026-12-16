@@ -15,16 +15,16 @@ export async function MobilePaymentsSection({ page = 0, recentPage = 0 }: { page
     .order("paid_at", { ascending: false }).order("id").range(page * 50, page * 50 + 50);
   const receipts = (data ?? []) as unknown as Receipt[];
   const bookings = new Map<string, { name: string; href: string }>();
-  for (const kind of ["facility", "rental"] as const) {
+  await Promise.all((["facility", "rental"] as const).map(async kind => {
     const ids = [...new Set(receipts.flatMap(r => r.entry?.booking_kind === kind ? [r.entry.booking_id] : []))];
-    if (!ids.length) continue;
+    if (!ids.length) return;
     const { data: rows } = await db.from(kind === "facility" ? "facility_bookings" : "bookings")
       .select(kind === "facility" ? "id,customer_name,start_time" : "id,customer_name,event_date").in("id", ids);
     for (const row of (rows ?? []) as unknown as Booking[]) {
       const date = row.start_time ? new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(row.start_time)) : row.event_date?.slice(0, 10);
       bookings.set(`${kind}:${row.id}`, { name: row.customer_name, href: `/admin/${kind === "facility" ? "facility" : "rentals"}?status=all${date ? `&from=${date}&to=${date}` : ""}#booking-${row.id}` });
     }
-  }
+  }));
   const pageHref = (mobilePage: number) => `/admin/payments?page=${recentPage}&mobilePage=${mobilePage}#mobile-payments`;
   return <section id="mobile-payments" aria-labelledby="mobile-payments-heading" className="mt-6 scroll-mt-6 rounded-md border border-slate-200 bg-white p-5 shadow-sm">
     <h2 id="mobile-payments-heading" className="flex items-center gap-2 text-xl font-black"><Smartphone className="h-5 w-5 text-emerald-700" aria-hidden="true" />Mobile Payments</h2>
