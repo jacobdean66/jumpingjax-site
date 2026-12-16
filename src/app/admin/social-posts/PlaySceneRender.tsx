@@ -1,6 +1,7 @@
 "use client";
 
 import { sceneIdeas, readStyle, styleNotes, cartoonTag, locationTag } from "@/lib/social-posts/scene-ideas";
+import { partyCast, castPlan, studio } from "@/lib/social-posts/party-cast";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { birthdayGroup, roomNotes, reviseScenePrompt, sceneCorrection, correctionLimit } from "@/lib/social-posts/scene-correction";
@@ -12,6 +13,27 @@ type Props = {
   videoFailed: boolean; month: number; post: SocialPost; token: string; motion: string; pendingVideo: string | null;
   canEditFrame: boolean; lastVideoId: string | null; blocked: string | null; owner: boolean;
 };
+
+function CartoonPreview({ notes, source }: { notes: string; source: string }) {
+  const [playing, setPlaying] = useState(false);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    if (!playing) return;
+    const timer = setInterval(() => setTick(n => (n+1)%80), 1000/16);
+    return () => clearInterval(timer);
+  }, [playing]);
+  const actions = castPlan(notes);
+  return <button type="button" className="grid place-items-center gap-1 rounded-xl bg-slate-950 p-1 text-xs font-semibold text-white"
+    onClick={() => setPlaying(!playing)}>
+    <span className="relative block aspect-[4/3] h-[26svh] max-h-64 max-w-full">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={source} alt="Original Jumping Jax room" className="absolute inset-0 h-full w-full" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={"data:image/svg+xml;charset=utf-8,"+encodeURIComponent(partyCast(notes,tick/16))} alt="Cartoon group" className="absolute inset-0 h-full w-full" />
+    </span>
+    <span>{playing ? "Pause" : "Play preview"} · {actions.length} {actions.length===1?"kid":"kids"} · {Array.from(new Set(actions)).join(", ")}</span>
+  </button>;
+}
 
 export default function PlaySceneRender({ videoFailed, month, post, token, motion, canEditFrame, pendingVideo, lastVideoId, blocked, owner }: Props) {
   const router = useRouter();
@@ -42,6 +64,8 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
   const limit = correctionLimit - (cartoon ? cartoonTag.length + 1 : 0);
   const obsolete = room && post.generated_image_url && !roomCastUrl(post.generated_image_url, post.id);
   const frame = !obsolete && post.image_generation_status === "succeeded" ? post.generated_image_url : null;
+  const local = room && cartoon;
+  const freeVideo = local && post.image_generation_provider === studio;
   const approved = frame && frame === post.approved_image_url;
   const stale = Boolean(frame && (post.prompt !== post.image_generation_prompt || post.source_image_url !== post.original_image_url));
 
@@ -76,7 +100,7 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
         if (!stopped) setError(err instanceof Error ? err.message : "Status check paused.");
       }
     }
-    timer = setTimeout(check, 3000);
+    timer = setTimeout(check, job.id.startsWith(studio) ? 100 : 3000);
     return () => { stopped = true; clearTimeout(timer); };
   }, [job, error, base, token, router]);
 
@@ -176,21 +200,22 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
   const pending = !job && !post.media_url && !dirty && stale;
   return <section className="grid min-w-0 grid-cols-1 gap-2 rounded-2xl border border-slate-700 bg-white p-3 text-sm text-slate-900 [overflow-wrap:anywhere]">
     {!post.media_url && <>
+      {local && source && (!frame || stale || dirty) ? <CartoonPreview key={notes} notes={notes} source={source} /> :
       <div className={frame ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"}>
         {[source, frame].map((url, i) => url && <a key={i} href={url} target="_blank" rel="noopener noreferrer"
           className="relative min-w-0 overflow-hidden rounded-xl bg-slate-950">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={url} alt={i ? "Generated scene" : "Original photo"} className="sp-frame w-full object-contain" />
-          <span className="block py-1 text-center text-xs font-bold text-sky-200">{i ? stale ? "Previous image" : "AI image" : "Original"} ↗</span>
+          <span className="block py-1 text-center text-xs font-bold text-sky-200">{i ? stale ? "Previous image" : freeVideo ? "Saved cartoon" : "AI image" : "Original"} ↗</span>
         </a>)}
-      </div>
+      </div>}
       {room && <p role="status" className="text-xs font-semibold">
-        Original room locked · Only people on the mats can change.
+        {local ? "Real room · Supports 1–9 kids, hops, claps, cheers, waves and dance." : "Original room locked · Only people on the mats can change."}
         {obsolete ? " Previous image blocked. Create a new image to continue." : ""}
       </p>}
-      {!job && post.image_generation_status === "failed" && !error && <p role="alert">{post.error_message}</p>}
+      {!job && post.image_generation_status === "failed" && (!local || post.image_generation_provider === studio) && !error && <p role="alert">{post.error_message}</p>}
       {!job && <>
-        <details open={dirty || !frame || undefined}>
+        <details open={dirty || (!frame && !local) || undefined}>
         <summary className="min-h-11 cursor-pointer py-3 font-bold">{cartoon ? "Cartoon" : "Realistic"} · Edit style &amp; try 5 ideas</summary>
         <div className="grid gap-1">
         {styles}
@@ -209,7 +234,7 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
             <button type="button" disabled={busy || notes.length > limit} className={button + " flex-1"} onClick={saveChanges}>{busy ? "Saving…" : "Save instructions · free"}</button>
             <button type="button" disabled={busy} className="min-h-11 px-2 underline" onClick={() => { setNotes(savedNotes); setCartoon(saved.cartoon); setError(""); }}>Cancel</button>
           </div>
-          <p className="text-xs">Saving keeps the current image. Rendering a new one costs credits.</p>
+          <p className="text-xs">{local ? "Save instructions, then save the cartoon for free." : "Saving keeps the current image. Rendering a new one costs credits."}</p>
         </> : <>
           {pending && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 font-bold text-emerald-900">
             Instructions saved. Render below to update the image.
@@ -238,7 +263,7 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
         {input}
         {notes.length > limit && <p role="alert">Shorten your instructions by {notes.length-limit} characters.</p>}
         <button className={button} disabled={busy || notes.length > limit} onClick={copyScene}>{busy ? "Creating draft…" : cartoon ? "New cartoon draft · free" : "New realistic draft · free"}</button>
-        <p className="text-xs">Keeps this clip. Image and video renders cost credits.</p>
+        <p className="text-xs">{local ? "Keeps this clip. Facility cartoons are free." : "Keeps this clip. Image and video renders cost credits."}</p>
       </> :
       !dirty && <>
         {frame && !stale && !approved && <>
@@ -247,11 +272,11 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
         </>}
         {approved && !stale && <>
           <p role="status" className="font-bold">Image approved. Tap Render to start the video.</p>
-          <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={high} onChange={e => setHigh(e.target.checked)} /> High quality (may cost more)</label>
-          <button disabled={busy || !!blocked} className={button} onClick={() => start("video")}>Render 5s {cartoon ? "cartoon" : "video"}{high ? " · high quality" : ""} · paid</button>
+          {!freeVideo && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={high} onChange={e => setHigh(e.target.checked)} /> High quality (may cost more)</label>}
+          <button disabled={busy || !!blocked} className={button} onClick={() => start("video")}>Render 5s {cartoon ? "cartoon" : "video"}{!freeVideo && high ? " · high quality" : ""} · {freeVideo ? "free" : "paid"}</button>
         </>}
         <button disabled={busy || !!blocked} className={frame && !stale ? "min-h-11 rounded-full border border-slate-500 font-bold" : button} onClick={() => start("image")}>
-          {busy ? "Working…" : cartoon && (!frame || stale) ? "Create cartoon image · paid" : obsolete ? "Create image with original room · paid" : pending ? "Render revised image · paid" : frame ? "Regenerate image · paid" : "Create image · paid"}
+          {busy ? "Working…" : local ? "Save cartoon image · free" : cartoon && (!frame || stale) ? "Create cartoon image · paid" : obsolete ? "Create image with original room · paid" : pending ? "Render revised image · paid" : frame ? "Regenerate image · paid" : "Create image · paid"}
         </button>
       </>}
     {!post.media_url && <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Saved animation plan</summary><p>{room ? (savedNotes || "Kids hop and clap on the mats with an adult nearby.") : motion}</p></details>}

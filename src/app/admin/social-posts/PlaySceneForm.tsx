@@ -75,6 +75,6 @@ export default function PlaySceneForm({ sources, token }: { sources: SceneSource
     {source.category === "facility" ? <p className="mb-2 text-xs">Real room locked · Only people on the mats change.</p> : <details className="my-3 text-sm"><summary className="min-h-11 py-3">Preview the scene plan</summary><p>{cartoon ? "Cartoon · Original inflatable design in a themed setting." : motion}</p></details>}
     {error && <p role="alert">{error}</p>}
     <button disabled={busy || !theme.trim()} className="rounded-full bg-violet-700 px-5 py-3 font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Create video draft · free"}</button>
-    <p className="mt-2 text-xs">Image and video renders cost credits. Nothing auto-posts.</p>
+    <p className="mt-2 text-xs">{source.category === "facility" && cartoon ? "Facility cartoons are free. Nothing auto-posts." : "Image and video renders cost credits. Nothing auto-posts."}</p>
   </form>;
 }

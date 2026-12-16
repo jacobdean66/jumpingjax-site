@@ -1,3 +1,4 @@
+import { studio } from "@/lib/social-posts/party-cast";
 import { sceneCorrection } from "@/lib/social-posts/scene-correction";
 import { isRoomPhoto, peopleDirection, roomCastUrl, scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
@@ -259,7 +260,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
     idemStoreKey = idem.storeKey;
 
-    const started = await startVideoGeneration({
+    const local = room && post.image_generation_provider === studio;
+    const started = local ? {
+      provider: studio, jobId: studio + "-" + crypto.randomUUID(), status: "processing", sourceImageUrl: effectiveSourceImageUrl,
+    } : await startVideoGeneration({
       qualityMode,
       prompt: videoPrompt,
       sourceImageUrl: cast ?? effectiveSourceImageUrl,
@@ -304,7 +308,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
           assetType: "video",
           assetStage: "generated",
           provider: started.provider,
-          generationEngine: SOCIAL_VIDEO_PROVIDER,
+          generationEngine: local ? studio : SOCIAL_VIDEO_PROVIDER,
           predictionId: started.jobId,
           generationStatus: normalizedStatus,
           generationPrompt: videoPrompt,

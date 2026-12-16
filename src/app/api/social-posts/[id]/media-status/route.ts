@@ -1,3 +1,4 @@
+import { studio } from "@/lib/social-posts/party-cast";
 import { readStyle } from "@/lib/social-posts/scene-ideas";
 import { sceneCorrection } from "@/lib/social-posts/scene-correction";
 import { isRoomPhoto } from "@/lib/social-posts/play-scene";
@@ -129,7 +130,14 @@ export async function GET(req: NextRequest, context: RouteContext) {
       });
     }
 
-    const statusResult = await getVideoGenerationStatus(predictionId.trim());
+    const local = asset.provider === studio;
+    if (local && (!isRoomPhoto(post.source_image_url) || post.image_generation_provider !== studio ||
+      !post.approved_image_url || asset.metadata?.source_image_url !== post.approved_image_url ||
+      post.prompt !== post.image_generation_prompt || post.status !== "draft" || post.media_url)) {
+      return NextResponse.json({ status: "failed", error: "Reopen the current draft to review the approved cartoon." }, { status: 409 });
+    }
+    const statusResult = local ? { provider: studio, status: "succeeded", error: null, videoUrl: null }
+      : await getVideoGenerationStatus(predictionId.trim());
     const normalizedStatus = normalizeVideoProviderStatus(statusResult.status);
 
     if (normalizedStatus === "failed") {
@@ -148,7 +156,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       });
     }
 
-    if (normalizedStatus !== "succeeded" || !statusResult.videoUrl) {
+    if (normalizedStatus !== "succeeded" || (!local && !statusResult.videoUrl)) {
       // Still running — keep the row in sync without creating duplicates.
       if (asset.generation_status !== "processing") {
         await updateSocialPostAsset({
@@ -165,7 +173,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
       });
     }
 
-    let mediaUrl = statusResult.videoUrl;
+    let mediaUrl = statusResult.videoUrl ?? "";
     let mediaSourceUrl: string | null = statusResult.videoUrl;
     let storagePath: string | null = null;
 
@@ -174,7 +182,8 @@ export async function GET(req: NextRequest, context: RouteContext) {
         if (!isRoomPhoto(post.source_image_url) || asset.metadata?.locked_room !== post.source_image_url) {
           throw new Error("Missing locked photo");
         }
-        const clip = await venueVideo(await fetchPeopleLayer(mediaUrl), readStyle(sceneCorrection(post.image_generation_prompt)).cartoon);
+        const style = readStyle(sceneCorrection(post.image_generation_prompt));
+        const clip = await venueVideo(local ? null : await fetchPeopleLayer(mediaUrl), style.cartoon, style.notes);
         const saved = await storeVenueAsset(id, crypto.randomUUID(), "clip", clip);
         mediaUrl = saved.permanentUrl;
         mediaSourceUrl = null;

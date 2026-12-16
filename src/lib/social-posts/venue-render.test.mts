@@ -53,3 +53,18 @@ test("cartoon ink changes only the foreground and never recolors the venue", asy
   for(let i=0;i<plate.length;i++) if(real[i]===128 && cartoon[i]!==128) assert.fail("room changed");
   assert.ok(cartoon.includes(Buffer.from([24,24,24])));
 });
+
+test("the failed birthday brief plays without a provider or color key and keeps the original room", async () => {
+  const { birthdayGroup } = await import("./scene-correction");
+  const { castPlan, partyCast } = await import("./party-cast");
+  const { partyFrame } = await import("./venue-render");
+  assert.deepEqual(castPlan(birthdayGroup),["hop","hop","clap","clap","clap","cheer","cheer"]);
+  assert.deepEqual(castPlan("3 kids dance"),["dance","dance","dance"]);
+  assert.ok(!partyCast("<script>alert(1)</script>").includes("<script>"));
+  const plate = await venuePlate(720);
+  const still = await partyFrame(plate,720,birthdayGroup).png().toBuffer();
+  const next = await partyFrame(plate,720,birthdayGroup,.25).png().toBuffer();
+  assert.notDeepEqual(still,next);
+  const top = (b:Buffer)=>sharp(b).extract({top:370,left:0,width:720,height:120}).raw().toBuffer();
+  assert.deepEqual(await top(still),await top(plate));
+});

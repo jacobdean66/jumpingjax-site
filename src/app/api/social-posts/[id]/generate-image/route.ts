@@ -1,3 +1,5 @@
+import { studio } from "@/lib/social-posts/party-cast";
+import { readStyle } from "@/lib/social-posts/scene-ideas";
 import { correctedImageDirection, samePostFrame, sceneCorrection } from "@/lib/social-posts/scene-correction";
 import { peopleDirection, isRoomPhoto, scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
@@ -263,7 +265,11 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
     idemStoreKey = idem.storeKey;
 
-    const result = await startImageGeneration({
+    const local = room && readStyle(sceneCorrection(generationPrompt)).cartoon;
+    const result = local ? {
+      provider: studio, model: studio, predictionId: studio + "-" + crypto.randomUUID(),
+      status: "processing", generatedImageUrl: null,
+    } : await startImageGeneration({
       prompt: providerPrompt,
       sourceImageUrl: providerSourceImageUrl,
       mode,
