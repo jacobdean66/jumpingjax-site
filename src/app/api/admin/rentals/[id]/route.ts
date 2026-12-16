@@ -62,6 +62,8 @@ type RentalEditRow = {
 };
 
 type RentalItemRow = {
+  quantity?: number;
+  unit_price?: number | null;
   booking_id: number | string;
   rental_item: string;
   rental_name: string | null;
@@ -70,7 +72,7 @@ type RentalItemRow = {
 async function syncApprovedRentalCalendar(input: {
   supabase: ReturnType<typeof createServiceRoleClient>;
   booking: RentalEditRow;
-  items: { rental_item: string; rental_name: string | null }[];
+  items: { rental_item: string; rental_name: string | null; quantity?: number; unit_price?: number | null }[];
 }): Promise<boolean> {
   return withRentalCalendarSync(input.supabase, String(input.booking.id), input.booking.google_calendar_generation, true, async () => {
   const spanDays =
@@ -92,6 +94,8 @@ async function syncApprovedRentalCalendar(input: {
   const calendarItems = input.items.map((item) => ({
     rental_item: item.rental_item,
     rental_name: item.rental_name ?? undefined,
+    quantity: item.quantity,
+    unit_price: item.unit_price,
   }));
   const rentalOnlyItems = calendarItems.filter(
     (item) => !isFoamPartyRentalItem(item.rental_item),
@@ -309,7 +313,7 @@ export async function PATCH(
 
   const { data: itemRows, error: itemError } = await supabase
     .from("booking_rental_items")
-    .select("booking_id, rental_item, rental_name")
+    .select("booking_id, rental_item, rental_name, quantity, unit_price")
     .eq("booking_id", id);
 
   if (itemError) {

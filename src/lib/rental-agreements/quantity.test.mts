@@ -26,3 +26,9 @@ test("discount reconciliation preserves total cents and quantity",()=>{
  assert.equal(lines.reduce((n,x)=>n+x.quantity,0),80);
  assert.equal(lines.reduce((n,x)=>n+Math.round(x.unitPrice*100)*x.quantity,0),23799);
 });
+
+import { buildRentalListWithPrices } from "../rentals/rental-pricing-text";
+test("approval and calendar keep the original price even after catalog changes",()=>{
+ const text = buildRentalListWithPrices([{rental_item:"chairs",rental_name:"80 × Chairs",starting_price:4,quantity:80,unit_price:3}],"One Day",1);
+ assert.match(text,/80 × Chairs.*\$240/);
+});
