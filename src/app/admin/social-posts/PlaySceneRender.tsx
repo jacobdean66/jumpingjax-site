@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { sceneCorrection, correctionLimit } from "@/lib/social-posts/scene-correction";
+import { birthdayGroup, sceneCorrection, correctionLimit } from "@/lib/social-posts/scene-correction";
+import { facilityPhoto } from "@/lib/social-posts/play-scene";
 import type { SocialPost } from "@/lib/social-posts/social-post-data";
 
 type Job = { kind: "image" | "video"; id: string };
@@ -27,7 +28,8 @@ export default function PlaySceneRender({ post, token, motion, canEditFrame, pen
   const [high, setHigh] = useState(false);
   const savedNotes = sceneCorrection(post.prompt);
   const [notes, setNotes] = useState(savedNotes);
-  const [useFrame, setUseFrame] = useState(canEditFrame);
+  const [useFrame, setUseFrame] = useState(canEditFrame && savedNotes !== birthdayGroup);
+  const party = post.source_image_url?.endsWith(facilityPhoto) && post.campaign_id === "birthday-parties";
   const dirty = notes.trim() !== savedNotes;
   const frame = post.image_generation_status === "succeeded" ? post.generated_image_url : null;
   const approved = frame && frame === post.approved_image_url;
@@ -116,53 +118,64 @@ export default function PlaySceneRender({ post, token, motion, canEditFrame, pen
   }
 
   const button = "min-h-11 rounded-full bg-violet-700 px-4 py-2 font-bold text-white disabled:opacity-50";
-  return <section className="my-4 grid grid-cols-1 [overflow-wrap:anywhere] gap-3 rounded-2xl border border-violet-200 bg-white p-4 text-sm text-slate-900">
-    <h2 className="text-xl font-black">Photo to video · {post.title}</h2>
-    <div className="grid grid-cols-2 gap-2">
-      {[post.source_image_url, frame].map((url, i) => url && <figure key={i} className="min-w-0">
-        <a href={url} target="_blank" rel="noopener noreferrer" className="block">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={url} alt={i ? "Generated scene" : "Original photo"} className="max-h-80 w-full rounded-lg object-contain" />
-        <span className="flex min-h-11 items-center underline">{i ? "View AI frame" : "View original"}</span>
-        </a>
-      </figure>)}
-    </div>
-    {!job && !post.media_url && <div className="grid min-w-0 gap-2 rounded-xl border border-slate-300 p-3">
-      <label htmlFor="scene-notes" className="text-base font-bold">What should change?</label>
-      <textarea id="scene-notes" className="w-full rounded-lg border p-3 text-base" rows={4} maxLength={correctionLimit}
-        value={notes} disabled={busy} onChange={e => setNotes(e.target.value)}
-        placeholder="Add two more children. Have one bounce while the others cheer. Fix the extra hand." />
-      <p>Describe who should be there, what they do or what looks wrong. These notes guide the image and video. Your public caption stays the same.</p>
-      {dirty ? <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} className={button} onClick={saveChanges}>Save changes · free</button>
-        <button type="button" disabled={busy} className="min-h-11 px-2 underline" onClick={() => setNotes(savedNotes)}>Cancel</button>
-      </div> : savedNotes && <p role="status">{stale ? "Changes saved. Render a new frame to see them." : "Scene instructions saved."}</p>}
-      {!dirty && savedNotes && frame && canEditFrame && <label className="grid gap-1">Start the next image from
-        <select value={useFrame ? "frame" : "original"} disabled={busy} onChange={e => setUseFrame(e.target.value === "frame")} className="min-h-11 w-full rounded-lg border p-2">
-          <option value="frame">Current AI frame</option>
-          <option value="original">Original photo</option>
-        </select>
-      </label>}
-    </div>}
-    <details><summary className="min-h-11 py-3">View saved scene plan</summary><p>{motion}</p></details>
+  const source = post.source_image_url;
+  const pending = !job && !post.media_url && !dirty && stale;
+  return <section className="grid min-w-0 grid-cols-1 gap-2 rounded-2xl border border-slate-700 bg-white p-3 text-sm text-slate-900 [overflow-wrap:anywhere]">
+    {!post.media_url && <>
+      <div className={frame ? "grid grid-cols-2 gap-2" : "grid grid-cols-1"}>
+        {[source, frame].map((url, i) => url && <a key={i} href={url} target="_blank" rel="noopener noreferrer"
+          className="relative min-w-0 overflow-hidden rounded-xl bg-slate-950">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={url} alt={i ? "Generated scene" : "Original photo"} className="sp-frame w-full object-contain" />
+          <span className="block py-1 text-center text-xs font-bold text-sky-200">{i ? stale ? "Previous image" : "AI image" : "Original"} ↗</span>
+        </a>)}
+      </div>
+      {!job && <>
+        <div className="flex items-center justify-between gap-1">
+          <label htmlFor="scene-notes" className="font-bold">What should change?</label>
+          {party && notes !== birthdayGroup && <button type="button" disabled={busy} className="min-h-11 px-1 text-xs font-bold text-sky-300 underline"
+            onClick={() => { setNotes(birthdayGroup); setError(""); }}>Try 7 kids</button>}
+        </div>
+        <textarea id="scene-notes" className="w-full rounded-lg border px-3 py-2 text-base leading-5" rows={3} maxLength={correctionLimit}
+          value={notes} disabled={busy} onChange={e => { setNotes(e.target.value); setError(""); }}
+          placeholder="Describe the group, their actions or what to fix." />
+        {dirty ? <>
+          <div className="flex gap-3">
+            <button type="button" disabled={busy} className={button + " flex-1"} onClick={saveChanges}>{busy ? "Saving…" : "Save instructions · free"}</button>
+            <button type="button" disabled={busy} className="min-h-11 px-2 underline" onClick={() => { setNotes(savedNotes); setError(""); }}>Cancel</button>
+          </div>
+          <p className="text-xs">Saving keeps the current image. Rendering a new one costs credits.</p>
+        </> : <>
+          {pending && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 font-bold text-emerald-900">
+            Instructions saved. Render below to update the image.
+          </p>}
+          {savedNotes && frame && canEditFrame && <label className="flex items-center gap-2 text-xs font-bold">Start from
+            <select value={useFrame ? "frame" : "original"} disabled={busy} onChange={e => setUseFrame(e.target.value === "frame")} className="min-h-11 min-w-0 flex-1 rounded-lg border p-2">
+              <option value="frame">Current AI image</option>
+              <option value="original">Original photo</option>
+            </select>
+          </label>}
+        </>}
+      </>}
+    </>}
     {blocked && <p role="alert">{blocked}</p>}
     {error && <p role="alert">{error}</p>}
     {job ? <div role="status">{error ? <button className={button} onClick={() => setError("")}>Resume status check</button> :
-      "Rendering " + (job.kind === "image" ? "first frame" : "video") + "… You can reopen this draft to check progress."}</div> :
-      post.media_url ? <p>Review the rendered clip below for accurate equipment, natural movement and safe play before sharing.</p> :
-      dirty ? <p>Save or cancel your changes before rendering or approving.</p> :
-      <div className="grid gap-3">
-        {stale && !savedNotes && <p>The photo or prompt changed. Create a new first frame.</p>}
+      "Rendering " + (job.kind === "image" ? "image" : "video") + "… Reopen this draft anytime to check progress."}</div> :
+      post.media_url ? <p>Review the clip below for accurate equipment, natural movement and safe play.</p> :
+      !dirty && <>
         {frame && !stale && !approved && <>
-          <p>Check the equipment, layout, proportions, faces and play activity. Approve only if they look right.</p>
-          <button disabled={busy || !owner} className={button} onClick={() => start("approve")}>{owner ? "Approve this frame for animation" : "Owner review needed"}</button>
+          <p className="text-xs">Check the equipment, people and play activity before approving.</p>
+          <button disabled={busy || !owner} className={button} onClick={() => start("approve")}>{owner ? "Approve for animation" : "Owner review needed"}</button>
         </>}
         {approved && !stale && <>
           <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={high} onChange={e => setHigh(e.target.checked)} /> High quality (may cost more)</label>
           <button disabled={busy || !!blocked} className={button} onClick={() => start("video")}>Render 5-second {high ? "high quality" : "draft"} video · paid</button>
         </>}
-        <button disabled={busy || !!blocked} className={button} onClick={() => start("image")}>{savedNotes ? "Render revised image" : frame ? "Regenerate themed first frame" : "Create themed first frame"} · paid</button>
-        <p>Each render uses provider credits. Nothing is published automatically.</p>
-      </div>}
+        <button disabled={busy || !!blocked} className={frame && !stale ? "min-h-11 rounded-full border border-slate-500 font-bold" : button} onClick={() => start("image")}>
+          {busy ? "Working…" : pending ? "Render revised image · paid" : frame ? "Regenerate image · paid" : "Create image · paid"}
+        </button>
+      </>}
+    <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Saved animation plan</summary><p>{motion}</p></details>
   </section>;
 }
