@@ -8,7 +8,7 @@ import {
   explicitBackdrop,
 } from "./command";
 import { adviceSchema } from "./correction";
-import { starter, studioSchema, warnings } from "./studio";
+import { fitPictureToCard, layer, starter, studioSchema, warnings } from "./studio";
 import { resolveInvitationSnapshot } from "./snapshot";
 
 const request =
@@ -110,4 +110,31 @@ test("literal opacity commands preview immediately while compound requests use v
     "opacity 120%",
   ])
     assert.equal(opacityPreview(prompt), undefined);
+});
+
+test("fit resets crop, keeps edits and places the picture behind the invitation", () => {
+  const p = starter();
+  Object.assign(p.layers[1], { zoom: 2, panX: 1, panY: -1, rotation: 30, stretch: true, opacity: 0.4, flip: true });
+  const result = fitPictureToCard(p, 1, false);
+  assert.deepEqual(result.layers[0], {
+    ...p.layers[1], x: 0, y: 0, w: 1200, h: 800, cover: true, stretch: false,
+    rotation: 0, zoom: 1, panX: 0, panY: 0, opacity: 1,
+  });
+  assert.deepEqual(result.layers.slice(1), p.layers.slice(2));
+  assert.equal(p.layers[1].zoom, 2);
+  assert.deepEqual(studioSchema.parse(result), result);
+});
+
+test("ink saver fits only the selected image on white and respects locks", () => {
+  const p = starter();
+  p.layers.push(layer("image"));
+  const i = p.layers.length - 1;
+  const result = fitPictureToCard(p, i, true);
+  assert.equal(result.paper, "#ffffff");
+  assert.equal(result.gradient, undefined);
+  assert.equal(result.layers[0].opacity, 0.3);
+  assert.deepEqual(result.layers.slice(1), p.layers.slice(0, i));
+  assert.deepEqual(fitPictureToCard(result, 0, true), result);
+  p.layers[i].locked = true;
+  assert.equal(fitPictureToCard(p, i, true), p);
 });

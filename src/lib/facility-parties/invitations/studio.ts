@@ -87,6 +87,40 @@ export type Layer = z.infer<typeof layerSchema>;
 export function layer(kind: Layer["kind"], props: Partial<Layer> = {}): Layer {
   return layerSchema.parse({ kind, x: 400, y: 310, w: 340, h: 130, ...props });
 }
+export function isStarterMat(l: Layer, i: number) {
+  return (
+    i === 0 &&
+    l.kind === "ellipse" &&
+    !l.locked &&
+    l.x === 710 &&
+    l.y === 40 &&
+    l.w === 450 &&
+    l.h === 450 &&
+    l.opacity === 0.8 &&
+    l.fill === "#ffffff"
+  );
+}
+
+export function fitPictureToCard(p: Project, index: number, saveInk: boolean): Project {
+  const picture = p.layers[index];
+  if (!picture || picture.locked || !["photo", "image"].includes(picture.kind)) return p;
+  const background = {
+    ...picture,
+    x: 0, y: 0, w: 1200, h: 800,
+    rotation: 0, zoom: 1, panX: 0, panY: 0,
+    cover: true, stretch: false, hidden: false,
+    opacity: saveInk ? 0.3 : 1,
+  };
+  const rest = p.layers.filter((item, i) =>
+    i !== index && !(picture.kind === "photo" && isStarterMat(item, i))
+  );
+  return {
+    ...p,
+    ...(saveInk ? { paper: "#ffffff", gradient: undefined } : {}),
+    layers: [background, ...rest],
+  };
+}
+
 export const palettes = [
   ["Ocean", "#effaff", "#c8ebff", "#063c69", "#007590"],
   ["Berry", "#fff3fc", "#fddbe9", "#592058", "#b01658"],

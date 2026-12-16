@@ -4,6 +4,7 @@ import { useRef, useState, useEffect, type PointerEvent } from "react";
 import {DesignLibrary,library,type SavedDesign} from "./DesignLibrary";
 import { useRouter } from "next/navigation";
 import {
+  fitPictureToCard,
   fonts,
   studioSchema,
   starter,
@@ -154,6 +155,10 @@ export default function Studio(props: Props) {
     commit({ ...p, layers: [...p.layers, item] });
     select(p.layers.length);
     setTool("Select");
+  }
+  function fitPicture(saveInk: boolean) {
+    commit(fitPictureToCard(p, index, saveInk));
+    select(0);
   }
   function move(to: number) {
     const layers = p.layers.slice();
@@ -506,6 +511,13 @@ export default function Studio(props: Props) {
       </button>
       {!l.locked && (
         <>
+          {(l.kind === "photo" || l.kind === "image") && src && (
+            <>
+              <button onClick={() => fitPicture(false)}>Fit to card · 100%</button>
+              <button onClick={() => fitPicture(true)}>Fit + save ink · 30%</button>
+              <p>Fills the card behind the text. Edges may crop. Save ink uses white paper.</p>
+            </>
+          )}
           <button
             onClick={() =>
               add({

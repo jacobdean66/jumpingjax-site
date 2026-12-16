@@ -1,4 +1,4 @@
-import { layer, starter, studioSchema, type Project } from "./studio";
+import { isStarterMat, layer, starter, studioSchema, type Project } from "./studio";
 import { previewEdits } from "./visual-edits";
 import type { Advice } from "./correction";
 
@@ -112,17 +112,7 @@ export function commandLayout(p: Project, advice: Advice, custom: boolean) {
   });
   // Standard designs use a blank starter photo mat. Keep staff-created layers.
   const rest = edited.layers.filter((l, i) => {
-    const mat =
-      i === 0 &&
-      l.kind === "ellipse" &&
-      !l.locked &&
-      l.x === 710 &&
-      l.y === 40 &&
-      l.w === 450 &&
-      l.h === 450 &&
-      l.opacity === 0.8 &&
-      l.fill === "#ffffff";
-    return l !== photo && !mat && (custom || l.kind !== "star");
+    return l !== photo && !isStarterMat(l, i) && (custom || l.kind !== "star");
   });
   return studioSchema.parse({
     ...edited,
