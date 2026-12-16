@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { facilityAdminDay } from "@/lib/admin/facility-admin-date";
-import { loadAdminFacilityBookings } from "@/lib/admin/operations";
+import { loadPartyTaskBookings } from "@/lib/admin/operations";
 import { facilityDepositStatus, formatCents, remainingBookingBalanceCents, sumBookingPaymentCents } from "@/lib/payments/booking-payments";
 import { AdminAuthError, AdminHeader, AdminNav, AdminShell, StatusBadge } from "../_components";
 import { BookingPaymentButton } from "../BookingPaymentButton";
@@ -18,8 +18,8 @@ export async function PartyTaskPage({ task, searchParams }: { task: "deposits" |
   const correction = task === "invitations" && parsedCorrection.success ? parsedCorrection.data.message : "";
   const view = params.view === "past" ? "past" : "upcoming";
   const title = task === "deposits" ? "Facility Deposits" : "Make / Print Invitations";
-  const result = await loadAdminFacilityBookings({ status: "all", view, today: facilityAdminDay(), search: q })
-    .then(data => ({ bookings: data.bookings, error: false }))
+  const result = await loadPartyTaskBookings({ status: "all", view, today: facilityAdminDay(), search: q })
+    .then(bookings => ({ bookings, error: false }))
     .catch(() => ({ bookings: [], error: true }));
   return <AdminShell>
     <AdminHeader eyebrow="Front Desk" title={title} />

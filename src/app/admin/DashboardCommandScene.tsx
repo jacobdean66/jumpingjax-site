@@ -168,14 +168,14 @@ export default function DashboardCommandScene() {
   const animate = enabled && visible && inView;
   if (failed) return <DashboardSculptureFallback />;
   return <div ref={container} className="jax-command-scene" data-render-mode={animate ? "animated" : "still"} aria-label="Interactive Jumping Jax 3D task stations">
-    <Canvas shadows dpr={[1, 1.5]} frameloop={animate ? "always" : "demand"} camera={{ position: [7.6, 7.5, 10.3], fov: 37, zoom: desktop ? 1.5 : 1.12 }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }} fallback={<DashboardSculptureFallback />} onCreated={({ gl, camera }) => {
+    <Canvas shadows={desktop} dpr={[1, desktop ? 1.5 : 1]} frameloop={animate ? "always" : "demand"} camera={{ position: [7.6, 7.5, 10.3], fov: 37, zoom: desktop ? 1.5 : 1.12 }} gl={{ antialias: true, alpha: true, powerPreference: "high-performance" }} fallback={<DashboardSculptureFallback />} onCreated={({ gl, camera }) => {
       camera.lookAt(0, .2, 0);
       gl.domElement.setAttribute("data-jax-renderer", "threejs");
       gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true });
     }}>
       <ambientLight intensity={1.3} />
       <hemisphereLight args={["#b9e2ff", "#153e57", 1.8]} />
-      <directionalLight position={[3, 8, 6]} intensity={4} castShadow shadow-mapSize={[1024, 1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.03} />
+      <directionalLight position={[3, 8, 6]} intensity={4} castShadow={desktop} shadow-mapSize={[1024, 1024]} shadow-camera-left={-6} shadow-camera-right={6} shadow-camera-top={6} shadow-camera-bottom={-6} shadow-normalBias={.03} />
       <pointLight position={[-4, 4, -2]} intensity={22} color="#c685ef" />
       <pointLight position={[4, 3, 3]} intensity={15} color="#6be8d0" />
       <CommandDeck animate={animate} />

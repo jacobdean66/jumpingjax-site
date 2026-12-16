@@ -597,14 +597,22 @@ export async function loadAdminDeliveriesForDates(
   const windowEnd = addDays(maxDate, 14);
   const supabase = createServiceRoleClient();
 
-  const { data: rows, error } = await supabase
-    .from("bookings")
-    .select(RENTAL_DELIVERY_SELECT)
-    .in("status", RENTAL_OPERATIONAL_STATUSES)
-    .gte("event_date", windowStart)
-    .lte("event_date", windowEnd)
-    .order("event_start_time", { ascending: true, nullsFirst: false })
-    .order("customer_name", { ascending: true });
+  const [{ data: rows, error }, { data: workDateItems, error: workDateError }] = await Promise.all([
+    supabase
+      .from("bookings")
+      .select(RENTAL_DELIVERY_SELECT)
+      .in("status", RENTAL_OPERATIONAL_STATUSES)
+      .gte("event_date", windowStart)
+      .lte("event_date", windowEnd)
+      .order("event_start_time", { ascending: true, nullsFirst: false })
+      .order("customer_name", { ascending: true }),
+    supabase
+      .from("booking_rental_items")
+      .select(RENTAL_ITEM_SELECT)
+      .or(
+        `delivery_date.in.(${dates.join(",")}),pickup_date.in.(${dates.join(",")})`,
+      ),
+  ]);
 
   if (error) {
     throw new Error(error.message);
@@ -612,13 +620,6 @@ export async function loadAdminDeliveriesForDates(
 
   let bookings = (rows ?? []) as RentalDeliveryRow[];
   const bookingIdSet = new Set(bookings.map((booking) => String(booking.id)));
-
-  const { data: workDateItems, error: workDateError } = await supabase
-    .from("booking_rental_items")
-    .select(RENTAL_ITEM_SELECT)
-    .or(
-      `delivery_date.in.(${dates.join(",")}),pickup_date.in.(${dates.join(",")})`,
-    );
 
   if (workDateError) {
     throw new Error(workDateError.message);

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { AdminNav } from "@/app/admin/_components";
 import { AdminTokenGate } from "@/app/admin/AdminTokenGate";
@@ -33,11 +34,13 @@ export default async function AdminPaymentsPage({ searchParams }: Props) {
   }
 
   const page = Math.max(0, Math.min(10000, Number.parseInt(resolved?.page ?? "0", 10) || 0));
-  const recent = await loadRecentPayments(page);
-  const {data: unlinked, error: reviewError} = await createServiceRoleClient().from("swipesimple_transaction_imports")
+  const [recent, {data: unlinked, error: reviewError}] = await Promise.all([
+    loadRecentPayments(page),
+    createServiceRoleClient().from("swipesimple_transaction_imports")
     .select("transaction_id,transaction_number,amount_cents,payer_name,paid_at,review_note,invoice_number,reference")
     .is("payment_entry_id",null).ilike("result","approved").ilike("transaction_type","sale")
-    .order("paid_at",{ascending:false}).limit(100);
+    .order("paid_at",{ascending:false}).limit(100),
+  ]);
   return (
     <main className="min-h-screen bg-[#eef3f8] px-4 py-8 text-slate-950 sm:px-6">
       <div className="mx-auto max-w-5xl">
@@ -64,7 +67,9 @@ export default async function AdminPaymentsPage({ searchParams }: Props) {
           <PaymentHub />
         </section>
         {auth.role === "owner" ? <SwipeSimpleCsvImport /> : null}
-        <MobilePaymentsSection page={Math.max(0, Math.min(10000, Number.parseInt(resolved?.mobilePage ?? "0", 10) || 0))} recentPage={page} />
+        <Suspense fallback={<p role="status">Loading mobile payments…</p>}>
+          <MobilePaymentsSection page={Math.max(0, Math.min(10000, Number.parseInt(resolved?.mobilePage ?? "0", 10) || 0))} recentPage={page} />
+        </Suspense>
         <section className="mt-6 rounded-md border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-xl font-black">Recent Purchases</h2>
           <p className="mt-2 text-sm text-slate-600">Recorded booking payments, including deposits. The payer and booking customer can be different people. Card fees are separate from the amount credited to the booking.</p>
