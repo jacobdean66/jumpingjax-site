@@ -39,3 +39,9 @@ export function sceneIdeas(room: boolean, month: number) {
       action[0].toLowerCase() + action.slice(1),
   }));
 }
+
+export const gameDayProvider = "game-day-v1";
+export const gameDayGroup = "/marketing/game-day-group.webp";
+export function isGameDay(notes: string) {
+  return notes.trim() === sceneIdeas(true,12)[0].prompt;
+}

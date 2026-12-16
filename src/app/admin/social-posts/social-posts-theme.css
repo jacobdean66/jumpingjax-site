@@ -746,3 +746,20 @@
   height: 100%;
   object-fit: contain;
 }
+
+.social-posts-theme .sp-game-day {
+  position: relative;
+  width: min(100%, 40svh, 480px);
+  aspect-ratio: 4 / 3;
+}
+.social-posts-theme .sp-game-day img {
+  position: absolute;
+  width: 100%;
+  height: auto;
+  inset: 0;
+}
+.social-posts-theme .sp-game-day img + img {
+  width: 51.2963%;
+  top: 27.037%;
+  left: 28.3333%;
+}

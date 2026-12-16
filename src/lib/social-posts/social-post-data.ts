@@ -410,6 +410,7 @@ export async function startSocialPostImageGeneration(
 export async function updateSocialPostImageGenerationStatus(
   id: string,
   input: {
+    expectedPrediction?: string;
     status: string;
     generatedImageUrl?: string | null;
     generatedImageSourceUrl?: string | null;
@@ -417,7 +418,7 @@ export async function updateSocialPostImageGenerationStatus(
   },
 ): Promise<SocialPost> {
   const supabase = createServiceRoleClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("social_posts")
     .update({
       image_generation_status: cleanText(input.status),
@@ -426,7 +427,9 @@ export async function updateSocialPostImageGenerationStatus(
       error_message: cleanText(input.errorMessage),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", id)
+    .eq("id", id);
+  if (input.expectedPrediction) query = query.eq("image_prediction_id", input.expectedPrediction);
+  const { data, error } = await query
     .select(SOCIAL_POST_SELECT)
     .single<SocialPost>();
 

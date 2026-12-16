@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
-    "/api/social-posts/*/*-status": ["./public/marketing/jumping-jax-facility-empty-v2.png", "./public/logo.png", "./public/marketing/venue-footer.svg"],
+    "/api/social-posts/*/*-status": ["./public/marketing/jumping-jax-facility-empty-v2.png", "./public/logo.png", "./public/marketing/venue-footer.svg", "./public/marketing/game-day-group.webp"],
     "/api/social-posts/*/media-status": ["./.generated/venue-encoder.br"],
     "/api/admin/agents/supervisor-chat": ["./.generated/agent-repository-index.json"],
     "/api/facility/invitations/themes/*": ["./public/invitation-library/**/*.png"],
