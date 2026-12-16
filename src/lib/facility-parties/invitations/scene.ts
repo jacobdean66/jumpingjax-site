@@ -3,6 +3,7 @@ import { z } from "zod";
 
 export const sceneSchema = z
   .object({
+    wideCard: z.boolean().optional(),
     cinematic: z.boolean().optional(),
     hiddenAge: z.number().int().min(1).max(99).optional(),
     mode: z.enum(["revise", "combine", "refine"]),

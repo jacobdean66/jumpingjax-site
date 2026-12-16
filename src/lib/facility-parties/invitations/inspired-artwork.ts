@@ -79,7 +79,7 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
   const style = await inspirationStyle(reference, input.theme, input.description);
   if (input.action === "style") return stage(input.theme, style, jpegBytes(input.artwork));
 
-  const fingerprint = createHash("sha256").update(reference).update(JSON.stringify([input.theme, input.description,scene?.mode,scene?.labels,scene?.cinematic,scene?.hiddenAge])).digest("hex");
+  const fingerprint = createHash("sha256").update(reference).update(JSON.stringify([input.theme, input.description,scene?.mode,scene?.labels,scene?.cinematic,scene?.hiddenAge,scene?.wideCard])).digest("hex");
   const lock = await beginAgentIdempotentActionAsync({
     clientKey: scope, action: "generate-image", idempotencyKey: input.requestId, fingerprint,
   });
@@ -88,7 +88,7 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
 
   // Start exactly once. Polling is signed, staff-specific and cannot submit a second generation.
   const result = await getDefaultImageProvider().startGeneration({
-    mode: "edit", aspectRatio: "1:1",
+    mode: "edit", aspectRatio: scene?.wideCard?"3:2":"1:1",
     sourceImageUrl: "data:image/jpeg;base64," + reference.toString("base64"),
     prompt: scene ? [direction(scene), "Art direction: "+input.description].join("\n") : [
       "Create a new, child-friendly birthday illustration for the following theme.",

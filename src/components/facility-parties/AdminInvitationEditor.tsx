@@ -349,7 +349,9 @@ export function AdminInvitationEditor(props: {
         <InvitationCorrectionEditor
           {...display}
           original={props}
-          key={props.initialRequest}
+          selection={design}
+          savedRevision={props.revision}
+          key={props.revision+props.initialRequest}
           onInspire={inspire}
           onPicture={confirmPicture}
           artwork={currentArt}

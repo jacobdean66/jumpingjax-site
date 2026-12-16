@@ -234,7 +234,7 @@ function Item({
                 height={h * l.zoom}
                 x={((1 - l.zoom) * w * (1 - l.panX)) / 2}
                 y={((1 - l.zoom) * h * (1 - l.panY)) / 2}
-                preserveAspectRatio={l.stretch ? "none" : "xMidYMid meet"}
+                preserveAspectRatio={l.stretch ? "none" : l.cover ? "xMidYMid slice" : "xMidYMid meet"}
                 style={{
                   filter: `brightness(${l.brightness * 2 ** l.exposure}) contrast(${l.contrast}) saturate(${l.saturation}) blur(${l.blur}px)`,
                 }}

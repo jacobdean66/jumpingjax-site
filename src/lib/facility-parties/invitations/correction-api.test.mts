@@ -1,3 +1,4 @@
+import * as command from "./command";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -13,6 +14,7 @@ test("correction API checks authentication, origin, party status and agent contr
   const source = readFileSync(new URL("../../../app/api/admin/facility/[id]/invitation/correction/route.ts", import.meta.url), "utf8");
   const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const imports: Record<string, unknown> = {
+    "@/lib/facility-parties/invitations/command": command,
     "next/cache": { revalidatePath: () => {} },
     "@/lib/admin/session": { verifyAdminAccess: async () => ({ ok: authenticated, role: "staff" }) },
     "@/lib/admin/booking-edit": { isValidBookingId: (value: string) => value === id },

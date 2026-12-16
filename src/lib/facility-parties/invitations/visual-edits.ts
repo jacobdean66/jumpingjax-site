@@ -24,6 +24,7 @@ export function layoutContext(p: Project, selected: number) {
             h: Math.round(l.h),
             fill: l.fill,
             size: Math.round(l.size),
+            ...(l.kind==="photo"?{opacity:l.opacity,cover:l.cover}:{}),
           },
         ],
   );
