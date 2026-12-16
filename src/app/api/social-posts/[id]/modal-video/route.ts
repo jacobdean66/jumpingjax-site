@@ -1,3 +1,4 @@
+import { videoBudget } from "@/lib/social-posts/modal-budget";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
@@ -107,11 +108,19 @@ export async function POST(
         };
       }),
     );
-    const live =
-      control.enabled &&
-      Date.parse(control.heartbeat) > Date.now() - 90000 &&
-      Date.parse(control.expires) > Date.now() + 3600000;
-    return reply({ history, engines: live ? control.engines : [] });
+    const holds = control.cycle_start
+      ? await jobs()
+          .select("reserve")
+          .gte("created_at", control.cycle_start)
+          .throwOnError()
+      : { data: [] };
+    return reply({
+      history,
+      ...videoBudget(
+        control,
+        holds.data.map((h) => h.reserve),
+      ),
+    });
   } catch {
     return reply(
       {

@@ -1,3 +1,4 @@
+import { videoBudget } from "@/lib/social-posts/modal-budget";
 import Link from "next/link";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { scenePrefix } from "@/lib/social-posts/play-scene";
@@ -15,19 +16,30 @@ export async function ModalStatus() {
         .single(),
       db
         .from("modal_video_control")
-        .select("enabled,engines,expires,heartbeat,allowance_cents")
+        .select(
+          "enabled,engines,expires,heartbeat,allowance_cents,baseline_cents,cap_cents,cycle_start",
+        )
         .single(),
     ]);
     const fresh = health && Date.now() - Date.parse(health.checked_at) < 660000;
+    const holds = control?.cycle_start
+      ? await db
+          .from("modal_video_jobs")
+          .select("reserve")
+          .gte("created_at", control.cycle_start)
+          .throwOnError()
+      : { data: [] };
+    const budget =
+      control &&
+      videoBudget(
+        control,
+        holds.data.map((h) => h.reserve),
+      );
     const available =
       fresh &&
       health.connected &&
       health.deployed > 0 &&
-      control?.enabled &&
-      control.allowance_cents > 0 &&
-      control.engines?.length > 0 &&
-      Date.parse(control.heartbeat) > Date.now() - 90000 &&
-      Date.parse(control.expires) > Date.now() + 3600000;
+      budget?.engines.length > 0;
     return (
       <aside
         aria-label="Modal workspace status"
@@ -45,6 +57,19 @@ export async function ModalStatus() {
             {available ? "Renderer online" : "Rendering locked"}
           </span>
         </div>
+        {budget?.limit > 0 && (
+          <p>
+            USD ${(budget.limit / 100).toFixed(2)} cycle limit · $
+            {(budget.available / 100).toFixed(2)} available after holds and the
+            $3 reserve.
+          </p>
+        )}
+        {available && budget.engines.includes("wan") && (
+          <p>
+            Wan 2.2 · 5 seconds · $2.80 reserved per request. Review the still
+            before rendering.
+          </p>
+        )}
         {!available && (
           <p>
             {fresh && health.connected && health.deployed === 0
@@ -52,6 +77,9 @@ export async function ModalStatus() {
               : ""}
             {control?.allowance_cents === 0
               ? "No render credits authorized. "
+              : ""}
+            {control?.enabled && budget?.available < 230
+              ? "Insufficient remaining allowance. "
               : ""}
             You can prepare a draft without starting a GPU job.
           </p>

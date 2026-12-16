@@ -25,7 +25,7 @@ const field =
 const action =
   "min-h-11 rounded-xl bg-indigo-800 p-2 font-semibold text-white disabled:opacity-50";
 export default function ModalStudio({
-  preferModal=false,
+  preferModal = false,
   base,
   token,
   blocked,
@@ -43,7 +43,7 @@ export default function ModalStudio({
   canStart: boolean;
   room: boolean;
 }) {
-  const [engine, choose] = useState(preferModal?"auto":"replicate"),
+  const [engine, choose] = useState(preferModal ? "auto" : "replicate"),
     [quality, setQuality] = useState("economy"),
     [seconds, duration] = useState(5);
   const [aspect, shape] = useState("9:16"),
@@ -124,7 +124,11 @@ export default function ModalStudio({
     };
   }, [refresh, polling]);
   const clip = history.find((h) => h.id === current) ?? history[0];
-  const wan = engine === "wan",
+  const wan =
+      engine === "wan" ||
+      (engine === "auto" &&
+        engines.includes("wan") &&
+        !engines.includes("ltx")),
     ready = engines.includes(wan ? "wan" : "ltx");
   const width = wan
     ? quality === "high"
@@ -133,7 +137,7 @@ export default function ModalStudio({
     : ({ economy: 768, standard: 1024, high: 1536 }[quality] ?? 768);
   const height = wan
     ? quality === "high"
-      ? 720
+      ? 704
       : 480
     : Math.ceil((width * 9) / 16 / 64) * 64;
   const dims =
@@ -163,7 +167,14 @@ export default function ModalStudio({
           body: JSON.stringify({
             token,
             idempotencyKey: request.current,
-            modal: { engine, quality, seconds, aspect, audio, exportHD },
+            modal: {
+              engine: wan ? "wan" : engine,
+              quality,
+              seconds: wan ? 5 : seconds,
+              aspect,
+              audio: wan ? false : audio,
+              exportHD,
+            },
           }),
           signal: AbortSignal.timeout(30000),
         });
@@ -206,9 +217,15 @@ export default function ModalStudio({
               }}
             >
               <option value="replicate">Replicate · paid</option>
-              <option value="auto">Modal Automatic · candidate</option>
-              <option value="ltx">LTX-2.5 · L40S</option>
-              <option value="wan">Wan 2.2 · A100</option>
+              <option value="auto">
+                Modal Automatic{wan && engine === "auto" ? " · Wan 2.2" : ""}
+              </option>
+              <option disabled={!engines.includes("ltx")} value="ltx">
+                LTX-2.5 · L40S
+              </option>
+              <option disabled={!engines.includes("wan")} value="wan">
+                Wan 2.2 · A100
+              </option>
             </select>
           </label>
           {engine === "replicate" ? (
@@ -235,7 +252,7 @@ export default function ModalStudio({
                 <select
                   aria-label="Length"
                   className={field}
-                  value={seconds}
+                  value={wan ? 5 : seconds}
                   onChange={(e) => duration(+e.target.value)}
                 >
                   {[5, 10, 15].map((n) => (
@@ -281,8 +298,10 @@ export default function ModalStudio({
                 {exportHD ? " · scaled to HD" : ""}
               </p>
               <p>
-                Estimated ceiling {wan ? "$2.80" : "$2.30"} including startup.{" "}
-                {ready ? "" : "Locked pending workspace checks."}
+                Reservation {wan ? "$2.80" : "$2.30"} including startup.{" "}
+                {ready
+                  ? ""
+                  : "Check the remaining allowance and engine availability."}
               </p>
               {ready &&
                 typeof window !== "undefined" &&
