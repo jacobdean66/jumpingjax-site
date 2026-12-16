@@ -266,3 +266,12 @@ dialog.jjx-studio {
 .jjx-studio .inv-advice textarea { font-size:16px; }
 .jjx-studio .inv-advice { overflow-wrap:anywhere; }
 .jjx-studio aside[hidden] {display:none}
+.jjx-studio input[type="range"] {
+  min-height: 32px;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.jjx-studio input[type="range"]:disabled {
+  opacity: .48;
+  cursor: default;
+}

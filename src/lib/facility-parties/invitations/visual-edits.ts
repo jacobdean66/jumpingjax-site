@@ -1,4 +1,4 @@
-import { studioSchema, type Project, type Layer } from "./studio";
+import { resizeLayer, studioSchema, type Project, type Layer } from "./studio";
 import type { Advice } from "./correction";
 
 function field(l: Layer) {
@@ -46,7 +46,8 @@ export function previewEdits(p: Project, advice: Advice) {
         /\{(name|age|date|time|venue|address|contact|qr)\}/.test(l.text))
     )
       throw Error("Use Edit invitation details to change party information.");
-    const next = { ...l, ...changes };
+    const resized = changes.w || changes.h ? resizeLayer(l, changes.w ?? l.w, changes.h ?? l.h) : {};
+    const next = { ...l, ...resized, ...changes };
     if (next.x + next.w > 1200 || next.y + next.h > 800)
       throw Error(
         "That change would go outside the invitation. Ask for a smaller adjustment.",
