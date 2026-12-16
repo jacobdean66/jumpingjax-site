@@ -1,4 +1,5 @@
 "use client";
+import { revealInvitationControl } from "./reveal-invitation-control";
 import { InvitationAssistant } from "./InvitationAssistant";
 import { useRef, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -24,25 +25,29 @@ export function InvitationCorrectionEditor({ bookingId, original, initialRequest
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const candidate=useRef<HTMLDivElement>(null);
+  const [suggested, setSuggested] = useState(false);
   const field=useRef<HTMLTextAreaElement>(null);
   useEffect(()=>{
     function suggest(e:Event){
       const detail=(e as CustomEvent).detail;
-      if(detail?.id!==bookingId||typeof detail.text!=="string"||!field.current||busy)return;
-      if(message&&!confirm("Replace your current request with this suggestion?"))return;
-      setMessage(detail.text.slice(0,800));setPlan(null);setError("");
-      const panel=field.current.closest("details");
-      if(panel)panel.open=true;
-      field.current.focus();
-      field.current.scrollIntoView({block:"center"});
+      if (detail?.id !== bookingId || typeof detail.text !== "string" || !field.current || busy) return;
+      e.preventDefault();
+      if (message.trim() && message !== detail.text && !suggested &&
+          !confirm("Replace your current request with this suggestion?")) return;
+      setMessage(detail.text.slice(0, 800));
+      setSuggested(true);
+      setPlan(null);
+      setError("");
+      setSaved(false);
+      revealInvitationControl(field.current);
     }
     window.addEventListener("invitation-suggestion",suggest);
     return ()=>window.removeEventListener("invitation-suggestion",suggest);
-  },[bookingId,busy,message]);
+  },[bookingId,busy,message,suggested]);
   const lock = useRef(false);
   async function request(save: boolean) {
     if (lock.current) return;
-    lock.current = true; setBusy(true); setError(""); setSaved(false);
+    lock.current = true; setSuggested(false); setBusy(true); setError(""); setSaved(false);
     try {
       if(save){
         const {beforeApproval}=await import("./measure");
@@ -75,9 +80,10 @@ export function InvitationCorrectionEditor({ bookingId, original, initialRequest
     <InvitationAssistant key={artwork} bookingId={bookingId} theme={artworkLabel || card.snapshot.sourceText} src={artwork} />
     <details open={Boolean(initialRequest)}><summary className="cursor-pointer py-3 font-bold">Request wording, layout or artwork changes</summary>
     <a className="mt-3 inline-block font-bold text-sky-800 underline" href="#create-invitation">Add a picture or screenshot</a>
+    {suggested && <p role="status" className="mt-3 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-950">Suggestion ready. Edit it or tap <strong>Ask Invitation Agent</strong> to review a proposed change.</p>}
     <label className="mt-4 block font-bold text-slate-900">What should change?<textarea ref={field} className="mt-2 w-full rounded-xl border border-slate-300 p-3 font-normal" maxLength={800} rows={3} value={message} disabled={busy} onPaste={event => {
-      if (reference.paste(event)) { setPlan(null); setDesign(null); setError(""); setSaved(false); }
-    }} onChange={event => { setMessage(event.target.value); setPlan(null); setError(""); }} placeholder={'For example: Make the message friendlier, try the banner layout, and find a dinosaur picture.'} /></label>
+      if (reference.paste(event)) { setSuggested(false); setPlan(null); setDesign(null); setError(""); setSaved(false); }
+    }} onChange={event => { setSuggested(false); setMessage(event.target.value); setPlan(null); setError(""); }} placeholder={'For example: Make the message friendlier, try the banner layout, and find a dinosaur picture.'} /></label>
     <p className="text-sm text-slate-600">Paste a picture here with Ctrl+V, ⌘V or Paste. The agent will see it when you ask.</p>
     {reference.error ? <p role="alert" className="text-rose-800">{reference.error}</p> : null}
     {reference.picture ? <div className="mt-2 flex flex-wrap items-center gap-3 rounded-xl bg-slate-100 p-3">

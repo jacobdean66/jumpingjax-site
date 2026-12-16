@@ -155,10 +155,10 @@ export default async function FacilityInvitationsPage({
     : "";
   const singleHref = `/admin/facility/${encodeURIComponent(
     data.id,
-  )}/invitations?layout=single${tokenQuery}`;
+  )}/invitations?layout=single${tokenQuery}#saved-invitation`;
   const sheetHref = `/admin/facility/${encodeURIComponent(
     data.id,
-  )}/invitations?layout=sheet${tokenQuery}`;
+  )}/invitations?layout=sheet${tokenQuery}#saved-invitation`;
   const { snapshot: storedSnapshot, needsNewPicture } = resolveEditorSnapshot({
     partyTheme: data.party_theme,
     stored: data.invitation,
@@ -221,7 +221,7 @@ export default async function FacilityInvitationsPage({
   return (
     <AdminShell>
       {editor}
-      <section className="invite-actions mx-auto mt-5 max-w-3xl print:hidden">
+      <section id="saved-invitation" className="invite-actions scroll-mt-20 mx-auto mt-5 max-w-3xl print:hidden">
         <h2 className="mb-3 text-lg font-bold text-slate-950">Saved invitation</h2>
 <QualityGate key={revision+layout} paper={layout==="single"?undefined:"letter"} id={data.id} revision={revision} original={original} card={{snapshot:storedSnapshot,...display,qrUrl,waiverUrl}}>
         <div className="invite-print-row grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -234,6 +234,7 @@ export default async function FacilityInvitationsPage({
           />
           <InvitationAgentLink
             href={singleHref}
+            aria-current={layout==="single"?"page":undefined}
             invitationAction="view-single"
             invitationTheme={agentResult.snapshot.sourceText}
             bookingId={data.id}
@@ -245,6 +246,7 @@ export default async function FacilityInvitationsPage({
           </InvitationAgentLink>
           <InvitationAgentLink
             href={sheetHref}
+            aria-current={layout==="sheet"?"page":undefined}
             invitationAction="view-sheet"
             invitationTheme={agentResult.snapshot.sourceText}
             bookingId={data.id}

@@ -49,6 +49,14 @@
     color: #075985;
     padding: 8px 12px;
   }
+  .admin-shell .invite-print-row a[aria-current="page"] {
+    background: #e0f2fe;
+    border-color: #0369a1;
+  }
+  .admin-shell .invite-print-row a[aria-current="page"]::before {
+    content: "✓";
+    margin-right: 0.35rem;
+  }
   .admin-shell .invite-actions button {
     background: #075985;
     color: white;

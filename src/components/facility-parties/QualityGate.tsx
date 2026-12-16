@@ -14,6 +14,7 @@ import {
   sheetSize,
   type Paper,
 } from "@/lib/facility-parties/invitations/print-size";
+import { revealInvitationControl } from "./reveal-invitation-control";
 import { defaultDesign } from "@/lib/facility-parties/invitations/details";
 
 const button =
@@ -42,6 +43,17 @@ export function QualityGate({
     [busy, wait] = useState(true),
     [preview, show] = useState(false);
   const [request, run] = useState({ key: 0, ai: false });
+  const [unavailable, setUnavailable] = useState("");
+  const feedback = useRef<HTMLDivElement>(null);
+  const comparison = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (preview && comparison.current) revealInvitationControl(comparison.current);
+  }, [preview]);
+  useEffect(() => {
+    if ((request.key || message) && feedback.current) {
+      feedback.current.scrollIntoView({ block: "start", behavior: "instant" });
+    }
+  }, [request.key, busy, message]);
   const staff = !!revision && !!original;
   const repaired = {
     ...card,
@@ -110,6 +122,8 @@ export function QualityGate({
   function check(ai = false) {
     wait(true);
     say("");
+    show(false);
+    setUnavailable("");
     set(undefined);
     run({ key: request.key + 1, ai });
   }
@@ -171,7 +185,7 @@ export function QualityGate({
           />
         </div>
       </div>
-      <div className="mx-auto my-2 max-w-3xl text-sm text-slate-800 print:hidden">
+      <div ref={feedback} className="mx-auto my-2 max-w-3xl scroll-mt-20 text-sm text-slate-800 print:hidden">
         {busy ? (
           <p role="status">
             {request.ai
@@ -181,7 +195,7 @@ export function QualityGate({
         ) : message ? (
           <p role="alert">
             {message}{" "}
-            <button className={button} onClick={() => check()}>
+            <button className={button} onClick={() => check(request.ai)}>
               Retry
             </button>
           </p>
@@ -204,13 +218,20 @@ export function QualityGate({
         {staff && report && (
           <details
             className="my-3 rounded-2xl bg-white p-4 shadow-sm"
-            open={errors.length > 0 || request.ai}
+            open={errors.length > 0 || request.key > 0}
           >
             <summary className="cursor-pointer font-bold">
               Invitation inspection · {report.score}/100{" "}
               {report.vision ? "" : "· Layout only"}
             </summary>
             <div className="mt-3 space-y-3">
+              {request.key > 0 && (
+                <p role="status" className="rounded-lg bg-slate-100 p-3 font-semibold">
+                  {request.ai
+                    ? report.vision ? "AI review complete. See the findings below." : "AI review unavailable. Layout and QR checks finished. Try reviewing with AI again."
+                    : "Inspection complete. Updated results are below."}
+                </p>
+              )}
               {[...report.passed, ...report.notes].map((t) => (
                 <p key={t}>{t}</p>
               ))}
@@ -261,21 +282,25 @@ export function QualityGate({
               <h3 className="font-bold">Five suggestions</h3>
               <ol className="list-decimal space-y-2 pl-5">
                 {report.ideas.map((t) => (
-                  <li key={t}>
+                  <li key={t} className="py-1">
                     {t}{" "}
                     <button
                       className="min-h-10 font-semibold text-sky-800 underline"
                       type="button"
-                      onClick={() =>
-                        window.dispatchEvent(
-                          new CustomEvent("invitation-suggestion", {
-                            detail: { id, text: t },
-                          }),
-                        )
-                      }
+                      disabled={busy}
+                      onClick={() => {
+                        const event = new CustomEvent("invitation-suggestion", {
+                          cancelable: true,
+                          detail: { id, text: t },
+                        });
+                        setUnavailable(window.dispatchEvent(event) ? t : "");
+                      }}
                     >
                       Try with agent
                     </button>
+                    {unavailable === t && (
+                      <p role="alert">The agent isn’t ready. Finish any current request, then try again.</p>
+                    )}
                   </li>
                 ))}
               </ol>
@@ -295,25 +320,25 @@ export function QualityGate({
                   Inspect again
                 </button>
                 {!card.snapshot.approvedPrint && (
-                  <button className={button} onClick={() => show(!preview)}>
+                  <button type="button" className={button} disabled={busy} aria-expanded={preview} onClick={() => show(!preview)}>
                     {preview ? "Undo preview" : "Preview automatic fixes"}
                   </button>
                 )}
               </div>
               {preview && (
                 <>
-                  <p>
+                  <p ref={comparison} tabIndex={-1}>
                     Restore booking details and standard wording, reset cropping
                     and colors, and replace custom layers with a safe layout.
                     The current version stays in the design library.
                   </p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
-                      Before
+                      <h4 className="mb-2 font-semibold">Before</h4>
                       <PartyInvitationCard {...card} />
                     </div>
                     <div>
-                      After
+                      <h4 className="mb-2 font-semibold">After</h4>
                       <PartyInvitationCard {...repaired} />
                     </div>
                   </div>
