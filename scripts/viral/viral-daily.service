@@ -1,0 +1,7 @@
+[Unit]
+Description=Run Social Posts intelligence through n8n
+After=docker.service viral-worker.service
+[Service]
+Type=oneshot
+TimeoutStartSec=480
+ExecStart=/usr/bin/docker exec -u node -e N8N_RUNNERS_BROKER_PORT=17864 agent-center-vps-n8n-1 n8n execute --id=IF8XNIvYIMy9YRHq

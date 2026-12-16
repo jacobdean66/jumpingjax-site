@@ -40,10 +40,34 @@
       "retryOnFail": true,
       "maxTries": 2,
       "waitBetweenTries": 5000
+    },
+    {
+      "name": "Run private cycle",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        480
+      ],
+      "id": "32378e80-3eab-4346-b43a-482da2d5ece8",
+      "parameters": {
+        "inputSource": "passthrough"
+      }
     }
   ],
   "connections": {
     "Daily discovery and recovery": {
+      "main": [
+        [
+          {
+            "node": "Rank, plan, queue CPU reviews and roll up outcomes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run private cycle": {
       "main": [
         [
           {
@@ -58,5 +82,7 @@
   "settings": {
     "executionOrder": "v1",
     "timezone": "America/New_York"
-  }
+  },
+  "id": "IF8XNIvYIMy9YRHq",
+  "active": false
 }

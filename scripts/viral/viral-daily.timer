@@ -1,0 +1,8 @@
+[Unit]
+Description=Social Posts daily intelligence with two deduplicated recovery windows
+[Timer]
+OnCalendar=*-*-* 06,09,12:17:00 America/New_York
+Persistent=true
+Unit=viral-daily.service
+[Install]
+WantedBy=timers.target

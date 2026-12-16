@@ -1,3 +1,4 @@
+import { prepareStudio } from "@/lib/viral/studio";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
 import { handle } from "@/lib/viral/store";
 export const maxDuration = 60;
@@ -23,7 +24,12 @@ export async function POST(req: Request) {
   try {
     const raw = await req.text();
     if (raw.length > 32000) return reply({ error: "Shorten the input." }, 413);
-    return reply(await handle(JSON.parse(raw)));
+    const body = JSON.parse(raw);
+    if (body.action === "studio") {
+      await prepareStudio(body.id, body.url);
+      return reply(await handle({ action: "load", id: body.id }));
+    }
+    return reply(await handle(body));
   } catch (e) {
     const msg =
       e instanceof Error ? e.message : (e as { message?: string })?.message;

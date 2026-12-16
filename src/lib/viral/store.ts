@@ -21,6 +21,21 @@ export async function list(kind: string, count = 1) {
   if (error) throw error;
   return data.map((r) => ({ ...r.payload, id: r.id, created: r.created }));
 }
+// Retain older drafts and outcomes in the learning sample when fresh searches fill the feed.
+export async function library() {
+  const [recent, saved] = await Promise.all([
+    list("result", 100),
+    read("result")
+      .or("payload->draft.not.is.null,payload->metrics.not.is.null")
+      .order("created", { ascending: false })
+      .limit(75)
+      .throwOnError(),
+  ]);
+  const byId = new Map(recent.map((r) => [r.id, r]));
+  for (const r of saved.data)
+    byId.set(r.id, { ...r.payload, id: r.id, created: r.created });
+  return [...byId.values()];
+}
 export async function add(
   kind: string,
   payload: Data,
@@ -44,14 +59,16 @@ export async function get(kind: string, id: string) {
   return data;
 }
 export async function patch(r: Data, payload: Data) {
-  const { data, error } = await rows()
-    .update({ payload: { ...r.payload, ...payload } })
+  const change = rows()
+    .update({ payload: { ...r.payload, ...payload }, attempts: r.attempts + 1 })
+    .eq("attempts", r.attempts)
     .eq("tenant", tenant())
     .eq("id", r.id)
-    .eq("kind", "result")
-    .eq("payload", JSON.stringify(r.payload))
-    .select("id")
-    .single();
+    .eq("kind", "result"); // The draft RPC can also update postId independently.
+  const guarded = r.payload.postId
+    ? change.eq("payload->>postId", r.payload.postId)
+    : change.is("payload->>postId", null);
+  const { data, error } = await guarded.select("id").single();
   if (error || !data) throw Error("Entry changed. Refresh and retry.");
 }
 export async function settings() {
@@ -110,7 +127,7 @@ export async function search(s: Data, q: Data) {
       query,
       JSON.parse(process.env.VIRAL_CONNECTIONS || "{}"),
     );
-    const history = await list("result", 150);
+    const history = await library();
     const ranked = items
       .slice(0, 30)
       .map((item) => ({ item, score: score(item, s, history), query }))
@@ -178,7 +195,7 @@ export async function handle({ action, id, ...body }: Data) {
     };
     await add(
       "result",
-      { item, score: score(item, s, await list("result", 150)) },
+      { item, score: score(item, s, await library()) },
       hash([item, Date.now() >> 12]),
     );
   } else if (action === "generate") {
@@ -197,6 +214,16 @@ export async function handle({ action, id, ...body }: Data) {
       throw Error("Review failed. Start a new run after ten minutes.");
     if (job.state !== "done") return { job: id };
     id = job.payload.target;
+  } else if (action === "rollback") {
+    const snapshot = (await get("snapshot", id)).payload;
+    id = snapshot.id;
+    const r = await get("result", id);
+    const previous = snapshot.previous;
+    await patch(r, {
+      metrics: previous.metrics ?? null,
+      observed: previous.observed ?? null,
+      ...(r.payload.postId ? {} : { draft: previous.draft ?? null }),
+    });
   } else if (action === "metrics") {
     const r = await get("result", id);
     const metrics = Object.fromEntries(
@@ -215,11 +242,15 @@ export async function handle({ action, id, ...body }: Data) {
       .rpc("viral_save", { p_tenant: tenant(), p_id: id })
       .throwOnError();
   } else if (action !== "load") throw Error("Unknown action.");
-  const [history, versions, last, used] = await Promise.all([
-    list("result", 150),
+  const [history, versions, last, used, snapshots] = await Promise.all([
+    library(),
     list("settings", 30),
     list("search"),
     read("job").gte("created", new Date(Date.now() - 86400000).toISOString()),
+    read("snapshot")
+      .order("created", { ascending: false })
+      .limit(20)
+      .throwOnError(),
   ]);
   const current = versions[0].settings;
   const priority = report?.ids ?? (id ? [id] : []);
@@ -242,6 +273,13 @@ export async function handle({ action, id, ...body }: Data) {
     insights,
     status: report?.status ?? last[0]?.status ?? [],
     usage: used.data?.length ?? 0,
+    snapshots: snapshots.data.map((r) => ({
+      id: r.id,
+      created: r.created,
+      title: r.payload.previous.item.title,
+      metrics: r.payload.previous.metrics,
+      brief: r.payload.previous.draft?.title,
+    })),
     matched: report?.ids,
   };
 }

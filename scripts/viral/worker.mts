@@ -5,6 +5,7 @@ import {
   get,
   patch,
   list,
+  library,
   tenant,
   handle,
   settings,
@@ -45,7 +46,7 @@ async function work() {
       const draft = await generate(
         row.payload.item,
         job.payload.settings,
-        await list("result", 150),
+        await library(),
       );
       const fresh = await get("result", row.id);
       if (!fresh.payload.postId)
@@ -60,7 +61,7 @@ async function work() {
   return true;
 }
 if (process.argv[2] === "example") {
-  const id = (await list("result", 150)).find(
+  const id = (await library()).find(
     (x) => x.item.title === "Christmas Craft Fair",
   ).id;
   console.log(await handle({ action: "generate", id }));
@@ -85,7 +86,7 @@ async function cycle() {
     const result = await search({ ...s, competitors: [] }, query);
     reports.push(result);
   }
-  const history = await list("result", 200);
+  const history = await library();
   const ids = new Set(reports.flatMap((r) => r.ids));
   const choice = history
     .filter(

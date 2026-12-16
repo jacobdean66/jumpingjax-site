@@ -55,6 +55,13 @@ type Data = {
   status: string[];
   insights: string[];
   versions: { id: string; created: string; settings: SettingsData }[];
+  snapshots?: {
+    id: string;
+    created: string;
+    title: string;
+    metrics?: Fields;
+    brief?: string;
+  }[];
   usage: number;
   matched?: string[];
 };
@@ -238,14 +245,18 @@ async function inspect(url: string, progress: (msg: string) => void) {
     v.load();
   }
 }
+type Library = { sources: { title: string; url: string }[] };
 function Opportunity({
+  sources,
   entry: e,
   run,
 }: {
+  sources: Library["sources"];
   entry: Entry;
   run: (action: string, payload: Fields) => void;
 }) {
   const { item, score, draft, id } = e;
+  const [photo, choose] = useState("");
   const video = secure(item.video);
   const [failed, setFailed] = useState(false);
   const embed =
@@ -398,6 +409,40 @@ function Opportunity({
           </button>
         )}
         {e.postId && (
+          <details className={s.box}>
+            <summary>Prepare video in Studio</summary>
+            <p>
+              For an untouched draft, use a catalog photo and replace its script
+              field with the Studio scene prompt. Your script stays here. No
+              render starts.
+            </p>
+            <select
+              aria-label="Catalog photo"
+              value={photo}
+              onChange={(ev) => choose(ev.target.value)}
+            >
+              <option value="">Select a photo</option>
+              {sources.map((x) => (
+                <option key={x.url} value={x.url}>
+                  {x.title}
+                </option>
+              ))}
+            </select>
+            {photo && (
+              <>
+                <img
+                  src={photo}
+                  alt="Selected Studio source"
+                  style={{ width: "100%" }}
+                />
+                <button onClick={() => run("studio", { id, url: photo })}>
+                  Prepare scene
+                </button>
+              </>
+            )}
+          </details>
+        )}
+        {e.postId && (
           <a href={"/admin/social-posts/" + encodeURIComponent(e.postId)}>
             Open saved draft →
           </a>
@@ -431,7 +476,7 @@ async function request(action: string, payload: Fields) {
     );
   return body as Data & { job?: string };
 }
-export default function Panel() {
+export default function Panel({ sources }: Library) {
   const [data, setData] = useState<Data>();
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("Loading research…");
@@ -514,7 +559,7 @@ export default function Panel() {
         );
         setMessage("Clip analyzed. See recommendations below.");
       }
-      if (["generate", "draft", "poll"].includes(action)) {
+      if (["generate", "draft", "poll", "studio"].includes(action)) {
         if (action === "poll") {
           navigate(0);
           setFilter("Briefs");
@@ -525,6 +570,8 @@ export default function Panel() {
             : "Brief ready. Check reviewer feedback before saving.",
         );
       }
+      if (action === "studio")
+        setMessage("Scene prepared. Open the saved draft to review it.");
       if (["settings", "restore", "metrics"].includes(action))
         setMessage(action === "restore" ? "Settings restored." : "Saved.");
     } catch (err) {
@@ -837,7 +884,12 @@ export default function Panel() {
               {!filtered.length && <p>No matching research yet.</p>}
               <div className={filtered.length > 1 ? s.cards : s.stack}>
                 {filtered.slice(0, limit).map((entry) => (
-                  <Opportunity key={entry.id} entry={entry} run={run} />
+                  <Opportunity
+                    sources={sources}
+                    key={entry.id}
+                    entry={entry}
+                    run={run}
+                  />
                 ))}
               </div>
               {more(filtered.length)}
@@ -898,6 +950,30 @@ export default function Panel() {
           {tab === 4 && (
             <>
               <h3>Learning history</h3>
+              <details className={s.card}>
+                <summary>Previous observations and briefs</summary>
+                <p>
+                  Restore the recorded outcomes and any unsaved brief. Linked
+                  Social Posts stay unchanged.
+                </p>
+                {data.snapshots?.map((v) => (
+                  <div key={v.id} className={s.box}>
+                    <strong>{v.title}</strong>
+                    <small>
+                      Before {date(v.created)} · {v.brief || "No brief"}
+                    </small>
+                    <Values value={v.metrics} />
+                    <button
+                      onClick={() => {
+                        if (window.confirm("Restore this version?"))
+                          void run("rollback", { id: v.id });
+                      }}
+                    >
+                      Restore version
+                    </button>
+                  </div>
+                ))}
+              </details>
               <Values value={data.insights} />
               {data.versions.map((v) => (
                 <details key={v.id} className={s.card}>
