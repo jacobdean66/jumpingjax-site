@@ -28,13 +28,15 @@ export default async function NewSocialPostPage({ searchParams }: Props) {
 
   return (
     <main className="sp-page"><section className="sp-container">
-      <SocialPostsPageHeader title="Create Social Post" description="Build one post here, then return to the compact draft library to open its editor." query={query.slice(1)} singleLineTitle />
-      <Link href={`/admin/social-posts${query}`} className="mt-4 inline-flex text-sm font-black text-violet-700 hover:text-violet-900">← Back to draft cards</Link>
+      <Link href={`/admin/social-posts${query}`} className="min-h-11 items-center inline-flex text-sm font-black text-violet-700 hover:text-violet-900">← Back to draft cards</Link>
       {resolved?.message ? <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-950">{resolved.message}</div> : null}
       {resolved?.error ? <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-950">{resolved.error}</div> : null}
 
       <PlaySceneForm sources={playSources()} token={token} />
+      <details><summary className="min-h-11 cursor-pointer py-3 font-bold">Photo post</summary>
       <PhotoDraftForm options={photoDrafts} token={token} />
+      </details>
+      <details open={!!(resolved?.goal || resolved?.theme)}><summary className="min-h-11 cursor-pointer py-3 font-bold">AI campaign planner</summary>
       <AgentDraftForm
         token={token}
         sourceImages={SOCIAL_SOURCE_IMAGES}
@@ -43,6 +45,7 @@ export default async function NewSocialPostPage({ searchParams }: Props) {
         initialTheme={resolved?.theme?.slice(0, 80) ?? ""}
       />
 
+      </details>
       <details className="mt-5 rounded-2xl border border-slate-200 bg-white shadow-sm">
         <summary className="cursor-pointer list-none p-4 text-sm font-black text-slate-900 sm:p-5">Create a manual test draft</summary>
         <form action="/api/social-posts" method="post" className="grid gap-4 border-t border-slate-200 p-4 lg:grid-cols-2 sm:p-5">
@@ -55,6 +58,9 @@ export default async function NewSocialPostPage({ searchParams }: Props) {
           <Field label="Caption"><textarea name="caption" rows={4} className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="Draft caption" /></Field>
           <div className="lg:col-span-2"><button type="submit" className="min-h-11 rounded-full bg-violet-600 px-5 py-2 text-sm font-black text-white">Create manual draft</button></div>
         </form>
+      </details>
+      <details><summary className="min-h-11 cursor-pointer py-3 font-bold">Dashboard navigation</summary>
+      <SocialPostsPageHeader title="Create Social Post" description="Build one post here, then return to the compact draft library to open its editor." query={query.slice(1)} singleLineTitle />
       </details>
     </section></main>
   );

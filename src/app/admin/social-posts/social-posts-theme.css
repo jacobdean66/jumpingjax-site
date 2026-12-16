@@ -713,3 +713,30 @@
   .social-posts-theme .sp-scene:has(#scene-notes:focus) .sp-frame { height: 12svh; }
   .social-posts-theme .sp-scene #scene-notes:focus { min-height: 7rem; }
 }
+
+.social-posts-theme .sp-choice {
+  min-height: 44px;
+  padding: 3px;
+  border: 1px solid #526a86;
+  border-radius: 12px;
+  background: #10233b;
+  color: #edf6ff;
+  font-weight: 700;
+}
+.social-posts-theme .sp-choice.sp-idea {
+  font-size: clamp(11px, 3.1vw, 14px);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.social-posts-theme .sp-choice[aria-pressed="true"] {
+  color: #081727;
+  background: #88cbff;
+  border-color: #88cbff;
+}
+.social-posts-theme .sp-scene video[controls] { max-height: min(32svh, 384px); }
+.social-posts-theme .sp-source-preview { height: clamp(90px, 16svh, 180px); }
+@media (max-height: 700px) {
+  .social-posts-theme .sp-scene video[controls] { max-height: 24svh; }
+  .social-posts-theme .sp-scene .sp-frame { height: 19svh; }
+}
+.social-posts-theme .sp-scene:has(#scene-notes:focus) video[controls] { max-height: 12svh; }

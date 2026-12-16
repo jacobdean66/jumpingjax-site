@@ -1,3 +1,4 @@
+import { readStyle, locationTag } from "./scene-ideas";
 const marker = "\n\nScene corrections:\n";
 export const correctionLimit = 1000;
 
@@ -15,7 +16,13 @@ export function reviseScenePrompt(prompt: string, notes: string) {
 // Keep the stored brief intact so clearing the notes can restore the original scene.
 export function correctedImageDirection(prompt: string) {
   if (!sceneCorrection(prompt)) return prompt;
-  return prompt.replace(/Use the start of this action as the pose\.[\s\S]*?(?=Use fictional fully clothed children)/,
+  const { cartoon, notes } = readStyle(sceneCorrection(prompt));
+  let direction = cartoon ? prompt.replace("realistic vertical commercial photograph", "vertical original cel-shaded cartoon illustration with bold outlines and vivid flat colors") : prompt;
+  if (notes.startsWith(locationTag)) {
+    direction = direction.replace("Set the pictured inflatable on a level grassy lawn in daylight.", "Use the rental setting below.")
+      .replace(/Theme for background decorations only: .*?No added text/, "No added text");
+  }
+  return direction.replace(/Use the start of this action as the pose\.[\s\S]*?(?=Use fictional fully clothed children)/,
     "Show the start of the corrected action. Preserve everything else in the reference, including safe play and clear exits. ");
 }
 
