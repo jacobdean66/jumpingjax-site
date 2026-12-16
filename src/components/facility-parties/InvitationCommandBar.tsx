@@ -232,6 +232,7 @@ export function InvitationCommandBar({
         photoIndex={photo}
         selected={photo}
         onCommand={propose}
+        onCastPreview={candidate => setDraft({project: draft?.project ?? card.snapshot.studio, candidate})}
         onBusy={(value) => {
           setEditing(value);
           onBusy(value);

@@ -1,3 +1,4 @@
+import { wantsCast } from "./cast";
 import { isStarterMat, layer, starter, studioSchema, type Project } from "./studio";
 import { previewEdits } from "./visual-edits";
 import type { Advice } from "./correction";
@@ -67,6 +68,7 @@ export function resolveCommand(message: string, advice: Advice): Advice {
 }
 
 export function wantsCardEdit(message: string) {
+  if (wantsCast(message)) return true;
   if (/^\s*(?:search|find|look for|use this picture)\b/i.test(message))
     return false;
   return (

@@ -46,6 +46,10 @@ test("combine a pasted picture, theme and instructions, then require a signed pr
         const { input } = await req.json();
         if (input.input_image === undefined) {
           assert.match(input.prompt, /Bluey/);
+          if (starts === 3) {
+            assert.match(input.prompt, /"Bluey","Bingo","Bandit","Chilli"/);
+            assert.match(input.prompt, /4 distinct characters exactly once/);
+          }
           assert.match(input.prompt, /scary with an AI takeover twist/);
           return Response.json({ id: "job1", status: "starting" });
         }
@@ -134,4 +138,9 @@ test("combine a pasted picture, theme and instructions, then require a signed pr
   assert.match(choice?.candidate.inspiration?.primary ?? "", /^#00FF0/);
   assert.equal(approvals, 1);
   assert.ok(!JSON.stringify(asset).includes(idea.description));
+  const group = inspirationRequest.parse({...idea,requestId:randomUUID(),cast:["Bluey","Bingo","Bandit","Chilli","bingo"]});
+  const groupJob = await inspiredArtwork(group,staff);
+  assert.equal(groupJob.status,202);
+  assert.equal(starts,3);
+  assert.equal(approvals,1);
 });

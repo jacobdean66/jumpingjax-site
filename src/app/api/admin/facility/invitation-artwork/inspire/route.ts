@@ -25,10 +25,10 @@ export async function POST(request: Request) {
       category: action === "generate" ? "generation" : action === "status" ? "polling" : "preview",
     });
     if (limited) return privateJson({ error: "Please wait a moment before trying again." }, limited.status);
-    const { body, status } = await inspiredArtwork(parsed.data, auth.identity.id);
+    const { body, status } = await inspiredArtwork(parsed.data, auth.identity.id, undefined, request.signal);
     return privateJson(body, status);
   } catch {
-    return privateJson({ error: action === "ideas" ? "Couldn’t prepare five ideas. Your pictures are still here. Try again." : action === "style"
+    return privateJson({ error: action === "checkCast" ? "Couldn’t check the picture. Review the names against the preview." : action === "cast" ? "Couldn’t find a reliable cast. Check the theme or enter names below." : action === "ideas" ? "Couldn’t prepare five ideas. Your pictures are still here. Try again." : action === "style"
       ? "Couldn’t prepare this artwork. Try a picture at least 240 pixels on each side."
       : "Couldn’t finish the new artwork. Your instructions are still here. Try again or upload a picture." }, 503);
   }

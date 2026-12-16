@@ -1,3 +1,4 @@
+import { castSchema, castDirection, distinctCharacters, wantsCast } from "./cast";
 import { createHash } from "node:crypto";
 import {sceneSchema, sceneReference, direction} from "./scene";
 import sharp from "sharp";
@@ -19,8 +20,10 @@ const brief = z.object({
   reference: jpeg.max(1_200_000),
 });
 export const inspirationRequest = z.discriminatedUnion("action", [
+  brief.pick({theme:true, reference:true}).extend({action:z.literal("checkCast"), cast:castSchema}).strict(),
+  brief.pick({theme:true}).extend({action:z.literal("cast")}).strict(),
   brief.extend({action:z.literal("ideas"),scene:sceneSchema,previous:z.array(z.string().max(460)).max(25).default([])}).strict(),
-  brief.extend({ action: z.literal("generate"), reference: brief.shape.reference.optional(), scene:sceneSchema.optional(), requestId: z.string().uuid() }).strict()
+  brief.extend({ action: z.literal("generate"), cast: castSchema.optional(), reference: brief.shape.reference.optional(), scene:sceneSchema.optional(), requestId: z.string().uuid() }).strict()
     .refine(input => !input.scene || !!input.reference, "Scene edits require a reference"),
   brief.extend({ action: z.literal("style"), artwork: jpeg.max(2_800_000) }).strict(),
   z.object({ action: z.literal("status"), ticket: z.string().max(4096) }).strict(),
@@ -52,7 +55,17 @@ async function stage(theme: string, style: InspirationStyle, bytes: Buffer) {
   return { status: 200, body: { candidate: { ...candidate, selectionToken } } };
 }
 
-export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>, staffId: string, download = downloadThemeImage) {
+export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>, staffId: string, download = downloadThemeImage, signal?: AbortSignal) {
+  if (input.action === "checkCast") {
+    const { inspectCast } = await import("./cast-provider");
+    const bytes = await sharp(jpegBytes(input.reference), {limitInputPixels: 768 * 768}).rotate().jpeg().toBuffer();
+    const missing = await inspectCast(input.theme, input.cast, "data:image/jpeg;base64," + bytes.toString("base64"), signal);
+    return { status: 200, body: { missing } };
+  }
+  if (input.action === "cast") {
+    const { findCast } = await import("./cast-provider");
+    return { status: 200, body: await findCast(input.theme, signal) };
+  }
   assertThemeSigningConfigured();
   const scope = "invitation-inspiration-v1:" + staffId;
   if (input.action === "status") {
@@ -87,7 +100,12 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
     return stage(input.theme, style, jpegBytes(input.artwork));
   }
 
-  const fingerprint = createHash("sha256").update(reference ?? "text-only").update(JSON.stringify([input.theme, input.description,scene?.mode,scene?.labels,scene?.cinematic,scene?.hiddenAge,scene?.wideCard])).digest("hex");
+  let cast = distinctCharacters(input.cast ?? []);
+  if (!cast.length && wantsCast(input.description)) {
+    const { findCast } = await import("./cast-provider");
+    cast = (await findCast(input.theme, signal)).names;
+  }
+  const fingerprint = createHash("sha256").update(reference ?? "text-only").update(JSON.stringify([input.theme, input.description,input.cast,scene?.mode,scene?.labels,scene?.cinematic,scene?.hiddenAge,scene?.wideCard])).digest("hex");
   const lock = await beginAgentIdempotentActionAsync({
     clientKey: scope, action: "generate-image", idempotencyKey: input.requestId, fingerprint,
   });
@@ -98,9 +116,10 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
   const result = await getDefaultImageProvider().startGeneration({
     mode: reference ? "edit" : "generate", aspectRatio: scene?.wideCard?"3:2":"1:1",
     sourceImageUrl: reference ? "data:image/jpeg;base64," + reference.toString("base64") : null,
-    prompt: scene ? [direction(scene), "Art direction: "+input.description].join("\n") : [
+    prompt: scene ? [direction(scene), castDirection(cast), "Art direction: "+input.description].join("\n") : [
       "Create a new, child-friendly birthday illustration for the following theme.",
       "Party theme: " + input.theme,
+      castDirection(cast),
       "Art direction: " + input.description,
       reference ? "Use the supplied picture as visual inspiration. Recompose the scene, using its colors, style and relevant details. Follow the party theme and art direction first."
         : "Turn the requested mood, metaphor or twist into a concrete scene with distinctive props, action, colors and lighting. Keep the named theme recognizable. For scary ideas use eerie, playful suspense without graphic injury.",

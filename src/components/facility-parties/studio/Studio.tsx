@@ -1257,7 +1257,12 @@ export default function Studio(props: Props) {
               <p>Preview changes on the card. Undo to go back, or Save to keep them.</p>
               <InvitationAssistant key={src && l?.kind==="image" ? src : photo(card)}
                 bookingId={props.bookingId} theme={card.snapshot.sourceText} src={l?.kind==="image"?src:photo(card)}
-                project={p} selected={index} photoIndex={photoIndex} onEdit={next=>commit(next)}/>
+                onPicture={p.layers[photoIndex]?.locked ? undefined : design => {
+                  if (l?.kind === "image") {
+                    patch({src: design.theme.imagePath, erasures: []});
+                    setTool("Select");
+                  } else applyPhoto(design);
+                }} project={p} selected={index} photoIndex={photoIndex} onEdit={next=>commit(next)}/>
             </aside>
           </main>
         </fieldset>

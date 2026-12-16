@@ -18,8 +18,9 @@ import {
 } from "@/lib/facility-parties/invitations/visual-edits";
 import type { Project } from "@/lib/facility-parties/invitations/studio";
 import { opacityPreview } from "@/lib/facility-parties/invitations/command";
-import { InvitationInspiration } from "./InvitationInspiration";
-import type { ThemeDesign } from "@/lib/facility-parties/invitations/theme-search";
+import { wantsCast } from "@/lib/facility-parties/invitations/cast";
+import { InvitationInspiration, type CastHandle } from "./InvitationInspiration";
+import type { ThemeDesign, ThemeSearchCandidate } from "@/lib/facility-parties/invitations/theme-search";
 import { pictureReference } from "./useInvitationPicture";
 
 type Turn = { message: string; advice: Advice; project?: Project };
@@ -40,6 +41,7 @@ type Props = {
   selected?: number;
   photoIndex?: number;
   onEdit?: (p: Project) => void;
+  onCastPreview?: (candidate: ThemeSearchCandidate) => void;
   onPicture?: (design: ThemeDesign) => void;
   onSearch?: (term: string) => void;
 };
@@ -56,6 +58,7 @@ export function InvitationAssistant({
   photoIndex = -1,
   onEdit,
   onPicture,
+  onCastPreview,
   onSearch,
 }: Props) {
   const [turns, setTurns] = useState<Turn[]>([]),
@@ -69,6 +72,7 @@ export function InvitationAssistant({
   const latest = turns.at(-1),
     advice = latest?.advice;
   const answer = useRef<HTMLDivElement>(null);
+  const castRef = useRef<CastHandle>(null);
   const [creating, setCreating] = useState(false);
   const idea = text.trim() || latest?.message || "";
   const editsCard = !!onCommand;
@@ -86,7 +90,13 @@ export function InvitationAssistant({
   }, [latest, editsCard]);
   useImperativeHandle(ref, () => ({ ask }));
   async function ask(message: string) {
-    if (disabled || pending.current || !message) return;
+    if (disabled || pending.current || creating || !message) return;
+    if (wantsCast(message) && castRef.current) {
+      setText(message);
+      setError("");
+      await castRef.current.find();
+      return;
+    }
     const ctrl = new AbortController();
     pending.current = ctrl;
     setBusy(true);
@@ -284,8 +294,9 @@ export function InvitationAssistant({
           }
         />
       </label>
-      {onPicture && theme.trim() && idea && (
-        <InvitationInspiration key={JSON.stringify([theme, idea])} theme={theme} prompt={idea} onBusy={setCreating}
+      {(onPicture || onCastPreview) && theme.trim() && (
+        <InvitationInspiration key={JSON.stringify([theme, src])} theme={theme} castRef={castRef}
+          castOnly={!!onCastPreview || !idea} source={src} onPreview={onCastPreview} prompt={idea} onBusy={setCreating}
           disabled={busy || disabled} onConfirmed={onPicture} />
       )}
       {onCommand && (

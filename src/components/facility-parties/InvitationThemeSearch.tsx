@@ -180,7 +180,7 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
           <button type="button" disabled={Boolean(busy)} className="rounded-xl border border-white/30 px-4 py-3 text-sm font-bold text-white" onClick={reject}>No, help me find it</button>
         </div>
       ) : null}
-      {visual && <div className="mt-3"><InvitationAssistant key={focusSource} bookingId={bookingId!} theme={query} src={focusSource} onSearch={term=>void search(term)}/></div>}
+      {visual && <div className="mt-3"><InvitationAssistant key={focusSource} bookingId={bookingId!} theme={query} src={focusSource} onPicture={!forScene && selected ? onConfirmed : undefined} onSearch={term=>void search(term)}/></div>}
       {creative || (!visual && (result || refinements.length || error)) ? (
         <div className="mt-4">
           <label className="block text-sm font-bold text-white" htmlFor={detailId}>{creative ? "Describe your idea, mood or twist" : `What should I look for in “${query}”?`}</label>
@@ -192,7 +192,7 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
           ) : (
           <input onPaste={uploadInput?.paste} ref={detailInput} id={detailId} value={detail} maxLength={300} disabled={Boolean(busy)} onChange={event => setDetail(event.target.value)} onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); if (!busy && detail.trim()) void search(); } }} placeholder="Describe a character, object or color" className="mt-2 w-full rounded-xl bg-white px-3 py-3 text-slate-950" />
           )}
-          {creative && <InvitationInspiration key={idea} theme={query} prompt={idea} onBusy={setCreating} disabled={!!busy} onConfirmed={onConfirmed} />}
+          {creative && <InvitationInspiration key={query} theme={query} prompt={idea} onBusy={setCreating} disabled={!!busy} onConfirmed={onConfirmed} />}
           {(!creative || (detail.trim() && detail.trim().length <= 300)) && <button type="button" className={`${button} mt-3`} disabled={creating || Boolean(busy) || !detail.trim()} onClick={() => void search()}>Search with these details</button>}
         </div>
       ) : null}
