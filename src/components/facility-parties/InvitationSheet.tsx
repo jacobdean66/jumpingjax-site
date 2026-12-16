@@ -1,3 +1,4 @@
+import {SheetQrProvider} from "./InvitationQrSource";
 import {sheetSize,type Paper} from "@/lib/facility-parties/invitations/print-size";
 import { PartyInvitationCard } from "@/components/facility-parties/PartyInvitationCard";
 import { InvitationArtworkRequired } from "./InvitationArtworkRequired";
@@ -38,6 +39,7 @@ export function InvitationSheet({
   const pageCount = quantity / 4;
   const {legal,portrait,pageWidth,pageHeight,safeMargin,canvasWidth,canvasHeight,bleed,trimWidth,trimHeight} = sheetSize(snapshot,paperSize);
   return (
+    <SheetQrProvider href={waiverUrl} vector={!!snapshot.studio}>
     <div
       className={dense ? "w-full" : "invitation-print-document grid gap-6 print:block"}
       data-invite-count={String(quantity)}
@@ -157,5 +159,6 @@ export function InvitationSheet({
         </div>
       ))}
     </div>
+    </SheetQrProvider>
   );
 }

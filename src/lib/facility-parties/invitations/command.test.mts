@@ -1,3 +1,4 @@
+import { opacityPreview } from "./command";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -94,4 +95,19 @@ test("full-card cover supersedes model photo geometry and keeps search on the pi
   assert.equal(next.layers[0].cover, true);
   assert.ok(!next.layers.includes(base.layers[0]));
   assert.equal(next.layers.length, base.layers.length - 1);
+});
+
+test("literal opacity commands preview immediately while compound requests use vision", () => {
+  assert.equal(opacityPreview("Make the opacity 53%")?.opacity, 0.53);
+  assert.equal(
+    opacityPreview("Set picture transparency to 65%")?.opacity,
+    0.35,
+  );
+  for (const prompt of [
+    "make opacity 20% and change the sky",
+    "opacity 0%",
+    "What is opacity 30%?",
+    "opacity 120%",
+  ])
+    assert.equal(opacityPreview(prompt), undefined);
 });

@@ -17,6 +17,7 @@ import {
   focusPhoto,
 } from "@/lib/facility-parties/invitations/visual-edits";
 import type { Project } from "@/lib/facility-parties/invitations/studio";
+import { opacityPreview } from "@/lib/facility-parties/invitations/command";
 import { pictureReference } from "./useInvitationPicture";
 
 type Turn = { message: string; advice: Advice; project?: Project };
@@ -57,6 +58,7 @@ export function InvitationAssistant({
     [text, setText] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const reference = useRef<{ src: string; image: string } | null>(null);
   const img = useRef<HTMLImageElement>(null),
     pending = useRef<AbortController | null>(null);
   useEffect(() => () => pending.current?.abort(), []);
@@ -85,7 +87,20 @@ export function InvitationAssistant({
     onBusy?.(true);
     setError("");
     try {
-      const image = src ? await pictureReference(src, 896) : undefined;
+      const direct = onCommand && opacityPreview(message);
+      if (direct) {
+        await onCommand!(message, direct, ctrl.signal);
+        if (ctrl.signal.aborted) return;
+        setTurns([...turns.slice(-3), { message, advice: direct, project }]);
+        setText("");
+        return;
+      }
+      if (src && reference.current?.src !== src) {
+        const image = await pictureReference(src, 896);
+        if (ctrl.signal.aborted) return;
+        reference.current = { src, image };
+      }
+      const image = src ? reference.current?.image : undefined;
       const history = turns.slice(-4).map((t) => ({
         request: t.message,
         reply: [

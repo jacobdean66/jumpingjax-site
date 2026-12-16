@@ -148,3 +148,24 @@ export function commandLayout(p: Project, advice: Advice, custom: boolean) {
     ],
   });
 }
+
+// A literal slider value needs no vision request. Leave compound edits to the agent.
+export function opacityPreview(message: string): Advice | undefined {
+  const match = message
+    .trim()
+    .match(
+      /^(?:(?:set|change|make) )?(?:the )?(?:(?:picture|image|photo|background) )?(opacity|transparency) (?:to )?(100|[0-9]{1,2})\s*%[.!]?$/i,
+    );
+  if (!match) return;
+  const percent =
+    match[1].toLowerCase() === "opacity"
+      ? Number(match[2])
+      : 100 - Number(match[2]);
+  if (percent < 5) return;
+  return {
+    opacity: percent / 100,
+    reply: "Previewing the picture at " + percent + "% opacity.",
+    changes: [],
+    suggestions: [],
+  };
+}
