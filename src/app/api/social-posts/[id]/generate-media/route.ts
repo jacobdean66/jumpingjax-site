@@ -1,3 +1,4 @@
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { studio } from "@/lib/social-posts/party-cast";
 import { sceneCorrection } from "@/lib/social-posts/scene-correction";
 import { isRoomPhoto, peopleDirection, roomCastUrl, scenePrefix } from "@/lib/social-posts/play-scene";
@@ -53,6 +54,7 @@ type RouteContext = {
 };
 
 type GenerateRequest = {
+  modal?: {engine:string; quality:string; seconds:number; aspect:string; audio:boolean; exportHD:boolean};
   token?: string;
   qualityMode?: "draft" | "high";
   finalPrompt?: string;
@@ -222,6 +224,30 @@ export async function POST(req: NextRequest, context: RouteContext) {
       });
     }
 
+    if (Object.hasOwn(body,"modal")) {
+      if(!req.headers.get("content-type")?.startsWith("application/json") || req.headers.get("sec-fetch-site")==="cross-site")
+        return NextResponse.json({error:"Same-origin JSON required."},{status:403});
+      const m=body.modal;
+      if(auth.role!=="owner" || !post.goal?.startsWith(scenePrefix) || !m ||
+        !["auto","ltx","wan"].includes(m.engine) || !["economy","standard","high"].includes(m.quality) ||
+        !["9:16","1:1","16:9"].includes(m.aspect) || ![5,10,15].includes(m.seconds) ||
+        (m.engine==="wan" && (m.seconds!==5 || m.audio)) ||
+        !/^[a-f0-9-]{36}$/.test(body.idempotencyKey??""))
+        return NextResponse.json({error:"Choose supported owner video settings."},{status:400});
+      const origin=process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const source=cast || effectiveSourceImageUrl;
+      if(!origin || !source.startsWith(origin+"/storage/v1/object/public/social-media/"+id+"/") ||
+        (room && !cast) || (room && post.image_generation_provider===studio))
+        return NextResponse.json({error:"Choose a saved approved still. Use the free renderer for local cartoons."},{status:409});
+      const spec={approved:candidateUrl,source,room,prompt:videoPrompt,seconds:m.seconds,aspect:m.aspect,
+        quality:m.quality,audio:m.audio===true,exportHD:m.exportHD===true};
+      const {data,error}=await createServiceRoleClient().rpc("modal_video_submit",{
+        p_post:id,p_request:body.idempotencyKey,p_engine:m.engine==="auto"?"ltx":m.engine,p_spec:spec
+      });
+      if(error) return NextResponse.json({error:error.code==="23505"?"A job already exists. Refresh status.":
+        error.message.includes("reserve")?"Credit safety margin reached.":"Modal locked or approval changed. No paid fallback."},{status:409});
+      return NextResponse.json({jobId:data,status:"queued"},{status:202});
+    }
     fingerprint = buildVideoGenerationFingerprint({
       qualityMode,
       postId: id,

@@ -1,5 +1,6 @@
 "use client";
 
+import ModalStudio from "./ModalStudio";
 import { gameDayProvider, gameDayGroup, isGameDay, sceneIdeas, readStyle, styleNotes, cartoonTag, locationTag } from "@/lib/social-posts/scene-ideas";
 import { partyCast, castPlan, studio } from "@/lib/social-posts/party-cast";
 import { useEffect, useRef, useState } from "react";
@@ -201,6 +202,11 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
     rows={post.media_url ? 3 : 2} maxLength={limit} value={notes} disabled={busy}
     onChange={e => { setNotes(e.target.value); setError(""); }}
     placeholder={room ? "Describe the people and their actions" : "Describe a setting and action"} />;
+  const legacyControls = <>
+          <p role="status" className="font-bold">Image approved. Tap Render to start the video.</p>
+          {!freeVideo && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={high} onChange={e => setHigh(e.target.checked)} /> High quality (may cost more)</label>}
+          <button disabled={busy || !!blocked} className={button} onClick={() => start("video")}>Render 5s {cartoon ? "cartoon" : "video"}{!freeVideo && high ? " · high quality" : ""} · {freeVideo ? "free" : "paid"}</button>
+        </>;
   const pending = !job && !post.media_url && !dirty && stale;
   return <section className="grid min-w-0 grid-cols-1 gap-2 rounded-2xl border border-slate-700 bg-white p-3 text-sm text-slate-900 [overflow-wrap:anywhere]">
     {!post.media_url && <>
@@ -287,9 +293,7 @@ export default function PlaySceneRender({ videoFailed, month, post, token, motio
           <button disabled={busy || !owner} className={button} onClick={() => start("approve")}>{owner ? "Approve image · free" : "Owner review needed"}</button>
         </>}
         {approved && !stale && <>
-          <p role="status" className="font-bold">Image approved. Tap Render to start the video.</p>
-          {!freeVideo && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={high} onChange={e => setHigh(e.target.checked)} /> High quality (may cost more)</label>}
-          <button disabled={busy || !!blocked} className={button} onClick={() => start("video")}>Render 5s {cartoon ? "cartoon" : "video"}{!freeVideo && high ? " · high quality" : ""} · {freeVideo ? "free" : "paid"}</button>
+          {owner && !freeVideo ? <ModalStudio key={frame!} base={base} token={token} original={frame!} room={room} canStart blocked={busy||!!blocked} legacy={legacyControls}/> : legacyControls}
         </>}
         <button disabled={busy || !!blocked} className={frame && !stale ? "min-h-11 rounded-full border border-slate-500 font-bold" : button} onClick={() => start("image")}>
           {busy ? "Working…" : gameDay ? "Save Game Day image · free" : local ? "Save cartoon image · free" : cartoon && (!frame || stale) ? "Create cartoon image · paid" : obsolete ? "Create image with original room · paid" : pending ? "Render revised image · paid" : frame ? "Regenerate image · paid" : "Create image · paid"}
