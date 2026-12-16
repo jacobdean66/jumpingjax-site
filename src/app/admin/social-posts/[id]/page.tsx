@@ -53,7 +53,7 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
         </div>
         <PlaySceneRender key={post.updated_at + pendingVideo + lastVideo?.generation_status} lastVideoId={lastVideo?.id ?? null} post={post} token={token} motion={scene.motion}
         canEditFrame={samePostFrame(post.generated_image_url, id, process.env.NEXT_PUBLIC_SUPABASE_URL)} owner={auth.role === "owner"} blocked={blocked} pendingVideo={pendingVideo} />
-        <details open={!!post.media_url} className="border-b border-slate-700">
+        <details className="border-b border-slate-700">
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Caption, scheduling and post settings</summary>
           {editor}
         </details>

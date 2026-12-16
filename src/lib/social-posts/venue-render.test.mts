@@ -1,0 +1,42 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import sharp from "sharp";
+import { execFileSync } from "node:child_process";
+import ffmpeg from "@ffmpeg-installer/ffmpeg";
+import { venueImage, venuePlate } from "./venue-render";
+import { venueVideo } from "./venue-video";
+import { roomCastUrl, peopleDirection } from "./play-scene";
+
+test("only this draft's composed frame can supply the people for animation", () => {
+  const origin = "https://demo.supabase.co";
+  const url = origin + "/storage/v1/object/public/social-media/abc/locked-12345678-0000-4000-8000-000000000000.png";
+  assert.equal(roomCastUrl(url, "abc",origin),url.replace("locked-", "cast-"));
+  for(const bad of [url+"?x",url.replace("abc","def"),url.replace("locked-","image-"),url.replace("demo","fake")])
+    assert.equal(roomCastUrl(bad,"abc",origin),null);
+  assert.doesNotMatch(peopleDirection("Birthday party",""), /cake table|pennants/);
+});
+
+test("locked room pixels outside a synthetic subject are unchanged and bad backgrounds fail", async () => {
+  const base = sharp({create:{width:480,height:270,channels:3,background:"#00ff00"}});
+  const box = {input:{create:{width:120,height:170,channels:3 as const,background:"#ff0000"}},left:180,top:50};
+  const {image} = await venueImage(await base.composite([box]).png().toBuffer());
+  const before = await sharp(await venuePlate(1080)).removeAlpha().raw().toBuffer();
+  const after = await sharp(image).removeAlpha().raw().toBuffer();
+  assert.equal(after.length,1080*1920*3);
+  let count = 0;
+  for(let i=0;i<after.length;i+=3) {
+    if (after[i]===before[i] && after[i+1]===before[i+1] && after[i+2]===before[i+2]) continue;
+    const x = (i/3)%1080, y = Math.floor(i/3240);
+    assert.ok(x>=499 && x<668 && y>=830 && y<1070);
+    count++;
+  }
+  assert.ok(count>30000);
+  await assert.rejects(venueImage(image), /Unusable/);
+});
+
+test("five-second keyed video encodes a portrait H264 clip and rejects a scene change",async()=>{
+  const sample = (filter:string) => execFileSync(ffmpeg.path,["-v","error","-f","lavfi","-i","color=0x00ff00:s=480x270:r=16:d=5","-vf",filter,"-c:v","libx264","-threads","2","-movflags","frag_keyframe+empty_moov","-f","mp4","pipe:1"]);
+  const clip=await venueVideo(sample("drawbox=x=180:y=50:w=120:h=170:color=red:t=fill"));
+  assert.ok(clip.includes(Buffer.from("avc1")));
+  await assert.rejects(venueVideo(sample("drawbox=x=0:y=0:w=480:h=270:color=red:t=fill:enable='gt(t,2)'")),/Unusable/);
+});

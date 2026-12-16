@@ -1,6 +1,6 @@
 import { correctionLimit, reviseScenePrompt } from "@/lib/social-posts/scene-correction";
 import { evaluateEditedPromptCompliance } from "@/lib/social-posts/agents/agent-compliance-gate";
-import { scenePrefix } from "@/lib/social-posts/play-scene";
+import { scenePrefix, isRoomPhoto, roomCastUrl } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { type SocialAgentInput } from "@/lib/social-posts/social-agent";
@@ -272,6 +272,10 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
             { error: "No generated image is available to accept." },
             { status: 400 },
           );
+        }
+        if ((isRoomPhoto(existing.source_image_url) || isRoomPhoto(existing.original_image_url)) &&
+            !roomCastUrl(existing.generated_image_url, id)) {
+          return NextResponse.json({ error: "Create a new image with the original room locked." }, { status: 409 });
         }
         if (existing.goal?.startsWith(scenePrefix) && (auth.role !== "owner" ||
           body.expectedImageUrl !== existing.generated_image_url || existing.image_generation_status !== "succeeded" ||

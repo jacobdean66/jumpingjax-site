@@ -1,4 +1,5 @@
-import { scenePrefix } from "@/lib/social-posts/play-scene";
+import { sceneCorrection } from "@/lib/social-posts/scene-correction";
+import { isRoomPhoto, peopleDirection, roomCastUrl, scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -155,6 +156,12 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
 
     const effectiveSourceImageUrl = assetResolved.url;
+    const room = isRoomPhoto(post.source_image_url) || isRoomPhoto(post.original_image_url) || isRoomPhoto(candidateUrl);
+    const cast = roomCastUrl(candidateUrl, id);
+    if ((room || cast || (post.business_focus === "facility-parties" && post.goal?.startsWith(scenePrefix))) &&
+        (!room || !cast || !isRoomPhoto(post.source_image_url) || !post.goal?.startsWith(scenePrefix))) {
+      return NextResponse.json({ error: "Create and approve a new image with the room locked." }, { status: 409 });
+    }
     const qualityMode = body.qualityMode === "high" ? "high" : "draft";
     if (post.goal?.startsWith(scenePrefix) && (
       post.status !== "draft" || post.media_url || post.image_generation_status !== "succeeded" ||
@@ -182,7 +189,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
       "finalPrompt",
       AGENT_INPUT_LIMITS.prompt,
     );
-    const videoPrompt = editedPrompt || preview.finalVideoPrompt;
+    const videoPrompt = room ? peopleDirection(post.goal!.slice(scenePrefix.length), sceneCorrection(post.prompt), true) : editedPrompt || preview.finalVideoPrompt;
 
     let compliance;
     try {
@@ -255,7 +262,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
     const started = await startVideoGeneration({
       qualityMode,
       prompt: videoPrompt,
-      sourceImageUrl: effectiveSourceImageUrl,
+      sourceImageUrl: cast ?? effectiveSourceImageUrl,
     });
 
     const parentAsset =
@@ -305,6 +312,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
           metadata: {
             motion_preset: preview.generationSettings.motionPreset,
             camera_preset: preview.generationSettings.cameraPreset,
+            locked_room: room ? post.source_image_url : null,
             source_image_url: started.sourceImageUrl,
             source_kind: assetResolved.kind,
             quality_mode: qualityMode,

@@ -1,3 +1,7 @@
+import { isRoomPhoto } from "@/lib/social-posts/play-scene";
+import { venueVideo } from "@/lib/social-posts/venue-video";
+import { fetchPeopleLayer, storeVenueAsset } from "@/lib/social-posts/social-media-storage";
+export const maxDuration = 90;
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminAccess } from "@/lib/admin/session";
@@ -163,7 +167,23 @@ export async function GET(req: NextRequest, context: RouteContext) {
     let mediaSourceUrl: string | null = statusResult.videoUrl;
     let storagePath: string | null = null;
 
-    if (!isSupabaseSocialMediaPublicUrl(mediaUrl)) {
+    if (asset.metadata?.locked_room || isRoomPhoto(post.source_image_url) || isRoomPhoto(post.original_image_url)) {
+      try {
+        if (!isRoomPhoto(post.source_image_url) || asset.metadata?.locked_room !== post.source_image_url) {
+          throw new Error("Missing locked photo");
+        }
+        const clip = await venueVideo(await fetchPeopleLayer(mediaUrl));
+        const saved = await storeVenueAsset(id, crypto.randomUUID(), "clip", clip);
+        mediaUrl = saved.permanentUrl;
+        mediaSourceUrl = null;
+        storagePath = saved.storagePath;
+      } catch {
+        const error = "Could not safely layer the animation over the room. No clip was selected.";
+        await updateSocialPostAsset({ socialPostId: id, assetId: asset.id, generationStatus: "failed", notes: error });
+        revalidatePath("/admin/social-posts");
+        return NextResponse.json({ ok: false, status: "failed", error, post });
+      }
+    } else if (!isSupabaseSocialMediaPublicUrl(mediaUrl)) {
       const persisted = await persistSocialMediaFromRemoteUrl({
         postId: id,
         remoteUrl: mediaUrl,

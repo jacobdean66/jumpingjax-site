@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { birthdayGroup, sceneCorrection, correctionLimit } from "@/lib/social-posts/scene-correction";
-import { facilityPhoto } from "@/lib/social-posts/play-scene";
+import { birthdayGroup, roomNotes, reviseScenePrompt, sceneCorrection, correctionLimit } from "@/lib/social-posts/scene-correction";
+import { isRoomPhoto, roomCastUrl, peopleDirection, scenePrefix } from "@/lib/social-posts/play-scene";
 import type { SocialPost } from "@/lib/social-posts/social-post-data";
 
 type Job = { kind: "image" | "video"; id: string };
@@ -26,12 +26,16 @@ export default function PlaySceneRender({ post, token, motion, canEditFrame, pen
   const [busy, setBusy] = useState(false);
   const locked = useRef(false);
   const [high, setHigh] = useState(false);
-  const savedNotes = sceneCorrection(post.prompt);
+  const room = isRoomPhoto(post.source_image_url);
+  const [progress, setProgress] = useState("");
+  const [checks, setChecks] = useState(0);
+  const savedNotes = room ? roomNotes(sceneCorrection(post.prompt)) : sceneCorrection(post.prompt);
   const [notes, setNotes] = useState(savedNotes);
   const [useFrame, setUseFrame] = useState(canEditFrame && savedNotes !== birthdayGroup);
-  const party = post.source_image_url?.endsWith(facilityPhoto) && post.campaign_id === "birthday-parties";
+  const party = room && post.campaign_id === "birthday-parties";
   const dirty = notes.trim() !== savedNotes;
-  const frame = post.image_generation_status === "succeeded" ? post.generated_image_url : null;
+  const obsolete = room && post.generated_image_url && !roomCastUrl(post.generated_image_url, post.id);
+  const frame = !obsolete && post.image_generation_status === "succeeded" ? post.generated_image_url : null;
   const approved = frame && frame === post.approved_image_url;
   const stale = Boolean(frame && (post.prompt !== post.image_generation_prompt || post.source_image_url !== post.original_image_url));
 
@@ -59,6 +63,7 @@ export default function PlaySceneRender({ post, token, motion, canEditFrame, pen
           router.refresh();
           return;
         }
+        setChecks(attempts + 1);
         if (++attempts >= 120) throw new Error("Still waiting. Resume checking without starting another render.");
         timer = setTimeout(check, 5000);
       } catch (err) {
@@ -68,6 +73,30 @@ export default function PlaySceneRender({ post, token, motion, canEditFrame, pen
     timer = setTimeout(check, 3000);
     return () => { stopped = true; clearTimeout(timer); };
   }, [job, error, base, token, router]);
+
+  async function copyScene() {
+    if (locked.current || !room || !post.goal) return;
+    locked.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      const prompt = reviseScenePrompt(peopleDirection(post.goal.slice(scenePrefix.length), ""), savedNotes);
+      const response = await fetch("/api/social-posts", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, title: post.title, goal: post.goal, campaign_id: post.campaign_id, prompt,
+          caption: post.caption, source_image_url: post.source_image_url, business_focus: "facility-parties",
+          media_type: "video", post_placement: "reel", platforms: post.platforms,
+          motion_preset: "kids-playing", camera_preset: "static" }),
+      });
+      const data = await response.json();
+      if (!response.ok || !data.post?.id) throw new Error(data.error || "Check drafts before retrying.");
+      router.push("/admin/social-posts/" + data.post.id + (token ? "?token=" + encodeURIComponent(token) : ""));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not create a draft.");
+      locked.current = false;
+      setBusy(false);
+    }
+  }
 
   async function saveChanges() {
     if (!dirty || job || locked.current) return;
@@ -96,9 +125,10 @@ export default function PlaySceneRender({ post, token, motion, canEditFrame, pen
     setBusy(true);
     setError("");
     const approve = kind === "approve";
+    setProgress(approve ? "Saving approval…" : kind === "video" ? "Starting video…" : "Starting image…");
     const payload = approve ? { action: "accept_image", expectedImageUrl: frame } :
       kind === "image" ? { mode: "edit",
-        editFrame: savedNotes && useFrame && frame ? frame : undefined, finalImagePrompt: post.prompt, sourceImageUrl: post.source_image_url } :
+        editFrame: !room && savedNotes && useFrame && frame ? frame : undefined, finalImagePrompt: post.prompt, sourceImageUrl: post.source_image_url } :
       { finalPrompt: motion, sourceImageUrl: frame, qualityMode: high ? "high" : "draft" };
     try {
       const res = await fetch(base + (approve ? "" : kind === "image" ? "/generate-image" : "/generate-media"), {
@@ -109,8 +139,10 @@ export default function PlaySceneRender({ post, token, motion, canEditFrame, pen
       if (!res.ok) throw new Error(data.compliance?.summary || data.error || "Unable to start.");
       if (kind === "approve") { router.refresh(); return; }
       if (!data.predictionId) throw new Error("No render ID. Reload before retrying.");
+      setProgress("");
       setJob({ kind, id: data.predictionId });
     } catch (err) {
+      setProgress("");
       setError(err instanceof Error ? err.message : "Check the draft before retrying.");
     }
     locked.current = false;
@@ -130,9 +162,14 @@ export default function PlaySceneRender({ post, token, motion, canEditFrame, pen
           <span className="block py-1 text-center text-xs font-bold text-sky-200">{i ? stale ? "Previous image" : "AI image" : "Original"} ↗</span>
         </a>)}
       </div>
+      {room && <p role="status" className="text-xs font-semibold">
+        Original room locked · Only people on the mats can change.
+        {obsolete ? " Previous image blocked. Create a new image to continue." : ""}
+      </p>}
+      {!job && post.image_generation_status === "failed" && !error && <p role="alert">{post.error_message}</p>}
       {!job && <>
         <div className="flex items-center justify-between gap-1">
-          <label htmlFor="scene-notes" className="font-bold">What should change?</label>
+          <label htmlFor="scene-notes" className="font-bold">{room ? "People and actions" : "What should change?"}</label>
           {party && notes !== birthdayGroup && <button type="button" disabled={busy} className="min-h-11 px-1 text-xs font-bold text-sky-300 underline"
             onClick={() => { setNotes(birthdayGroup); setError(""); }}>Try 7 kids</button>}
         </div>
@@ -149,7 +186,7 @@ export default function PlaySceneRender({ post, token, motion, canEditFrame, pen
           {pending && <p role="status" className="rounded-lg bg-emerald-50 px-3 py-2 font-bold text-emerald-900">
             Instructions saved. Render below to update the image.
           </p>}
-          {savedNotes && frame && canEditFrame && <label className="flex items-center gap-2 text-xs font-bold">Start from
+          {!room && savedNotes && frame && canEditFrame && <label className="flex items-center gap-2 text-xs font-bold">Start from
             <select value={useFrame ? "frame" : "original"} disabled={busy} onChange={e => setUseFrame(e.target.value === "frame")} className="min-h-11 min-w-0 flex-1 rounded-lg border p-2">
               <option value="frame">Current AI image</option>
               <option value="original">Original photo</option>
@@ -160,22 +197,31 @@ export default function PlaySceneRender({ post, token, motion, canEditFrame, pen
     </>}
     {blocked && <p role="alert">{blocked}</p>}
     {error && <p role="alert">{error}</p>}
-    {job ? <div role="status">{error ? <button className={button} onClick={() => setError("")}>Resume status check</button> :
-      "Rendering " + (job.kind === "image" ? "image" : "video") + "… Reopen this draft anytime to check progress."}</div> :
-      post.media_url ? <p>Review the clip below for accurate equipment, natural movement and safe play.</p> :
+    {!job && progress && <p role="status" className="font-bold">{progress}</p>}
+    {job ? <div role="status" className="rounded-xl border p-3 font-bold">{error ? <button className={button} onClick={() => setError("")}>Resume status check</button> :
+      <><progress className="block w-full" />{job.kind === "image" ? "Image" : "Video"} rendering… {checks ? "Checked " + checks + " times. " : ""}You can reopen this draft to check progress.</>}</div> :
+      post.media_url ? <>
+        <p role="status" className="font-bold">Video ready · Tap play to review</p>
+        <video src={post.media_url} poster={post.generated_image_url ?? undefined} controls playsInline preload="metadata" className="mx-auto max-h-[42svh] w-full rounded-xl bg-black" />
+        {room && <>
+          {obsolete && <p>This clip used the old room image. Start a new draft to keep the real room. This clip will stay here.</p>}
+          <button className={button} disabled={busy} onClick={copyScene}>{busy ? "Creating draft…" : "New draft with original room · free"}</button>
+        </>}
+      </> :
       !dirty && <>
         {frame && !stale && !approved && <>
           <p className="text-xs">Check the equipment, people and play activity before approving.</p>
-          <button disabled={busy || !owner} className={button} onClick={() => start("approve")}>{owner ? "Approve for animation" : "Owner review needed"}</button>
+          <button disabled={busy || !owner} className={button} onClick={() => start("approve")}>{owner ? "Approve image · free" : "Owner review needed"}</button>
         </>}
         {approved && !stale && <>
+          <p role="status" className="font-bold">Image approved. Tap Render to start the video.</p>
           <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={high} onChange={e => setHigh(e.target.checked)} /> High quality (may cost more)</label>
           <button disabled={busy || !!blocked} className={button} onClick={() => start("video")}>Render 5-second {high ? "high quality" : "draft"} video · paid</button>
         </>}
         <button disabled={busy || !!blocked} className={frame && !stale ? "min-h-11 rounded-full border border-slate-500 font-bold" : button} onClick={() => start("image")}>
-          {busy ? "Working…" : pending ? "Render revised image · paid" : frame ? "Regenerate image · paid" : "Create image · paid"}
+          {busy ? "Working…" : obsolete ? "Create image with original room · paid" : pending ? "Render revised image · paid" : frame ? "Regenerate image · paid" : "Create image · paid"}
         </button>
       </>}
-    <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Saved animation plan</summary><p>{motion}</p></details>
+    <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">Saved animation plan</summary><p>{room ? (savedNotes || "Kids hop and clap on the mats with an adult nearby.") : motion}</p></details>
   </section>;
 }

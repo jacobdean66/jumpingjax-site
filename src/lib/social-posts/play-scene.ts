@@ -1,3 +1,5 @@
+import { roomNotes } from "./scene-correction";
+
 export const scenePrefix = "Play scene · ";
 export const facilityPhoto = "/marketing/jumping-jax-facility-empty-v2.png";
 
@@ -9,7 +11,7 @@ export type SceneSource = {
 };
 
 const activities: Record<string, string> = {
-  facility: "On the visible inflatable play floor one child makes a small bounce and lands, while a second waits on the mats. Keep the room, existing play equipment and sightlines unchanged.",
+  facility: "Children take turns hopping and clapping in place.",
   "bounce-houses": "Two spaced children make small alternating bounces on the jumping floor behind the mesh. Show gentle floor compression and balanced landings.",
   combos: "One child bounces gently in the enclosed jumping area. The next waits outside the entrance.",
   "water-slides": "A single rider starts seated near the bottom of the chute and slides feet first into the splash area. Water ripples naturally. Another child watches from the side.",
@@ -32,9 +34,9 @@ export function buildPlayScene(source: SceneSource, theme: string, promotion: st
   const action = activities[source.category];
   if (!action) throw new Error("Choose a play inflatable or the facility.");
   const indoor = source.category === "facility";
-  const setting = indoor ? "Use the pictured indoor venue." : "Set the pictured inflatable on a level grassy lawn in daylight. Remove any studio backdrop.";
+  const setting = "Set the pictured inflatable on a level grassy lawn in daylight. Remove any studio backdrop.";
   const decor = motifs[theme.trim().toLowerCase()] ?? "Choose a matching color palette and two recognizable decorations";
-  const direction = [
+  const direction = indoor ? peopleDirection(theme, "") : [
     "Create a realistic vertical commercial photograph using the selected photo of " + source.title + ".",
     setting, "Preserve the exact structure, colors, openings, scale and branding.",
     "Use the start of this action as the pose.", action,
@@ -42,7 +44,7 @@ export function buildPlayScene(source: SceneSource, theme: string, promotion: st
     "Theme for background decorations only: " + theme.trim() + ". " + decor + ". Use original motifs and coordinated bunting outside the play area. No added text, mascots or logos.",
     "Keep natural body proportions, contact shadows and realistic occlusion. Keep exits clear.",
   ].join(" ");
-  const motion = [
+  const motion = indoor ? peopleDirection(theme, corrections, true) : [
     "Animate this approved " + theme.trim() + " scene in a single five-second vertical shot.",
     corrections ? "Maintain the exact number and appearance of the people in the approved frame. Animate their safe play according to these already-applied scene notes, without adding anyone during the shot: " + corrections : action,
     "Hold the camera steady. End on the reaction.",
@@ -59,4 +61,27 @@ export function buildPlayScene(source: SceneSource, theme: string, promotion: st
     motion_preset: "kids-playing", camera_preset: "static", platforms: ["facebook", "instagram"],
     post_placement: "reel", motion,
   };
+}
+
+export function peopleDirection(theme: string, notes: string, animate = false) {
+  return [
+    animate ? "Animate only the existing people for five seconds. Keep their number and appearance fixed. Locked camera." :
+      "Photoreal full-body group viewed from behind, slightly elevated camera, bright overhead indoor light. Show the start of the action.",
+    "Fictional fully clothed children in distinct bright shirts and socks with one supervising adult at the side.",
+    "Use " + theme.trim() + " only for clothing colors. No green clothing.",
+    "People and gestures only, in place: " + (roomNotes(notes) || (animate ? activities.facility : "Four children hop and clap.")),
+    "Keep everyone separated, entirely in frame with space on every edge and feet near the bottom.",
+    "Pure seamless chroma key green (#00FF00) floor and background throughout, including between people. No shadows, objects, scenery, graphics or text.",
+  ].join(" ");
+}
+
+export function isRoomPhoto(url?: string | null) {
+  return !!url?.split(/[?#]/)[0].endsWith(facilityPhoto);
+}
+
+export function roomCastUrl(url: string | null, id: string, origin = process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (!url || !origin) return null;
+  const prefix = origin.replace(/\/+$/, "") + "/storage/v1/object/public/social-media/" + id + "/";
+  if (!url.startsWith(prefix) || !/^locked-[a-f0-9-]{36}\.png$/.test(url.slice(prefix.length))) return null;
+  return prefix + url.slice(prefix.length).replace("locked-", "cast-");
 }

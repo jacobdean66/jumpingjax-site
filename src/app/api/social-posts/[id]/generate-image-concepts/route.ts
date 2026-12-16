@@ -1,3 +1,4 @@
+import { isRoomPhoto } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminAccess } from "@/lib/admin/session";
@@ -160,6 +161,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
       });
     }
     const invitationArtwork = isInvitationArtworkCategory(category);
+    if (isRoomPhoto(post.source_image_url) || isRoomPhoto(resolvedSourceImageUrl) ||
+        (!invitationArtwork && (assetResolved.asset?.focus === "facility-parties" || post.business_focus === "facility-parties"))) {
+      return NextResponse.json({ error: "Use Play scene to keep the original room intact." }, { status: 409 });
+    }
     const mode = invitationArtwork
       ? "generate"
       : resolveImageGenerationMode({
