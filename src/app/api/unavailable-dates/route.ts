@@ -7,10 +7,7 @@ import { NextResponse } from "next/server";
 
 import {
   defaultAvailabilityWindow,
-  unavailableYmdsFromBookings,
-  type BookingSpanRow,
 } from "@/lib/bookings/unavailableDates";
-import { RENTAL_INVENTORY_BLOCKING_STATUSES } from "@/lib/bookings/rental-lifecycle";
 import { isSupabaseServiceConfigured } from "@/lib/supabase/admin";
 import { getWebsiteRentalBySlug, loadWebsiteRentals } from "@/lib/rentals/public-catalog";
 import { toYMD } from "@/lib/mockBooking";
@@ -35,7 +32,14 @@ export async function GET(req: Request) {
           return { rows: data ?? [], count };
         },
       });
-      return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+      const {data:counts,error} = await supabase.rpc("rental_stock_for_date", {p_slugs:request.slugs,p_day:request.date});
+      if (error || !counts) throw Error("Stock unavailable");
+      const items = result.items.map(item => {
+        const remaining = counts[item.slug];
+        if (!Number.isSafeInteger(remaining) || remaining < 0) throw Error("Stock incomplete");
+        return {...item,held:remaining===0,remaining};
+      });
+      return NextResponse.json({...result,items}, { headers: { "Cache-Control": "no-store" } });
     } catch (error) {
       const invalid = error instanceof Error && /^(A bounded rental_items|Invalid batch rental date|A valid public rental)/.test(error.message);
       return NextResponse.json({ error: invalid ? "invalid_batch_calendar_request" : "availability_unavailable" },
@@ -73,54 +77,13 @@ export async function GET(req: Request) {
     );
     const { winStart, winEnd } = defaultAvailabilityWindow(monthsAhead);
 
-    const { data: primaryRows, error } = await supabase
-      .from("bookings")
-      .select("event_date, span_days")
-      .eq("rental_item", rental_item)
-      .in("status", RENTAL_INVENTORY_BLOCKING_STATUSES);
-
-    if (error) {
-      console.error("[availability] primary booking read failed", { code: error.code });
-      return NextResponse.json(
-        { error: "availability_unavailable", ymds: [] },
-        { status: 503, headers: { "Cache-Control": "no-store" } },
-      );
-    }
-
-    const { data: childItems, error: childError } = await supabase
-      .from("booking_rental_items")
-      .select("booking_id")
-      .eq("rental_item", rental_item);
-    if (childError) {
-      console.error("[availability] cart item read failed", { code: childError.code });
-      return NextResponse.json(
-        { error: "availability_unavailable", ymds: [] },
-        { status: 503, headers: { "Cache-Control": "no-store" } },
-      );
-    }
-
-    const childIds = [...new Set((childItems ?? []).map((row) => row.booking_id))];
-    let secondaryRows: BookingSpanRow[] = [];
-    if (childIds.length > 0) {
-      const { data, error: secondaryError } = await supabase
-        .from("bookings")
-        .select("event_date, span_days")
-        .in("id", childIds)
-        .in("status", RENTAL_INVENTORY_BLOCKING_STATUSES);
-      if (secondaryError) {
-        console.error("[availability] cart booking read failed", { code: secondaryError.code });
-        return NextResponse.json(
-          { error: "availability_unavailable", ymds: [] },
-          { status: 503, headers: { "Cache-Control": "no-store" } },
-        );
-      }
-      secondaryRows = (data ?? []) as BookingSpanRow[];
-    }
-
-    const rows = [...((primaryRows ?? []) as BookingSpanRow[]), ...secondaryRows];
-    const ymds = unavailableYmdsFromBookings(rows, winStart, winEnd);
+    const { data: stock, error } = await supabase.rpc("rental_stock_window", {
+      p_slug:rental_item,p_start:toYMD(winStart),p_end:toYMD(winEnd)
+    });
+    if (error || !Number.isSafeInteger(stock?.capacity) || !stock?.days) throw Error("Stock unavailable");
+    const ymds = Object.keys(stock.days).filter(day => stock.days[day] === 0).sort();
     return NextResponse.json(
-      { ymds, error: null },
+      { ymds, capacity:stock.capacity, remainingByDate:stock.days, error: null },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (e) {

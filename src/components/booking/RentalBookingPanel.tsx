@@ -4,6 +4,7 @@ import { RentalAgreementCheckout, type CheckoutAgreement } from "./RentalAgreeme
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { rentalReservedDates } from "@/lib/rentals/rental-period";
 import { queryRentalUnavailableYmds } from "@/lib/supabase/booking-queries";
 import {
   useBookingStore,
@@ -488,6 +489,7 @@ export function RentalBookingPanel({
     | {
         status: "ok";
         ymds: string[];
+        stock: Record<string,{capacity:number;days:Record<string,number>}>;
         unavailableByRentalItem: Record<string, string[]>;
       }
     | { status: "error" };
@@ -524,16 +526,21 @@ export function RentalBookingPanel({
         } else if (results.some((result) => result.error === "read_failed")) {
           setClientFetch({ status: "error" });
         } else {
+          const stock = Object.fromEntries(rentalItemsToCheck.map((slug,i) => [slug,{
+            capacity:results[i]?.capacity ?? 1, days:results[i]?.remainingByDate ?? {},
+          }]));
           const unavailableByRentalItem = Object.fromEntries(
             rentalItemsToCheck.map((rentalItem, index) => [
               rentalItem,
-              results[index]?.ymds ?? [],
+              [...(results[index]?.ymds ?? []), ...Object.entries(stock[rentalItem]!.days)
+                .filter(([,left]) => left < (selectedRentalItems[index]?.quantity ?? 1)).map(([day])=>day)],
             ]),
           );
 
           setClientFetch({
             status: "ok",
-            ymds: [...new Set(results.flatMap((result) => result.ymds))].sort(),
+            stock,
+            ymds: [...new Set(Object.values(unavailableByRentalItem).flat())].sort(),
             unavailableByRentalItem,
           });
         }
@@ -575,8 +582,9 @@ export function RentalBookingPanel({
 
   const selectionValid = useMemo(() => {
     if (!selectedYmd || !duration) return false;
+    if (selectedRentalItems.some(i => (i.quantity ?? 1) > (clientFetch.status === "ok" ? clientFetch.stock[i.rental_item]?.capacity ?? 1 : 1))) return false;
     return !rangeHasBlocked(selectedYmd, duration.spanDays, blockedSet);
-  }, [selectedYmd, duration, blockedSet]);
+  }, [selectedYmd, duration, blockedSet, selectedRentalItems, clientFetch]);
 
   const clickedBlockedUnavailableItems = useMemo(() => {
     if (!clickedBlockedYmd || clientFetch.status !== "ok") return [];
@@ -984,6 +992,9 @@ export function RentalBookingPanel({
                 aria-label="Cart items"
               >
                 {displayCartItems.map((item) => {
+                  const stock = clientFetch.status === "ok" && clientFetch.stock[item.rental_item];
+                  const left = stock && selectedYmd ? Math.min(...rentalReservedDates(selectedYmd,duration?.spanDays ?? 1)
+                    .map(day => stock.days[day] ?? stock.capacity)) : null;
                   const isFallback =
                     rentalCartItems.length === 0 &&
                     item.rental_item === slug;
@@ -997,6 +1008,19 @@ export function RentalBookingPanel({
                         <span className="block truncate text-sm font-semibold text-white">
                           {item.rental_name}
                         </span>
+                        {stock && stock.capacity > 1 && <label className="block text-sm text-cyan-100">
+                          Quantity <select className="rounded bg-slate-800 p-2" value={item.quantity ?? 1}
+                            onChange={event => {
+                              const quantity = Number(event.target.value);
+                              useBookingStore.setState({rentalCartItems: selectedRentalItems.map(line =>
+                                line.rental_item === item.rental_item ? {...line,quantity} : line)});
+                            }}>
+                            {Array.from({length:Math.max(stock.capacity,item.quantity ?? 1)},(_,i)=>
+                              <option key={i} value={i+1}>{i+1}</option>)}
+                          </select>
+                          <span role="status">{left === null ? " Choose a date to check stock" :
+                            " " + left + " left for your dates" + (left < (item.quantity ?? 1) ? " — reduce quantity or change dates" : "")}</span>
+                        </label>}
                         {isFallback && (
                           <span className="mt-0.5 block text-xs text-cyan-100/70">
                             On this page — add to cart or checkout below

@@ -3,7 +3,7 @@ export type RentalAgreementTemplate = { version: number; title: string; terms: s
 export type RentalAgreementSnapshot = {
   businessName: string; businessPhone: string; businessEmail: string;
   customerName: string; email: string; phone: string;
-  items: { rental_item: string; rental_name: string }[];
+  items: { quantity?: number; rental_item: string; rental_name: string }[];
   eventDate: string; duration: string; foamDuration: string; spanDays: number;
   eventAddress: string; deliveryWindow: string; eventStartTime: string; pickup: string;
   setupLocation: string; setupSurface: string; setupAccess: string; setupNotes: string;

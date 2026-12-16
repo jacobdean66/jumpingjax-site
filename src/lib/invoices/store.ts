@@ -28,13 +28,13 @@ function todayYmd(): string {
 }
 
 function rentalLines(input: {
-  items: { rental_item: string; rental_name: string | null }[];
+  items: { rental_item: string; rental_name: string | null; quantity?: number; unit_price?: number | null }[];
   duration: string;
   foamDuration: string;
   spanDays: number;
   storedSubtotal: number;
 }): InvoiceLineItem[] {
-  if (input.items.length === 1 && input.storedSubtotal > 0) {
+  if (input.items.length === 1 && (input.items[0]?.quantity ?? 1) === 1 && input.storedSubtotal > 0) {
     const item = input.items[0]!;
     return [{
       id: `rental-${item.rental_item}`,
@@ -47,8 +47,8 @@ function rentalLines(input: {
   const lines = input.items.map((item, index) => ({
     id: `rental-${index + 1}-${item.rental_item}`,
     description: clean(item.rental_name) || item.rental_item,
-    quantity: 1,
-    unitPrice:
+    quantity: item.quantity ?? 1,
+    unitPrice: item.unit_price ??
       estimateRentalLineSubtotal(
         {
           rental_item: item.rental_item,
@@ -96,10 +96,10 @@ async function buildRentalInvoice(bookingId: string): Promise<BookingInvoice | n
 
   const { data: itemRows, error: itemError } = await supabase
     .from("booking_rental_items")
-    .select("rental_item,rental_name")
+    .select("rental_item,rental_name,quantity,unit_price")
     .eq("booking_id", bookingId);
   if (itemError) throw new Error(itemError.message);
-  const items = ((itemRows ?? []) as { rental_item: string; rental_name: string | null }[]);
+  const items = ((itemRows ?? []) as { rental_item: string; rental_name: string | null; quantity?: number; unit_price?: number | null }[]);
   const effectiveItems = items.some(item => item.rental_item === data.rental_item)
     ? items
     : [{ rental_item: String(data.rental_item), rental_name: data.rental_name as string | null }, ...items];
@@ -138,7 +138,7 @@ async function buildRentalInvoice(bookingId: string): Promise<BookingInvoice | n
       storedSubtotal: money(data.subtotal) - rentalExtraTotal(dayCharges),
     }), ...dayCharges.map(day => ({ id: `rental-extra-day-${day.day}`,
       description: `Day ${day.day} (${rentalDatePlusDays(eventDate, day.day - 1)}) — ${day.choice}`, quantity: 1, unitPrice: day.amount }))],
-    deliveryFee: money(data.delivery_fee) + money(data.mileage_fee),
+    deliveryFee: data.total != null && data.subtotal != null ? Math.max(0, money(Number(data.total) - Number(data.subtotal))) : money(data.delivery_fee),
     discount: 0,
     tax: 0,
     paymentsReceived: sumBookingPaymentCents((await loadBookingPaymentMap("rental", [bookingId])).get(bookingId) ?? []) / 100,

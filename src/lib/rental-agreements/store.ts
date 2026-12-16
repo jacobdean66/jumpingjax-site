@@ -41,7 +41,7 @@ export async function loadBookingAgreementContext(id: string) {
   const db = createServiceRoleClient();
   const [{ data: row, error }, { data: items, error: itemError }, template, ledger, history] = await Promise.all([
     db.from("bookings").select("*").eq("id", id).maybeSingle(),
-    db.from("booking_rental_items").select("rental_item,rental_name").eq("booking_id", id).order("rental_item"),
+    db.from("booking_rental_items").select("rental_item,rental_name,quantity").eq("booking_id", id).order("rental_item"),
     loadAgreementTemplate(), loadBookingPaymentMap("rental", [id]), loadAgreementHistory([id]),
   ]);
   if (error || itemError) throw new Error("The rental details could not be loaded.");
