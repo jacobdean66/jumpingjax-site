@@ -11,7 +11,12 @@ const input = "block w-full min-w-0 rounded-xl border border-slate-500 p-2";
 const primary = button + " bg-teal-300 text-slate-950";
 export default function Journey({
   initial,
-}: { initial?: { shots: Shot[]; seconds: number; clip: Blob | null } } = {}) {
+  onStart,
+}: {
+  onStart?: (file: File) => void;
+  initial?: { shots: Shot[]; seconds: number; clip: Blob | null };
+} = {}) {
+  const originals = useRef(new WeakMap<HTMLCanvasElement, File>());
   const [shots, setShots] = useState<Shot[]>(initial?.shots ?? []),
     [title, setTitle] = useState(""),
     [brand, setBrand] = useState(!initial),
@@ -107,7 +112,9 @@ export default function Journey({
     try {
       for (const file of files) {
         setBusy("Preparing photo " + (next.length + 1));
-        next.push(await prepare(file));
+        const shot = await prepare(file);
+        originals.current.set(shot.image, file);
+        next.push(shot);
       }
       edit(next, !replace && shots.length ? shots.length - 1 : 0);
     } catch {
@@ -222,19 +229,7 @@ export default function Journey({
         {initial ? (
           <h2 className="text-2xl font-black">Your journey</h2>
         ) : (
-          <>
-            <h1 className="text-3xl font-black">Photo Journey</h1>
-            <Link
-              href="/admin/social-posts/photo-journey/auto"
-              className="my-4 block rounded-2xl border border-teal-400 bg-slate-900 p-4"
-            >
-              <strong className="text-lg text-teal-200">Auto Journey →</strong>
-              <span className="mt-1 block">
-                Start with one portrait, add up to two people and imagine where
-                the years take you.
-              </span>
-            </Link>
-          </>
+          <h2 className="text-2xl font-black">Manual photo sequence</h2>
         )}
         <p className="mt-2">
           {initial
@@ -294,14 +289,29 @@ export default function Journey({
                       {s.points.length
                         ? "Face located"
                         : "No single face located"}
+                      <span className="block mt-2">
+                        On-screen caption (optional)
+                      </span>
                       <input
                         className={input}
                         maxLength={32}
-                        placeholder="Age or year"
+                        placeholder="Example: Age 10 or 2012"
                         value={s.label}
                         onChange={(e) => update({ label: e.target.value })}
                       />
                     </label>
+                    {onStart && (
+                      <button
+                        type="button"
+                        className="my-2 rounded-xl border border-teal-400 px-3 py-2 font-bold text-teal-200"
+                        onClick={() => {
+                          const file = originals.current.get(s.image);
+                          if (file) onStart(file);
+                        }}
+                      >
+                        Set ages &amp; destination with this photo →
+                      </button>
+                    )}
                     <div className="flex flex-wrap gap-1">
                       <button
                         className={button}

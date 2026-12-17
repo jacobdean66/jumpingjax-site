@@ -20,14 +20,38 @@ export const facial = [
   "Add glasses",
   "Remove glasses",
 ] as const;
-export const ages = [
-  "Age naturally",
-  "Stay the same age",
-  "Grow younger",
+export const skin = [
+  "Natural aging",
+  "More wrinkles",
+  "Smoother skin",
+  "Freckles",
+  "Sun-kissed",
+  "Age spots",
+  "Keep original",
 ] as const;
-export const endings = ["Person", "Place", "Event", "Theme"] as const;
+export const presentation = [
+  "Keep original",
+  "Feminine",
+  "Masculine",
+  "Androgynous",
+] as const;
+export const endings = [
+  "Person",
+  "Place",
+  "Theme",
+  "Movie",
+  "Event",
+  "Game",
+  "TV show",
+  "Animation",
+] as const;
+const age = z.number().int().min(0).max(120);
 export const personSchema = z.object({
-  age: z.enum(ages),
+  startAge: age,
+  endAge: age,
+  skin: z.enum(skin),
+  gender: z.enum(presentation),
+  ethnicity: z.string().trim().max(80),
   hair: z.enum(hair),
   color: z.string().trim().max(40),
   face: z.enum(facial),
@@ -35,7 +59,11 @@ export const personSchema = z.object({
 });
 export type Person = z.infer<typeof personSchema>;
 export const defaultPerson: Person = {
-  age: ages[0],
+  startAge: Number.NaN,
+  endAge: Number.NaN,
+  skin: skin[0],
+  gender: presentation[0],
+  ethnicity: "",
   hair: hair[0],
   color: "",
   face: facial[0],
@@ -43,7 +71,7 @@ export const defaultPerson: Person = {
 };
 export const storySchema = z.object({
   duration: z.number().int().min(3).max(30),
-  years: z.number().int().min(0).max(80),
+
   kind: z.enum(endings),
   destination: z.string().trim().min(1).max(240),
   people: z.array(personSchema).min(1).max(3),
@@ -60,7 +88,9 @@ export function plan(s: Story) {
     return {
       number: i + 1,
       progress,
-      year: Math.round(s.years * progress),
+      ages: s.people.map((p) =>
+        Math.round(p.startAge + (p.endAge - p.startAge) * progress),
+      ),
       people: s.meetAtEnd && progress < 1 ? 1 : s.people.length,
     };
   });
@@ -79,33 +109,48 @@ export function scenePrompt(s: Story, index: number) {
   const people = s.people
     .slice(0, step.people)
     .map((p, i) => {
-      const time =
-        p.age === ages[1] || !s.years
-          ? "same age"
-          : p.age === ages[0]
-            ? step.year + " years older"
-            : step.year + " years younger, never younger than infancy";
       return (
         "Subject " +
         (i + 1) +
         " from reference " +
         (i + 1) +
-        ": " +
-        time +
+        ": starting age " +
+        p.startAge +
+        ", show age " +
+        step.ages[i] +
+        " in this frame, ending age " +
+        p.endAge +
         ". Final look to develop gradually: hair " +
         p.hair +
         ", color " +
         (p.color || "choose naturally") +
         ", facial details " +
         p.face +
+        ", skin: " +
+        p.skin +
+        ", gender presentation: " +
+        p.gender +
+        (p.ethnicity.trim()
+          ? ", imagined race or ethnicity transformation toward " +
+            p.ethnicity.trim() +
+            ". Use only the requested fictional appearance, with no caricature or stereotyped dress. Do not infer the original person's ethnicity."
+          : ", preserve original complexion unless explicitly changed") +
         ". " +
         p.notes
       );
     })
     .join("\n");
   return [
-    "Create one photorealistic vertical film still, no collage, text, watermarks or borders. Preserve each reference identity and distinctive features. Ignore blurred padding. Realistic, family-friendly, age-appropriate clothing and proportions. No nudity, sexual imagery, public figures or recognizable fictional characters.",
+    s.kind === "Animation"
+      ? "Create one original illustrated animation frame in a vertical composition."
+      : "Create one vertical cinematic film still.",
+    "No collage, text, watermarks or borders. Preserve each reference identity and distinctive features. Ignore blurred padding. Realistic, family-friendly, age-appropriate clothing and proportions. No nudity, sexual imagery, public figures or recognizable fictional characters.",
     "Destination (" + s.kind + "): " + s.destination + ".",
+    (["Movie", "Game", "TV show", "Animation"] as string[]).includes(s.kind)
+      ? "Use this reference for atmosphere and genre only. Design an original setting, outfits and action, without recreating a specific scene, character or protected asset."
+      : s.kind === "Person"
+        ? "Show the reference subjects meeting at the destination, respecting the timing below. If no meeting portrait is supplied, use an original private fictional person."
+        : "Let the destination guide setting, lighting and activity.",
     "Frame " +
       step.number +
       " of " +

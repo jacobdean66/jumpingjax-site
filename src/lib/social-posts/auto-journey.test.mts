@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  endings,
   plan,
   storySchema,
   scenePrompt,
@@ -11,14 +12,28 @@ import { evaluateEditedPromptCompliance } from "./agents/agent-compliance-gate";
 
 const story: Story = {
   people: [
-    { ...defaultPerson, color: "auburn", hair: "Grow longer" },
-    { ...defaultPerson, hair: "Thin gradually" },
-    { ...defaultPerson, age: "Stay the same age" },
+    {
+      ...defaultPerson,
+      startAge: 20,
+      endAge: 50,
+      color: "auburn",
+      hair: "Grow longer",
+    },
+    {
+      ...defaultPerson,
+      startAge: 60,
+      endAge: 30,
+      skin: "More wrinkles",
+      gender: "Feminine",
+      ethnicity: "Brazilian",
+      hair: "Thin gradually",
+    },
+    { ...defaultPerson, startAge: 45, endAge: 45 },
   ],
   kind: "Event",
   destination: "A family reunion on the beach",
   duration: 15,
-  years: 30,
+
   showFaces: true,
   meetAtEnd: true,
   cinematic: true,
@@ -27,11 +42,11 @@ const story: Story = {
 test("age and cast follow the timeline, with the whole cast in the final shot", () => {
   const timeline = plan(story);
   assert.deepEqual(
-    timeline.steps.map((x) => [x.people, x.year]),
+    timeline.steps.map((x) => [x.people, x.ages]),
     [
-      [1, 10],
-      [1, 20],
-      [3, 30],
+      [1, [30, 50, 45]],
+      [1, [40, 40, 45]],
+      [3, [50, 30, 45]],
     ],
   );
   assert.equal(timeline.price, "1.02");
@@ -40,15 +55,19 @@ test("age and cast follow the timeline, with the whole cast in the final shot", 
     plan({ ...story, meetAtEnd: false }).steps.map((s) => s.people),
     [3, 3, 3],
   );
-  assert.match(scenePrompt(story, 0), /10 years older/);
+  assert.match(scenePrompt(story, 0), /show age 30 in this frame/);
   assert.doesNotMatch(scenePrompt(story, 0), /Subject 2/);
   const end = scenePrompt(story, 2);
   for (const phrase of [
-    "30 years older",
+    "show age 50 in this frame",
+    "show age 30 in this frame",
+    "More wrinkles",
+    "Feminine",
+    "Brazilian",
     "auburn",
     "Grow longer",
     "Thin gradually",
-    "same age",
+    "show age 45 in this frame",
     "Show each face clearly",
     story.destination,
   ])
@@ -75,9 +94,34 @@ test("run time is independent from age and the number of people is bounded", () 
     { people: [...story.people, defaultPerson] },
     { duration: 31 },
     { duration: 0 },
-    { years: -1 },
+    { people: [defaultPerson] },
+    { people: [{ ...story.people[0], startAge: -1 }] },
+    { people: [{ ...story.people[0], endAge: 121 }] },
+    { people: [{ ...story.people[0], endAge: 1985 }] },
     { destination: "  " },
   ]) {
     assert.equal(storySchema.safeParse({ ...story, ...change }).success, false);
+  }
+});
+
+test("all eight ending types reach the scene generator", () => {
+  assert.deepEqual([...endings].sort(), [
+    "Animation",
+    "Event",
+    "Game",
+    "Movie",
+    "Person",
+    "Place",
+    "TV show",
+    "Theme",
+  ]);
+  for (const kind of endings) {
+    const data = storySchema.parse({ ...story, kind });
+    const prompt = scenePrompt(data, 2);
+    assert.ok(
+      prompt.includes("Destination (" + kind + "): " + story.destination),
+    );
+    if (["Movie", "Game", "TV show", "Animation"].includes(kind))
+      assert.match(prompt, /original setting/);
   }
 });

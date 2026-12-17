@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
 import { AdminAuthError } from "@/app/admin/auth-gate";
-import Journey from "./Journey";
+import AutoJourney from "./auto/AutoJourney";
 
 export default async function PhotoJourneyPage() {
   const auth = await verifyAdminOwnerAccess();
@@ -13,7 +13,7 @@ export default async function PhotoJourneyPage() {
         <Link className="inline-block py-3" href="/admin/social-posts">
           ← Social Posts
         </Link>
-        <Journey />
+        <AutoJourney />
       </section>
     </main>
   );
