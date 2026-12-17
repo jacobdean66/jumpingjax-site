@@ -1,7 +1,7 @@
 import { verify } from "node:crypto";
 import { z } from "zod";
 import { digest } from "./session";
-const verifier = `-----BEGIN PUBLIC KEY-----
+export const verifier = `-----BEGIN PUBLIC KEY-----
 MCowBQYDK2VwAyEAUroCJl1M5zVcb/PGpr2pIc4BC2uivzzrgIAJYcjNJFs=
 -----END PUBLIC KEY-----`;
 export const pair = z
