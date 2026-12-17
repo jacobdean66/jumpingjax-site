@@ -28,6 +28,8 @@ test("photo access requires an enabled party, email verification and current att
     enabled: false,
     paused: false,
     dirty: false,
+    video_approved: false,
+    video_available_at: new Date().toISOString(),
     video: "movie",
     revision: "movie",
   };
@@ -125,6 +127,10 @@ test("photo access requires an enabled party, email verification and current att
     (await send("upload", { image: "abc", consent: true })).status,
     400,
   );
+  assert.equal((await send("movie")).status, 403);
+  assert.equal((await (await send("list")).json()).videoReady, false);
+  album.video_approved = true;
+  assert.equal((await (await send("list")).json()).videoReady, true);
   album.dirty = true;
   assert.equal((await send("movie")).status, 403);
   present = false;

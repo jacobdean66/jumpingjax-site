@@ -6,6 +6,11 @@ type Photo = { id: string; approved: boolean; own: boolean; url: string };
 type Album = {
   photos: Photo[];
   videoReady: boolean;
+  manager: boolean;
+  revision?: string;
+  released: boolean;
+  pendingReview: boolean;
+  closed: boolean;
   videoStart: string;
   serverTime: number;
   videoExpires: string | null;
@@ -138,7 +143,7 @@ export function MemoriesSwitch({
         <p role="status" className="mt-2 text-sm font-bold">
           {paused
             ? "The host has paused sharing."
-            : "Enabled · The video is scheduled for five minutes after the party and lasts 48 hours. Uploads close after 24 hours. Photos expire after 30 days."}
+            : "Enabled · A private draft is prepared at party end. The parent approves video sharing for 48 hours. Uploads close after 24 hours. Photos expire after 30 days."}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -211,6 +216,12 @@ export function PartyMemories({
   const [pin, enter] = useState("");
   const [sent, asked] = useState(false);
   const [consent, agree] = useState(false);
+  const [emailReview, rememberReview] = useState("");
+  const [signing, signIn] = useState(false);
+  const [signInInfo, hint] = useState("");
+  const [previewToken, token] = useState<{ proof: string; revision: string }>();
+  const [previewed, review] = useState("");
+  const manager = !!host || !!album?.manager;
   const [movie, watch] = useState("");
   const [failure, warn] = useState("");
 
@@ -219,11 +230,35 @@ export function PartyMemories({
       call<T>(id, action, { host, ...options }),
     [id, host],
   );
+  useEffect(() => {
+    if (!standalone || host) return;
+    const hash = window.location.hash;
+    if (hash.startsWith("#review=")) {
+      history.replaceState(null, "", location.pathname + location.search);
+      queueMicrotask(() => {
+        rememberReview(hash.slice(8));
+        signIn(true);
+      });
+
+      return;
+    }
+    if (!hash.startsWith("#parent=")) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    void api("parentLink", { proof: hash.slice(8) })
+      .then(() => location.reload())
+      .catch(() => {
+        signIn(true);
+        hint("This link has expired. Sign in again.");
+      });
+  }, [standalone, host, api]);
   const refresh = useCallback(async () => {
     try {
       const data = await api<Album>("list");
       set(data);
-      if (!data.videoReady) watch("");
+      if (!data.videoReady) {
+        watch("");
+        review("");
+      }
       warn("");
     } catch (e) {
       if (e instanceof AccessError) {
@@ -310,7 +345,7 @@ export function PartyMemories({
         " of " +
         files.length +
         " uploaded." +
-        (host ? "" : " Photos need host approval."),
+        (manager ? "" : " Photos need host approval."),
     );
     warn(error);
   }
@@ -339,6 +374,26 @@ export function PartyMemories({
       <p className="p-6">Party Memories is unavailable or has expired.</p>
     ) : null;
   const approved = album?.photos.filter((p) => p.approved) ?? [];
+  const pending = (album?.photos.length ?? 0) - approved.length;
+  const expired =
+    !!album?.videoExpires && Date.parse(album.videoExpires) <= album.serverTime;
+  const decide = (action: "finish" | "publish" | "reopen") =>
+    void run(async () => {
+      await api(action, {
+        revision: album?.revision,
+        proof: action === "publish" ? previewToken?.proof : undefined,
+      });
+      watch("");
+      review("");
+      await refresh();
+      say(
+        action === "finish"
+          ? "Uploads closed. We’ll email the booking address when your private preview is ready."
+          : action === "publish"
+            ? "Video shared. We’ll email your private download link."
+            : "Video withheld. Review photos and finish again when ready.",
+      );
+    });
   return (
     <div className="my-3 scroll-mt-3 text-slate-950">
       {!standalone && !host && (
@@ -426,16 +481,168 @@ export function PartyMemories({
           )}
           {album && (
             <>
+              {manager && (
+                <div className="space-y-2 rounded-xl bg-white p-3">
+                  <h3 className="text-lg font-black">Parent review</h3>
+                  <p>
+                    {approved.length} approved · {pending} awaiting review
+                  </p>
+                  {!album.closed && !expired && (
+                    <>
+                      <button
+                        type="button"
+                        className={button}
+                        disabled={
+                          busy || album.paused || !!pending || !approved.length
+                        }
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "Close photo uploads and prepare your private video and album?",
+                            )
+                          )
+                            decide("finish");
+                        }}
+                      >
+                        Finish photo review &amp; create video
+                      </button>
+                      <p>
+                        {pending
+                          ? "Approve or deny each photo below first."
+                          : !approved.length
+                            ? "Approve at least one photo to make a video."
+                            : "This closes uploads. You’ll preview the video before guests can see it."}
+                      </p>
+                    </>
+                  )}
+                  {album.closed && !expired && (
+                    <>
+                      {album.released ? (
+                        <p>Video shared with verified families.</p>
+                      ) : album.videoReady ? (
+                        <p>Private preview · Watch before sharing.</p>
+                      ) : (
+                        <p>
+                          {approved.length
+                            ? "Preparing your private preview. We’ll email you when it’s ready."
+                            : "Reopen review to add photos."}
+                        </p>
+                      )}
+                      {!album.released && album.videoReady && (
+                        <>
+                          <button
+                            className={secondary}
+                            disabled={busy}
+                            onClick={() =>
+                              void run(async () => {
+                                const preview = await api<{
+                                  url: string;
+                                  revision: string;
+                                  proof: string;
+                                }>("movie");
+                                if (preview.revision !== album.revision) {
+                                  await refresh();
+                                  throw Error(
+                                    "Photos changed. Refresh your preview.",
+                                  );
+                                }
+                                token({
+                                  proof: preview.proof,
+                                  revision: preview.revision,
+                                });
+                                watch(preview.url);
+                              })
+                            }
+                          >
+                            Preview video
+                          </button>
+                          {movie &&
+                            previewToken?.revision === album.revision && (
+                              <video
+                                key={movie}
+                                controls
+                                playsInline
+                                autoPlay
+                                className="w-full rounded-xl"
+                                src={movie}
+                                onPlaying={() =>
+                                  review(previewToken?.revision ?? "")
+                                }
+                              />
+                            )}
+                          <button
+                            className={button}
+                            disabled={
+                              busy ||
+                              album.paused ||
+                              !album.revision ||
+                              previewed !== album.revision ||
+                              previewToken?.revision !== album.revision
+                            }
+                            onClick={() => {
+                              if (
+                                confirm(
+                                  "Share this video with verified families and email download links?",
+                                )
+                              )
+                                decide("publish");
+                            }}
+                          >
+                            Approve &amp; share video
+                          </button>
+                        </>
+                      )}
+                      <button
+                        className={secondary}
+                        disabled={busy || album.paused}
+                        onClick={() => {
+                          if (
+                            confirm(
+                              "Withhold the video and reopen photo review? Uploads can resume within the original 24 hours.",
+                            )
+                          )
+                            decide("reopen");
+                        }}
+                      >
+                        {album.released
+                          ? "Stop sharing & reopen review"
+                          : "Keep private & reopen review"}
+                      </button>
+                    </>
+                  )}
+                  {!host && (
+                    <button
+                      className={secondary}
+                      disabled={busy}
+                      onClick={() =>
+                        void run(async () => {
+                          await api("parentLogout");
+                          rememberReview("");
+                          set(undefined);
+                          review("");
+                          watch("");
+                          signIn(false);
+                          hint("");
+                          say("");
+                        })
+                      }
+                    >
+                      Sign out as parent
+                    </button>
+                  )}
+                </div>
+              )}
               <p>
                 {approved.length} shared photos · Available through{" "}
                 {new Date(album.expires).toLocaleDateString("en-US")}
               </p>
               <p>
-                Uploads close 24 hours after the party. Photos expire after 30
-                days. The video lasts 48 hours from release. Saved downloads
-                remain on your device.
+                Uploads close when review ends or 24 hours after the party,
+                whichever comes first. Photos expire after 30 days. The video
+                lasts 48 hours from release. Saved downloads remain on your
+                device.
               </p>
-              {host && (
+              {manager && (
                 <>
                   <p>
                     Approve only photos with permission from everyone pictured,
@@ -509,7 +716,7 @@ export function PartyMemories({
                     Download album (.zip)
                   </button>
                 )}
-                {album.videoReady ? (
+                {album.videoReady && album.released ? (
                   <>
                     <button
                       className={secondary}
@@ -542,7 +749,7 @@ export function PartyMemories({
                   </>
                 ) : null}
               </div>
-              {movie && (
+              {movie && album.released && (
                 <video
                   className="w-full rounded-lg"
                   controls
@@ -551,23 +758,22 @@ export function PartyMemories({
                 />
               )}
               <p>
-                {album.videoExpires &&
-                Date.parse(album.videoExpires) <= album.serverTime
+                {expired
                   ? "The video has expired."
-                  : album.videoReady && album.videoExpires
+                  : album.released && album.videoExpires
                     ? "Video available until " +
                       new Date(album.videoExpires).toLocaleString("en-US")
-                    : Date.parse(album.videoStart) > album.serverTime
-                      ? "Video scheduled for " +
+                    : manager && !album.closed
+                      ? "Finish reviewing photos to preview your video. Automatic draft target is " +
                         new Date(album.videoStart).toLocaleString("en-US") +
-                        ". Only approved photos are included."
-                      : approved.length
-                        ? "Preparing the video from approved photos…"
-                        : "The video needs at least one approved photo."}
+                        "."
+                      : !manager
+                        ? "Only the birthday parent can release the video."
+                        : ""}
               </p>
-              {!host && (
+              {!manager && (
                 <>
-                  {!album.videoReady && !album.videoExpires && (
+                  {!album.released && !album.videoExpires && (
                     <label className="flex items-center gap-2">
                       <input
                         type="checkbox"
@@ -614,7 +820,7 @@ export function PartyMemories({
                       />
                     </a>
                     {!p.approved && <strong>Awaiting approval</strong>}
-                    {host && !p.approved && (
+                    {manager && !p.approved && (
                       <button
                         className={button}
                         disabled={busy}
@@ -635,14 +841,16 @@ export function PartyMemories({
                     >
                       Download
                     </button>
-                    {(host || p.own) && (
+                    {(manager || p.own) && (
                       <button
                         className="min-h-11 px-2 font-bold text-red-700"
                         disabled={busy}
                         onClick={() => {
                           if (
                             confirm(
-                              "Remove this photo from the shared album and future video?",
+                              p.approved
+                                ? "Remove this photo and withhold the video until the new version is approved?"
+                                : "Delete this pending photo?",
                             )
                           )
                             void run(async () => {
@@ -651,7 +859,7 @@ export function PartyMemories({
                             });
                         }}
                       >
-                        Remove
+                        {manager && !p.approved ? "Deny" : "Remove"}
                       </button>
                     )}
                   </div>
@@ -667,6 +875,83 @@ export function PartyMemories({
             </p>
           )}
         </section>
+      )}
+      {!manager && (
+        <div className="mt-2 text-right text-sm">
+          <button
+            type="button"
+            className="min-h-11 px-2 font-bold text-indigo-900 underline"
+            aria-expanded={signing}
+            onClick={() => {
+              signIn(!signing);
+              hint("");
+            }}
+          >
+            Parent sign in
+          </button>
+          {signing && (
+            <form
+              className="space-y-3 rounded-xl bg-indigo-50 p-4 text-left"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const fields = new FormData(event.currentTarget);
+                void run(async () => {
+                  hint("");
+                  try {
+                    const response = await api<{ signedIn: boolean }>(
+                      "parentSignIn",
+                      {
+                        proof: emailReview || undefined,
+                        first: fields.get("first"),
+                        last: fields.get("last"),
+                      },
+                    );
+                    if (!response.signedIn) {
+                      hint(
+                        "If the name matches, open the private link sent to the booking email. Check spelling and spam if it hasn’t arrived.",
+                      );
+                      return;
+                    }
+                    await refresh();
+                    expand(true);
+                    signIn(false);
+                  } catch (e) {
+                    hint(e instanceof Error ? e.message : "Please try again.");
+                  }
+                });
+              }}
+            >
+              <p>
+                Use the name on the party booking. On a new device, tap the
+                private link we send to the booking email.
+              </p>
+              <label className="block font-bold">
+                First name
+                <input
+                  name="first"
+                  autoComplete="given-name"
+                  maxLength={100}
+                  className={field}
+                  required
+                />
+              </label>
+              <label className="block font-bold">
+                Last name
+                <input
+                  name="last"
+                  autoComplete="family-name"
+                  maxLength={100}
+                  className={field}
+                  required
+                />
+              </label>
+              <button type="submit" className={button} disabled={busy}>
+                Sign in
+              </button>
+              {signInInfo && <p role="status">{signInInfo}</p>}
+            </form>
+          )}
+        </div>
       )}
     </div>
   );

@@ -1,3 +1,11 @@
+import {
+  parentCookie,
+  parentDevice,
+  parentProof,
+  parentMatches,
+  validParentProof,
+} from "@/lib/facility-parties/memories/parent";
+import { CANONICAL_PRODUCTION_SITE_URL } from "@/lib/site-url";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import { z } from "zod";
 import sharp from "sharp";
@@ -24,6 +32,9 @@ const input = z
   .object({
     id: z.string().uuid(),
     action: z.enum([
+      "parentSignIn",
+      "parentLink",
+      "parentLogout",
       "setting",
       "enable",
       "status",
@@ -36,15 +47,22 @@ const input = z
       "pause",
       "notify",
       "movie",
+      "finish",
+      "publish",
+      "reopen",
       "logout",
     ]),
     host: z.string().max(512).optional(),
     value: z.boolean().optional(),
+    first: z.string().trim().min(1).max(100).optional(),
+    last: z.string().trim().min(1).max(100).optional(),
+    proof: z.string().max(150).optional(),
     address: z.string().trim().email().max(254).optional(),
     code: z
       .string()
       .regex(/^\d{6}$/)
       .optional(),
+    revision: z.string().uuid().optional(),
     photo: z.string().uuid().optional(),
     image: z.string().max(4100000).optional(),
     consent: z.literal(true).optional(),
@@ -73,8 +91,12 @@ export async function POST(req: Request) {
     const admin = action === "setting" || action === "enable";
     if (admin && !(await verifyAdminAccess()).ok)
       return fail("Staff sign-in required.", 403);
-    const manager = !!host && hasHostGuestListAccess(id, host);
-    if (host && !manager) return fail("Reopen your host dashboard.", 403);
+    const parent = parentDevice(req, id);
+    const dashboard = !!host && hasHostGuestListAccess(id, host);
+    const manager = dashboard || parent.active;
+    if (host && !dashboard) return fail("Reopen your host dashboard.", 403);
+    if (action === "parentLogout")
+      return parentCookie(privateJson({ ok: true }), id, "clear");
     const { data: party, error } = await db
       .from("facility_bookings")
       .select("status,end_time")
@@ -98,7 +120,9 @@ export async function POST(req: Request) {
       return privateJson({ enabled: value });
     }
     const { data: album, error: readError } = await albums()
-      .select("enabled,paused,revision,video,dirty,video_available_at")
+      .select(
+        "enabled,paused,revision,video,dirty,video_available_at,video_approved,review_closed",
+      )
       .eq("booking_id", id)
       .maybeSingle();
     if (readError) throw readError;
@@ -108,12 +132,66 @@ export async function POST(req: Request) {
         paused: !!album?.paused,
       });
     const enabled = !!album?.enabled && party.status !== "pending";
-    if (action === "status")
-      return privateJson({
-        enabled: enabled && (manager || !album?.paused),
+    if (action === "status") {
+      const response = privateJson({
+        enabled: enabled && (manager || parent.known || !album?.paused),
         paused: !!album?.paused,
       });
+      return dashboard && !parent.active
+        ? parentCookie(response, id, "known")
+        : response;
+    }
     if (!enabled || !album) return fail("Party Memories is off.", 403);
+    if (action === "parentLink") {
+      if (!validParentProof(id, "link", parsed.data.proof ?? ""))
+        return fail("This link has expired. Sign in again.", 403);
+      return parentCookie(privateJson({ ok: true }), id, "active");
+    }
+    if (action === "parentSignIn" && parsed.data.first && parsed.data.last) {
+      const limited = rateLimit(req, {
+        scope: "parent-login-" + id,
+        limit: 8,
+        windowMs: 900000,
+      });
+      if (limited) return limited;
+      const owner = await db
+        .from("facility_bookings")
+        .select("parent_name,customer_name,email")
+        .eq("id", id)
+        .maybeSingle();
+      if (owner.error) throw owner.error;
+      const record = owner.data;
+      if (
+        record &&
+        parentMatches(
+          record.parent_name?.trim() || record.customer_name || "",
+          parsed.data.first,
+          parsed.data.last,
+        )
+      ) {
+        if (
+          parent.known ||
+          validParentProof(id, "review", parsed.data.proof ?? "")
+        )
+          return parentCookie(privateJson({ signedIn: true }), id, "active");
+        if (record.email) {
+          const slot = Math.floor(Date.now() / 300000);
+          const proof = parentProof(id, "link", (slot + 3) * 300000);
+          await email(
+            record.email,
+            "Review your Jumping Jax party photos",
+            "Open your private parent controls to approve or deny photos. This link expires in 10–15 minutes. Keep it private. Ignore this email if you did not request it.\n\n" +
+              CANONICAL_PRODUCTION_SITE_URL +
+              "/party-memories?booking=" +
+              id +
+              "#parent=" +
+              proof,
+            "memory-parent-" + sign(id + ":" + slot),
+          );
+        }
+      }
+      return privateJson({ signedIn: false });
+    }
     if (manager && action === "pause" && value !== undefined) {
       const result = await albums()
         .update({ paused: value })
@@ -231,8 +309,72 @@ export async function POST(req: Request) {
       if (result.error) throw result.error;
       return privateJson({ ok: true });
     }
+    const previewProof = () => sign("preview:" + id + ":" + album.revision);
+    const video = videoWindow(party.end_time, album.video_available_at);
+    const expired = !!album.video_available_at && video.seconds === 0;
+    const rendered =
+      !album.dirty &&
+      !!album.video &&
+      album.video === album.revision &&
+      !expired;
+    const released = rendered && album.video_approved && video.ready;
+    if (["finish", "publish", "reopen"].includes(action)) {
+      if (!manager) return fail("Parent sign-in required.", 403);
+      if (album.paused || expired || parsed.data.revision !== album.revision)
+        return fail("Refresh the album before continuing.", 409);
+      if (action === "finish") {
+        const result = await db.rpc("finish_party_review", {
+          p_booking: id,
+          p_revision: album.revision,
+        });
+        if (result.error) throw result.error;
+        if (!result.data)
+          return fail(
+            "Review every photo and approve at least one, then refresh.",
+            409,
+          );
+      } else {
+        if (!album.review_closed || (action === "publish" && !rendered))
+          return fail("Finish reviewing the current photos first.", 409);
+        if (
+          action === "publish" &&
+          !matches(parsed.data.proof ?? "", previewProof())
+        )
+          return fail("Preview the current video first.", 409);
+        const update =
+          action === "publish"
+            ? {
+                video_approved: true,
+                video_available_at:
+                  album.video_available_at ?? new Date().toISOString(),
+                parent_notice: null,
+              }
+            : {
+                review_closed: false,
+                video_approved: false,
+                parent_notice: null,
+              };
+        let change = albums()
+          .update(update)
+          .eq("booking_id", id)
+          .eq("revision", album.revision)
+          .eq("review_closed", true)
+          .eq("enabled", true)
+          .eq("paused", false);
+        if (action === "publish")
+          change = change
+            .eq("video_approved", false)
+            .eq("video", album.revision)
+            .eq("dirty", false);
+        const result = await change.select("booking_id").maybeSingle();
+        if (result.error) throw result.error;
+        if (!result.data)
+          return fail("This album has changed. Please refresh.", 409);
+      }
+      return privateJson({ ok: true });
+    }
     if (action === "upload" && image && consent) {
-      if (!window.upload || album.paused)
+      if (!window.upload || album.paused || album.review_closed)
         return fail("Uploads have closed.", 409);
       const limited = rateLimit(req, {
         scope: "memory-upload-" + device.owner,
@@ -305,22 +447,20 @@ export async function POST(req: Request) {
       await store.remove([id + "/" + photo + ".jpg"]);
       return privateJson({ ok: true });
     }
-    const video = videoWindow(party.end_time, album.video_available_at);
-    const videoReady =
-      video.ready &&
-      video.seconds > 0 &&
-      !album.dirty &&
-      !!album.video &&
-      album.video === album.revision;
+    const videoReady = !!released || (manager && rendered);
     if (action === "movie" && videoReady) {
       const path = id + "/" + album.video + ".mp4";
       const signed = await store.createSignedUrl(
         path,
-        video.seconds,
+        album.video_available_at ? video.seconds : 300,
         value ? { download: "Jumping-Jax-Memories.mp4" } : undefined,
       );
       if (!signed.data) throw Error();
-      return privateJson({ url: signed.data.signedUrl });
+      return privateJson({
+        url: signed.data.signedUrl,
+        proof: manager && album.review_closed ? previewProof() : undefined,
+        revision: manager ? album.revision : undefined,
+      });
     }
     if (action !== "list") return fail("Action unavailable.", 403);
     const rows = await photos()
@@ -338,8 +478,13 @@ export async function POST(req: Request) {
     if (links.error || !links.data) throw Error();
     const urls = new Map(links.data.map((item) => [item.path, item.signedUrl]));
     return privateJson({
+      manager,
       paused: album.paused,
-      upload: window.upload && !album.paused,
+      upload: window.upload && !album.paused && !album.review_closed,
+      closed: album.review_closed,
+      released: !!released,
+      revision: manager ? album.revision : undefined,
+      pendingReview: rendered && !released,
       expires: window.expires,
       videoReady,
       videoStart: video.start,

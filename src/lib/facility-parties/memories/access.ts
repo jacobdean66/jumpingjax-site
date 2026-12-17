@@ -16,7 +16,7 @@ export function videoWindow(
   return {
     start: new Date(start).toISOString(),
     expires: firstRelease ? new Date(expires).toISOString() : null,
-    ready: !!firstRelease && now >= target && now >= start && now < expires,
+    ready: !!firstRelease && now >= start && now < expires,
     seconds: Math.max(0, Math.min(300, Math.floor((expires - now) / 1000))),
   };
 }
