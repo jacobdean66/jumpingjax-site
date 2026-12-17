@@ -7,7 +7,7 @@ import { MobilePaymentsSection } from "@/components/payments/MobilePaymentsSecti
 import { SwipeSimpleCsvImport } from "@/components/payments/SwipeSimpleCsvImport";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { loadRecentPayments } from "@/lib/payments/store";
-import { formatCents, paymentDateLabel } from "@/lib/payments/booking-payments";
+import { formatCents, paymentDateLabel, swipeReviewLabel } from "@/lib/payments/booking-payments";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -85,7 +85,7 @@ export default async function AdminPaymentsPage({ searchParams }: Props) {
         <section className="mt-6 rounded-md border border-amber-300 bg-white p-5">
           <h2 className="text-xl font-black">Payments needing a party match</h2>
           <p className="mt-2 text-sm">These processor receipts have not been credited to a booking. Verify the invoice number or customer contact details before recording a payment from the correct party card. An amount or name alone does not establish a match.</p>
-          {reviewError ? <p className="mt-3">Review history is unavailable. Please retry.</p> : <ul className="mt-3 divide-y">{unlinked?.map(row=><li className="py-3 text-sm" key={row.transaction_id}><strong>{row.payer_name || "Payer unavailable"}</strong> · {formatCents(row.amount_cents)} charged · {paymentDateLabel(row.paid_at)}<br/><a className="text-blue-800 underline" href={`https://swipesimple.com/transactions/${encodeURIComponent(row.transaction_id)}`} target="_blank" rel="noreferrer">Receipt {row.transaction_number}</a>{row.invoice_number ? ` · Invoice ${row.invoice_number}` : ""}{row.reference ? ` · ${row.reference}` : ""}{row.review_note ? <p>{row.review_note}</p> : null}</li>)}</ul>}
+          {reviewError ? <p className="mt-3">Review history is unavailable. Please retry.</p> : <ul className="mt-3 divide-y">{unlinked?.map(row=><li className="py-3 text-sm" key={row.transaction_id}><strong>{row.payer_name || "Payer unavailable"}</strong> · {formatCents(row.amount_cents)} charged · {swipeReviewLabel(row)} · {paymentDateLabel(row.paid_at)}<br/><a className="text-blue-800 underline" href={`https://swipesimple.com/transactions/${encodeURIComponent(row.transaction_id)}`} target="_blank" rel="noreferrer">Receipt {row.transaction_number}</a>{row.invoice_number ? ` · Invoice ${row.invoice_number}` : ""}{row.reference ? ` · ${row.reference}` : ""}{row.review_note ? <p>{row.review_note}</p> : null}</li>)}</ul>}
           {!reviewError && !unlinked?.length ? <p className="mt-3">No imported receipts awaiting a match.</p> : null}
         </section>
         <section className="mt-6 border-l-4 border-amber-400 bg-white p-5 text-sm leading-relaxed text-slate-700 shadow-sm">

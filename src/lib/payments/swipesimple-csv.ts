@@ -269,7 +269,12 @@ export function parseSwipeSimpleCsv(
       payer_email: clean(value(raw, indexes.payerEmail), 320),
       payer_phone: clean(value(raw, indexes.payerPhone), 80),
       invoice_number: clean(value(raw, indexes.invoiceNumber), 160),
-      reference: clean(value(raw, indexes.reference), 240),
+      reference: clean(headers.flatMap((header, i) => {
+        const cell = value(raw, i).trim();
+        if (!cell) return [];
+        if (["purpose", "paymentpurpose"].includes(header)) return [`Purpose: ${cell}`];
+        return ["reference", "note", "notes", "description", "memo"].includes(header) ? [cell] : [];
+      }).join(" | "), 240),
       paid_at: instant,
     };
     const prior = seen.get(transactionId);

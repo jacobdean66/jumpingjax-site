@@ -1,3 +1,4 @@
+import * as conflicts from "./booking-payment-reference-conflict";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
@@ -10,6 +11,7 @@ type Row = Record<string, unknown>;
 
 function harness(legacy: Row[] = []) {
   const tables: Record<string, Row[]> = {
+    swipesimple_transaction_imports: [], mobile_payment_receipts: [],
     facility_bookings: [{ id: bookingId, total: 149.8, email: "customer@example.com" }],
     bookings: [{ id: "123", total: 100, customer_email: "customer@example.com" }],
     facility_party_payments: [...legacy],
@@ -58,6 +60,7 @@ function harness(legacy: Row[] = []) {
     "@/lib/admin/session": { verifyAdminAccess: async () => ({ ok: true, identity: { name: "Test staff" } }) },
     "@/lib/bookings/durable-email": { sendDurableBookingEmail: async (input: Row) => { emails.push(input); return { error: null }; } },
     "@/lib/payments/booking-payments": payments,
+    "@/lib/payments/booking-payment-reference-conflict": conflicts,
     "@/lib/rate-limit": { rateLimit: () => null },
     "@/lib/supabase/admin": { createServiceRoleClient: () => db },
   };
@@ -146,4 +149,22 @@ test("rental payments retain their ledger and partial-payment balance", async ()
   assert.equal(app.writes[0].table, "booking_payment_entries");
   assert.equal(app.writes[0].row.amount_cents, 2500);
   assert.equal(app.tables.facility_party_payments.length, 0);
+});
+
+test("approved $50 card receipts use actual fees, receipt notes and staff overrides", async () => {
+  for (const [total, note, choice, expected] of [
+    [5000, "", undefined, "deposit"], [5150, "", undefined, "deposit"],
+    [5000, "final balance", undefined, "balance"], [5000, "deposit", "payment", "payment"],
+    [5000, "not a deposit", undefined, "payment"],
+  ] as const) {
+    const app = harness();
+    app.tables.swipesimple_transaction_imports.push({transaction_number:"ABC", amount_cents:total, reference:note});
+    const result = await app.post("facility","50",{paymentMethod:"card",reference:"ABC",paymentPurpose:choice});
+    assert.equal(result.status,200);
+    assert.equal(app.writes[0].row.payment_purpose,expected);
+    assert.equal(app.writes[0].row.processing_fee_cents,total-5000);
+    const entries = [{amountCents:5000,status:"posted" as const,paymentPurpose:expected,paymentMethod:"card" as const}];
+    assert.equal(payments.facilityDepositStatus(entries),expected === "deposit" ? "paid" : "unrecorded");
+    assert.equal(payments.sumBookingPaymentCents(entries),5000);
+  }
 });
