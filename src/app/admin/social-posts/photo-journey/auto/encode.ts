@@ -42,7 +42,7 @@ export async function encode(
   });
   const source = new CanvasSource(canvas, {
     codec: await videoCodec(),
-    bitrate: Math.min(3000000, 24500000 / duration),
+    bitrate: Math.floor(Math.min(3000000, 24500000 / duration)),
   });
   const fps = 24,
     total = Math.round(fps * duration),
