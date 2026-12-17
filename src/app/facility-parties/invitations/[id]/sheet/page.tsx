@@ -75,7 +75,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
             Exact 4 × 6 on Legal
           </Link>
           <InvitationDownloadButton bookingId={view.bookingId} label="Download invitations now" className="rounded-full bg-sky-600 px-4 py-2 text-sm font-black text-white hover:bg-sky-700 disabled:opacity-60" />
-          <PrintControls backPreview={backPreview}><PrintButton
+          <PrintControls paper={paperSize === "legal" ? "Legal" : "Letter"} backPreview={backPreview}><PrintButton
             label="Choose local printer & print"
             choosePrinter
             orientation={portrait ? "portrait" : "landscape"}

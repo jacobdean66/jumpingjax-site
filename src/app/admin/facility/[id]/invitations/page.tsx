@@ -237,7 +237,7 @@ export default async function FacilityInvitationsPage({
         <h2 className="mb-3 text-lg font-bold text-slate-950">Saved invitation</h2>
 <QualityGate key={revision+layout} paper={layout==="single"?undefined:"letter"} id={data.id} revision={revision} original={original} card={{snapshot:storedSnapshot,...display,qrUrl,waiverUrl}}>
         <div className="invite-print-row grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <PrintControls backPreview={backPreview} enabled={layout === "sheet"}>
+          <PrintControls bookingId={data.id} backPreview={backPreview} enabled={layout === "sheet"}>
           <PrintButton choosePrinter
             label="Choose local printer & print"
             invitation={{

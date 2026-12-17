@@ -23,21 +23,27 @@ export function PrintButton({
 }) {
   const [printBlocked, setPrintBlocked] = useState(false);
   const [edgePrintUrl, setEdgePrintUrl] = useState<string | null>(null);
-  const [qrError, setQrError] = useState(false);
+  const [assetError, setAssetError] = useState("");
 
   const button = (
     <button
       type="button"
       onClick={() => {
         if (invitation?.bookingId) {
-          const codes = Array.from(document.querySelectorAll<HTMLImageElement>('img[data-invitation-qr="true"]'));
-          const backs = Array.from(document.querySelectorAll<HTMLImageElement>('img[data-guest-qr="true"], img[data-back-logo]'));
-          if (!codes.length || [...codes, ...backs].some(code => !code.complete || code.naturalWidth === 0)) {
-            setQrError(true);
+          const sheet = document.querySelector(".invitation-print-document");
+          const codes = (sheet ?? document).querySelectorAll('img[data-invitation-qr="true"]');
+          const images = Array.from((sheet ?? document).querySelectorAll<HTMLImageElement>(sheet ? "img" : 'img[data-invitation-qr="true"]'));
+          const missing = images.find(image => !image.complete || image.naturalWidth === 0);
+          if (!codes.length || missing) {
+            setAssetError((missing?.alt || "Party QR code") + " hasn’t loaded. Wait a moment or reload the page before printing.");
+            return;
+          }
+          if (sheet && document.fonts?.status === "loading") {
+            setAssetError("The invitation fonts are loading. Try printing again in a moment.");
             return;
           }
         }
-        setQrError(false);
+        setAssetError("");
         if (invitation) {
           notifyInvitationAgent({
             action: "print",
@@ -66,7 +72,7 @@ export function PrintButton({
     </button>
   );
 
-  if (!choosePrinter && !qrError && !printBlocked) return button;
+  if (!choosePrinter && !assetError && !printBlocked) return button;
 
   return (
     <span className="inline-flex max-w-full flex-col items-start gap-2">
@@ -76,7 +82,7 @@ export function PrintButton({
           On iPhone, tap Printer in the print dialog to see AirPrint printers on your Wi-Fi network.
         </span>
       )}
-      {qrError ? <span role="alert" className="max-w-md rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950">The party QR code has not loaded. Wait a moment or reload this page, then try printing again.</span> : null}
+      {assetError ? <span role="alert" className="max-w-md rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950">{assetError}</span> : null}
       {printBlocked ? (
         <span
           role="status"

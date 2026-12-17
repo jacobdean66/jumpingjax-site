@@ -7,11 +7,18 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
+import { PrintHelp } from "./PrintHelp";
+import {
+  centered,
+  type PrintAdjustment,
+} from "@/lib/facility-parties/invitations/print-adjustment";
 import { BackDialog, type BackPreview } from "./BackDialog";
 import { InvitationSheet } from "./InvitationSheet";
 import { encodeInvitationQr } from "./InvitationQrSource";
 
 const Run = createContext<{
+  settings: PrintAdjustment;
+  setSettings: (next: PrintAdjustment) => void;
   count: string;
   setCount: (value: string) => void;
   duplex: boolean;
@@ -25,10 +32,13 @@ export function PrintRun({
   quantity: number;
   children: ReactNode;
 }) {
+  const [settings, setSettings] = useState(centered);
   const [count, setCount] = useState(String(quantity));
   const [duplex, setDuplex] = useState(true);
   return (
-    <Run.Provider value={{ count, setCount, duplex, setDuplex }}>
+    <Run.Provider
+      value={{ settings, setSettings, count, setCount, duplex, setDuplex }}
+    >
       {children}
     </Run.Provider>
   );
@@ -38,12 +48,17 @@ export function PrintControls({
   children,
   enabled = true,
   backPreview,
+  bookingId,
+  paper = "Letter",
 }: {
   children: ReactNode;
   enabled?: boolean;
   backPreview: BackPreview;
+  bookingId?: string;
+  paper?: string;
 }) {
-  const { count, setCount, duplex, setDuplex } = useContext(Run)!;
+  const { count, setCount, duplex, setDuplex, settings, setSettings } =
+    useContext(Run)!;
   if (!enabled) return children;
   const sheets = Math.ceil(Number(count) / 4);
   const valid = Number.isInteger(Number(count)) && sheets >= 1 && sheets <= 50;
@@ -83,6 +98,26 @@ export function PrintControls({
         />{" "}
         Guest-list backs
       </label>
+      <PrintHelp
+        settings={settings}
+        setSettings={setSettings}
+        duplex={duplex}
+        portrait={backPreview.ratio < 1}
+        bookingId={bookingId}
+        paper={paper}
+      />
+      {settings.test && (
+        <div className="w-full rounded-lg bg-amber-100 p-3 text-amber-950">
+          Test mode · Print one sheet below.{" "}
+          <button
+            type="button"
+            className="underline"
+            onClick={() => setSettings({ ...settings, test: false })}
+          >
+            Restore full quantity
+          </button>
+        </div>
+      )}
       <div className="grid w-full grid-cols-2 items-start gap-2">
         <fieldset disabled={!valid} className="min-w-0 disabled:opacity-50">
           {children}
@@ -91,7 +126,9 @@ export function PrintControls({
       </div>
       <p aria-live="polite" className="w-full">
         {valid
-          ? `${sheets} sheet${sheets === 1 ? "" : "s"} · ${sheets * 4} invitations · ${sheets * (duplex ? 2 : 1)} print pages. Choose 1 copy and ${duplex ? "two-sided" : "one-sided"} printing.`
+          ? settings.test
+            ? `1 test sheet · ${duplex ? "2 pages, two-sided" : "1 page, one-sided"}. Choose 1 copy.`
+            : `${sheets} sheet${sheets === 1 ? "" : "s"} · ${sheets * 4} invitations · ${sheets * (duplex ? 2 : 1)} print pages. Choose 1 copy and ${duplex ? "two-sided" : "one-sided"} printing.`
           : "Enter 1–50 whole sheets or 1–200 invitations."}
       </p>
     </div>
@@ -102,7 +139,7 @@ export function RunSheet({
   guestUrl,
   ...props
 }: ComponentProps<typeof InvitationSheet> & { guestUrl: string }) {
-  const { count, duplex } = useContext(Run)!;
+  const { count, duplex, settings } = useContext(Run)!;
   const image = useMemo(() => encodeInvitationQr(guestUrl, true), [guestUrl]);
   const sheets = Math.ceil(Number(count) / 4);
   if (!Number.isInteger(Number(count)) || sheets < 1 || sheets > 50)
@@ -110,7 +147,8 @@ export function RunSheet({
   return (
     <InvitationSheet
       {...props}
-      sheets={sheets}
+      sheets={settings.test ? 1 : sheets}
+      adjustment={settings}
       back={duplex ? { guestUrl, image } : undefined}
     />
   );

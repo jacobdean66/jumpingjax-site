@@ -1,3 +1,4 @@
+import { printTransform, type PrintAdjustment } from "@/lib/facility-parties/invitations/print-adjustment";
 import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
 import { InvitationBack } from "./InvitationBack";
 import { SheetQrProvider } from "./InvitationQrSource";
@@ -27,6 +28,7 @@ export function InvitationSheet({
   paperSize = "letter",
   dense = false,
   sheets,
+  adjustment,
   back,
 }: {
   snapshot: InvitationSnapshot;
@@ -41,6 +43,7 @@ export function InvitationSheet({
   paperSize?: InvitationSheetPaper;
   dense?: boolean;
   sheets?: number;
+  adjustment?:PrintAdjustment;
   back?: { guestUrl: string; image: string };
 }) {
   if (invitationNeedsArtworkConfirmation(snapshot))
@@ -135,6 +138,13 @@ export function InvitationSheet({
             width: ${canvasWidth + bleed * 2}in !important;
             height: ${canvasHeight + bleed * 2}in !important;
           }
+          ${adjustment ? `
+          .invitation-print-document [data-side="front"] > .invitation-print-canvas {
+            transform: ${printTransform(adjustment.front,adjustment.inset)};
+          }
+          .invitation-print-document [data-side="back"] > .invitation-print-canvas {
+            transform: ${printTransform(adjustment.back,adjustment.inset)};
+          }` : ""}
           .invitation-print-page [data-envelope-back] {
             border: ${bleed}in solid white;
           }
@@ -177,7 +187,7 @@ export function InvitationSheet({
               }}
             >
               {(sheets || INVITATION_AGENT_STANDARD.showCutLines) &&
-              !(back && pageIndex % 2) ? (
+              (adjustment?.test || !(back && pageIndex % 2)) ? (
                 <>
                   <div className="pointer-events-none absolute inset-x-0 top-1/2 z-30 border-t border-dashed border-slate-500 print:border-black" />
                   <div className="pointer-events-none absolute inset-y-0 left-1/2 z-30 border-l border-dashed border-slate-500 print:border-black" />
