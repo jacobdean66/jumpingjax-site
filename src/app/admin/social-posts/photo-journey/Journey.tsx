@@ -9,24 +9,34 @@ const button =
   "min-h-11 rounded-xl border border-slate-500 px-3 font-semibold disabled:opacity-40";
 const input = "block w-full min-w-0 rounded-xl border border-slate-500 p-2";
 const primary = button + " bg-teal-300 text-slate-950";
-export default function Journey() {
-  const [shots, setShots] = useState<Shot[]>([]),
+export default function Journey({
+  initial,
+}: { initial?: { shots: Shot[]; seconds: number; clip: Blob | null } } = {}) {
+  const [shots, setShots] = useState<Shot[]>(initial?.shots ?? []),
     [title, setTitle] = useState(""),
-    [brand, setBrand] = useState(true),
-    [seconds, setSeconds] = useState(3);
+    [brand, setBrand] = useState(!initial),
+    [seconds, setSeconds] = useState(initial?.seconds ?? 3);
   const [music, setMusic] = useState<File | null>(null),
     [position, setPosition] = useState(0);
   const [gpu, setGpu] = useState(false),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
-  const [clip, setClip] = useState<{ blob: Blob; url: string } | null>(null),
+  const [clip, setClip] = useState<{ blob: Blob; url: string } | null>(() =>
+      initial?.clip
+        ? { blob: initial.clip, url: URL.createObjectURL(initial.clip) }
+        : null,
+    ),
     [consent, setConsent] = useState(false),
     [saved, setSaved] = useState("");
   const [caption, setCaption] = useState("");
   const canvas = useRef<HTMLCanvasElement>(null),
     preview = useRef<ReturnType<typeof painter> | null>(null),
     controller = useRef<AbortController | null>(null);
-  const videos = useRef(new Set<HTMLVideoElement>());
+  const videos = useRef(
+    new Set<HTMLVideoElement>(
+      initial?.shots.flatMap((s) => (s.cinematic ? [s.cinematic.video] : [])),
+    ),
+  );
   useEffect(() => {
     const pool = videos.current;
     return () => {
@@ -37,7 +47,7 @@ export default function Journey() {
     };
   }, []);
   const pairs = Math.max(0, shots.length - 1),
-    duration = pairs * seconds;
+    duration = Math.round(pairs * seconds * 100) / 100;
   useEffect(
     () => () => {
       controller.current?.abort();
@@ -85,8 +95,12 @@ export default function Journey() {
   }
   async function add(files: File[], replace = false) {
     if (!files.length) return;
-    if (!replace && shots.length + files.length > 12) {
-      setError("Use up to 12 photos at a time.");
+    if (
+      !replace &&
+      (shots.length + files.length > 12 ||
+        (shots.length + files.length - 1) * seconds > 55)
+    ) {
+      setError("Use up to 12 photos and 55 seconds at a time.");
       return;
     }
     const next = replace ? [] : [...shots];
@@ -205,10 +219,27 @@ export default function Journey() {
   return (
     <div className="mx-auto max-w-5xl space-y-5 pb-12">
       <header>
-        <h1 className="text-3xl font-black">Photo Journey</h1>
+        {initial ? (
+          <h2 className="text-2xl font-black">Your journey</h2>
+        ) : (
+          <>
+            <h1 className="text-3xl font-black">Photo Journey</h1>
+            <Link
+              href="/admin/social-posts/photo-journey/auto"
+              className="my-4 block rounded-2xl border border-teal-400 bg-slate-900 p-4"
+            >
+              <strong className="text-lg text-teal-200">Auto Journey →</strong>
+              <span className="mt-1 block">
+                Start with one portrait, add up to two people and imagine where
+                the years take you.
+              </span>
+            </Link>
+          </>
+        )}
         <p className="mt-2">
-          Build a vertical reel from 2–12 photos. Choose clear, front-facing
-          portraits of the same person, earliest first.
+          {initial
+            ? "Review your scenes, add music or change the title. Make MP4 again after editing."
+            : "Build a vertical reel from 2–12 photos. Choose clear, front-facing portraits of the same person, earliest first."}
         </p>
         <p className="mt-1 text-sm text-teal-200">
           Local effects stay on this device. Paid AI sends only the approved
@@ -388,6 +419,9 @@ export default function Journey() {
                 setSeconds(Number(e.target.value));
               }}
             >
+              {![2, 3, 5].includes(seconds) && (
+                <option value={seconds}>{seconds.toFixed(2)} · auto</option>
+              )}
               {[2, 3, 5].map((n) => (
                 <option key={n}>{n}</option>
               ))}

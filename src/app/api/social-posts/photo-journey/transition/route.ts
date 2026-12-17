@@ -1,4 +1,9 @@
 import { createHash, createHmac } from "node:crypto";
+import {
+  storySchema,
+  scenePrompt,
+  plan,
+} from "@/lib/social-posts/auto-journey";
 import sharp from "sharp";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
 import { paidGenerationProtectionBlock } from "@/lib/social-posts/agents/agent-protection-mode";
@@ -13,8 +18,9 @@ import { complianceAllowsPaidGeneration } from "@/lib/social-posts/agents/genera
 import { listSocialPosts } from "@/lib/social-posts/social-post-data";
 
 export const maxDuration = 60;
-const model = "bytedance/seedance-1-pro";
-const prompt =
+const stillModel = "google/nano-banana";
+const videoModel = "bytedance/seedance-1-pro";
+const standardPrompt =
   "Create one continuous cinematic transition from the exact first photograph to the exact final photograph. Preserve identity, facial features, clothing and natural proportions. Use subtle natural movement and soft changing light as time passes. Keep the subject centered. No cuts, added people, lettering or logos.";
 const fail = (error: string, status = 400) =>
   Response.json({ error }, { status });
@@ -54,9 +60,11 @@ export async function POST(req: Request) {
     Authorization: "Bearer " + token,
     "Content-Type": "application/json",
   };
+  const still = req.headers.get("x-journey-scene") === "still";
+  const model = still ? stillModel : videoModel;
   const sign = (id: string) =>
     createHmac("sha256", token)
-      .update("journey:" + id)
+      .update("journey:" + model + ":" + id)
       .digest("hex");
   const job = req.headers.get("x-journey-job");
   const limited = await socialPostAdminRateLimitResponse(req, {
@@ -102,31 +110,71 @@ export async function POST(req: Request) {
         !video.body ||
         Number(video.headers.get("content-length")) > 50000000
       )
-        return fail("Could not load the video.", 502);
+        return fail("Could not load the generated media.", 502);
       return new Response(video.body, {
         headers: {
-          "Content-Type": "video/mp4",
+          "Content-Type": still ? "image/jpeg" : "video/mp4",
           "Cache-Control": "private, no-store",
           "X-Content-Type-Options": "nosniff",
         },
       });
     }
     const size = Number(req.headers.get("content-length"));
-    if (!size || size > 2000000) return fail("Photo pair too large.", 413);
+    if (!size || size > 2900000) return fail("Photo pair too large.", 413);
     const form = await req.formData();
     const key = String(form.get("requestId"));
     if (
-      form.get("consent") !== "approve-paid-pair" ||
+      form.get("consent") !==
+        (still ? "approve-paid-story" : "approve-paid-pair") ||
       !/^journey-[a-f0-9-]{36}$/.test(key)
     )
       return fail("Approve this pair and its cost first.");
     const block = await paidGenerationProtectionBlock();
     if (block) return fail("Paid generation protection unavailable.", 503);
-    const [image, last_frame_image] = await Promise.all([
-      frame(form.get("start")),
-      frame(form.get("end")),
-    ]);
-    if (!image || !last_frame_image) return fail("Select two valid portraits.");
+    let input, prompt;
+    if (still) {
+      const parsed = storySchema.safeParse(
+        JSON.parse(String(form.get("story"))),
+      );
+      const index = Number(form.get("step"));
+      if (
+        !parsed.success ||
+        !Number.isInteger(index) ||
+        !plan(parsed.data).steps[index]
+      )
+        return fail("Invalid story or step.");
+      const refs = form.getAll("reference");
+      if (refs.length !== plan(parsed.data).steps[index].people)
+        return fail("Missing portrait reference.");
+      const image_input = await Promise.all(refs.map(frame));
+      if (image_input.some((x) => !x)) return fail("Invalid portrait.");
+      prompt = scenePrompt(parsed.data, index);
+      input = {
+        image_input,
+        prompt,
+        aspect_ratio: "9:16",
+        output_format: "jpg",
+      };
+    } else {
+      const [image, last_frame_image] = await Promise.all([
+        frame(form.get("start")),
+        frame(form.get("end")),
+      ]);
+      if (!image || !last_frame_image)
+        return fail("Select two valid portraits.");
+      prompt =
+        form.get("storyMotion") === "yes"
+          ? "Create a smooth time lapse between these exact photos. Preserve each identity while appearance, hair, age, clothing and scenery evolve naturally to match the final frame. Let new people enter naturally from the side. Never merge faces or add people beyond the references. Subtle lifelike movement, no text, no cuts."
+          : standardPrompt;
+      input = {
+        image,
+        last_frame_image,
+        prompt,
+        duration: 5,
+        resolution: "720p",
+        camera_fixed: true,
+      };
+    }
     const compliance = evaluateEditedPromptCompliance({
       prompt,
       title: "Birthday Photo Journey",
@@ -139,20 +187,12 @@ export async function POST(req: Request) {
         "The transition prompt did not pass Social Posts review.",
         422,
       );
-    const input = {
-      image,
-      last_frame_image,
-      prompt,
-      duration: 5,
-      resolution: "720p",
-      camera_fixed: true,
-    };
     const fingerprint = createHash("sha256")
       .update(JSON.stringify(input))
       .digest("hex");
     const idem = await beginAgentIdempotentActionAsync({
       clientKey: buildSocialPostAdminRateLimitClientKey(req, null),
-      action: "generate-media",
+      action: still ? "generate-image" : "generate-media",
       idempotencyKey: key,
       fingerprint,
     });

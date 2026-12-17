@@ -40,7 +40,7 @@ async function loadDetector() {
   return api;
 }
 
-export async function prepare(file: File): Promise<Shot> {
+export async function prepare(file: File, detect = true): Promise<Shot> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 16000000)
     throw Error("Choose JPEG, PNG or WebP under 16 MB.");
   const bitmap = await createImageBitmap(file);
@@ -68,32 +68,33 @@ export async function prepare(file: File): Promise<Shot> {
   mini.height = 320;
   mini.getContext("2d")!.drawImage(image, 0, 0, 180, 320);
   let points: Point[] = [];
-  try {
-    const api = await (loading ??= loadDetector());
-    const crop = document.createElement("canvas");
-    const ratio = 416 / Math.max(w, h);
-    crop.width = Math.max(1, Math.round(w * ratio));
-    crop.height = Math.max(1, Math.round(h * ratio));
-    crop
-      .getContext("2d")!
-      .drawImage(image, x, y, w, h, 0, 0, crop.width, crop.height);
-    const faces = await api
-      .detectAllFaces(
-        crop,
-        new api.TinyFaceDetectorOptions({
-          inputSize: 416,
-          scoreThreshold: 0.4,
-        }),
-      )
-      .withFaceLandmarks(true);
-    if (faces.length === 1)
-      points = faces[0].landmarks.positions.map((p) => [
-        (x + (p.x * w) / crop.width) / width,
-        (y + (p.y * h) / crop.height) / height,
-      ]);
-  } catch {
-    loading = undefined;
-  }
+  if (detect)
+    try {
+      const api = await (loading ??= loadDetector());
+      const crop = document.createElement("canvas");
+      const ratio = 416 / Math.max(w, h);
+      crop.width = Math.max(1, Math.round(w * ratio));
+      crop.height = Math.max(1, Math.round(h * ratio));
+      crop
+        .getContext("2d")!
+        .drawImage(image, x, y, w, h, 0, 0, crop.width, crop.height);
+      const faces = await api
+        .detectAllFaces(
+          crop,
+          new api.TinyFaceDetectorOptions({
+            inputSize: 416,
+            scoreThreshold: 0.4,
+          }),
+        )
+        .withFaceLandmarks(true);
+      if (faces.length === 1)
+        points = faces[0].landmarks.positions.map((p) => [
+          (x + (p.x * w) / crop.width) / width,
+          (y + (p.y * h) / crop.height) / height,
+        ]);
+    } catch {
+      loading = undefined;
+    }
   return {
     id: crypto.randomUUID(),
     image,
