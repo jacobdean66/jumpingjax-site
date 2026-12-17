@@ -1,3 +1,4 @@
+import { validFoamStart } from "@/lib/rentals/foam-schedule";
 import { NextResponse } from "next/server";
 import { isValidEmailAddress } from "@/lib/email/address";
 import { estimateRentalLineSubtotal, estimateCartGrandTotal, estimateCartRentalSubtotal, estimateMileageFee, estimateRentalDeliveryFee, normalizeDistanceMiles, resolveNewFoamDurationLabel, resolveNewRentalDuration } from "@/lib/rentals/rental-pricing-text";
@@ -154,6 +155,10 @@ export async function prepareRentalBooking(body: Record<string, unknown>, checkO
     requestedFoamDurationLabel || requestedDurationLabel,
     durationLabel,
   );
+  if (foamDurationLabel && (!validFoamStart(eventStartTime) ||
+      foamDurationLabel !== (requestedFoamDurationLabel || requestedDurationLabel))) {
+    return NextResponse.json({error:"Choose a foam duration and an available start time."}, {status:400});
+  }
   const eventAddress =
     typeof body.event_address === "string" ? body.event_address.trim() : "";
   const distanceMiles = normalizeDistanceMiles(body.distance_miles);
