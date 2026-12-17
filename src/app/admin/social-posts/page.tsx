@@ -76,6 +76,7 @@ export default async function AdminSocialPostsPage({ searchParams }: Props) {
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <Link href={`/admin/social-posts/new${query}`} className="inline-flex min-h-10 items-center rounded-full bg-violet-600 px-4 py-2 text-sm font-black text-white hover:bg-violet-700">Create a post</Link>
+          {owner && <Link href="/admin/social-posts/photo-journey" className="inline-flex min-h-11 items-center rounded-full border border-teal-400 px-4 font-bold">Photo Journey</Link>}
           <Link href={`/admin/social-posts/asset-intelligence${query}`} className="inline-flex min-h-10 items-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-black text-slate-800">Asset library</Link>
           <span className="ml-auto rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-black uppercase tracking-wide text-slate-600">{posts.length} {posts.length === 1 ? "post" : "posts"}</span>
         </div>
