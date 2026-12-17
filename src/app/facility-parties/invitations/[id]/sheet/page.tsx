@@ -27,6 +27,12 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
   if (!view) notFound();
   if (invitationNeedsArtworkConfirmation(view.snapshot)) return <main className="min-h-screen bg-white px-4 py-6"><InvitationArtworkRequired themeText={view.snapshot.sourceText} /></main>;
   const {portrait,trimWidth,trimHeight}=sheetSize(view.snapshot,paperSize);
+  const size = sheetSize(view.snapshot, paperSize);
+  const backPreview = {
+    guestUrl: printedPartyUrl(view.bookingId, view.childName),
+    ratio: size.cardWidth / size.cardHeight,
+    design: view.snapshot.backDesign,
+  };
   const agentResult = runInvitationAgent({
     action: "view-sheet",
     sourceText: view.snapshot.sourceText,
@@ -67,7 +73,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
             Exact 4 × 6 on Legal
           </Link>
           <InvitationDownloadButton bookingId={view.bookingId} label="Download invitations now" className="rounded-full bg-sky-600 px-4 py-2 text-sm font-black text-white hover:bg-sky-700 disabled:opacity-60" />
-          <PrintControls><PrintButton
+          <PrintControls backPreview={backPreview}><PrintButton
             label="Choose local printer & print"
             choosePrinter
             orientation={portrait ? "portrait" : "landscape"}
@@ -85,7 +91,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
         {view.snapshot.confirmedTheme ? " White backgrounds save ink while keeping your character picture and RSVP QR code." : ""}
       </p>
 </QualityGate>
-      <RunSheet guestUrl={printedPartyUrl(view.bookingId, view.childName)}
+      <RunSheet guestUrl={backPreview.guestUrl}
         snapshot={view.snapshot}
         childName={view.childName}
         childAge={view.childAge}

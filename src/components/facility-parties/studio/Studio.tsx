@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useRef, useState, useEffect, type PointerEvent } from "react";
+import {BackDialog, type BackPreview} from "../BackDialog";
 import {DesignLibrary,library,type SavedDesign} from "./DesignLibrary";
 import { useRouter } from "next/navigation";
 import {
@@ -29,6 +30,7 @@ import "./studio.css";
 type Props = PartyInvitationCardProps & {
   bookingId: string;
   revision: string;
+  backPreview?: BackPreview;
   selection?: ThemeDesign | null;
   optionIndex?: number;
   onRemix?:(item:SavedDesign)=>void;
@@ -76,6 +78,7 @@ function initial(props: Props) {
   return p;
 }
 export default function Studio(props: Props) {
+  const [backDesign,setBackDesign] = useState(props.backPreview?.design);
   const modal = useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const [lastSelection, setLastSelection] = useState<ThemeDesign | null>(null);
@@ -222,6 +225,7 @@ export default function Studio(props: Props) {
             sourceText: picture.sourceText,
             optionIndex: props.optionIndex ?? props.snapshot.optionIndex,
             expectedRevision: props.revision,
+            backDesign,
             studio: p,
           }
         : {
@@ -229,6 +233,7 @@ export default function Studio(props: Props) {
             details: props.snapshot.details ?? {},
             customHeadline: props.snapshot.customHeadline ?? "",
             studio: clear ? null : p,
+            backDesign,
           };
     const response = await fetch(
       "/api/admin/facility/" +
@@ -1172,6 +1177,7 @@ export default function Studio(props: Props) {
             <button aria-pressed={preview} onClick={() => show(!preview)}>
               {preview ? "Edit" : "Preview"}
             </button>
+            {props.backPreview && <BackDialog {...props.backPreview} design={backDesign} onApply={setBackDesign}/>}
             <button
               className="studio-save"
               disabled={!ready && !needs}

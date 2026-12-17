@@ -7,6 +7,7 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
+import { BackDialog, type BackPreview } from "./BackDialog";
 import { InvitationSheet } from "./InvitationSheet";
 import { encodeInvitationQr } from "./InvitationQrSource";
 
@@ -36,9 +37,11 @@ export function PrintRun({
 export function PrintControls({
   children,
   enabled = true,
+  backPreview,
 }: {
   children: ReactNode;
   enabled?: boolean;
+  backPreview: BackPreview;
 }) {
   const { count, setCount, duplex, setDuplex } = useContext(Run)!;
   if (!enabled) return children;
@@ -80,9 +83,12 @@ export function PrintControls({
         />{" "}
         Guest-list backs
       </label>
-      <fieldset disabled={!valid} className="disabled:opacity-50">
-        {children}
-      </fieldset>
+      <div className="grid w-full grid-cols-2 items-start gap-2">
+        <fieldset disabled={!valid} className="min-w-0 disabled:opacity-50">
+          {children}
+        </fieldset>
+        <BackDialog {...backPreview} />
+      </div>
       <p aria-live="polite" className="w-full">
         {valid
           ? `${sheets} sheet${sheets === 1 ? "" : "s"} · ${sheets * 4} invitations · ${sheets * (duplex ? 2 : 1)} print pages. Choose 1 copy and ${duplex ? "two-sided" : "one-sided"} printing.`

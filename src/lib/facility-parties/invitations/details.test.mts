@@ -1,3 +1,4 @@
+import { backSchema, defaultBack } from "./back";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -40,6 +41,7 @@ test("invitation edits preserve artwork and booking fields, block stale edits an
     "@/lib/admin/session":{verifyAdminAccess:async()=>({ok:signedIn})},
     "@/lib/admin/booking-edit":{isValidBookingId:()=>true},
     "@/lib/supabase/admin":{createServiceRoleClient:()=>db},
+    "@/lib/facility-parties/invitations/back":{backSchema},
     "@/lib/facility-parties/invitations/studio":{studioSchema},
     "@/lib/facility-parties/invitations/details":{detailsSchema,designSchema},
     "@/lib/facility-parties/invitations/correction":{invitationHeadlineSchema},
@@ -47,7 +49,7 @@ test("invitation edits preserve artwork and booking fields, block stale edits an
   };
   const exports: Record<string, (...args: unknown[])=>Promise<Response>> = {};
   runInNewContext(code,{exports,crypto,require:(key:string)=>imports[key]});
-  const body = { design: { ...defaultDesign, zoom: 150, x: 20, color: "#224499" }, revision: invitationRevision(saved), details:{childName:"Alex",customerPhone:"",venueName:"The Hall",dateLabel:"Friday"},customHeadline:"Join {name}!" };
+  const body = { backDesign: {...defaultBack, heading:"Friends!"}, design: { ...defaultDesign, zoom: 150, x: 20, color: "#224499" }, revision: invitationRevision(saved), details:{childName:"Alex",customerPhone:"",venueName:"The Hall",dateLabel:"Friday"},customHeadline:"Join {name}!" };
   const send = (payload: unknown) => exports.PATCH(new Request("https://example.com/edit",{method:"PATCH",headers:{"content-type":"application/json",origin:"https://example.com"},body:JSON.stringify(payload)}),{params:Promise.resolve({id:"party"})});
   assert.equal((await send(body)).status,401);
   signedIn=true;
@@ -60,6 +62,7 @@ test("invitation edits preserve artwork and booking fields, block stale edits an
   const snapshot = resolveInvitationSnapshot({partyTheme:"Sonic",stored:saved});
   assert.equal(snapshot.optionIndex,2);
   assert.deepEqual(snapshot.design,body.design);
+  assert.deepEqual(snapshot.backDesign,body.backDesign);
   const html = renderToStaticMarkup(createElement(InvitationSheet,{snapshot,childName:"Old",childAge:"7",customerPhone:"555-1234",dateLabel:"Thursday",timeLabel:"2 PM",...snapshot.details}));
   const cards = html.match(/<article[\s\S]*?<\/article>/g) ?? [];
   assert.equal(cards.length,4);

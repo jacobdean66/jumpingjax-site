@@ -22,6 +22,7 @@ const Studio = dynamic(() => import("./studio/Studio"), { ssr: false });
 
 export function AdminInvitationEditor(props: {
   snapshot: InvitationSnapshot;
+  backPreview: import("./BackDialog").BackPreview;
   bookingId: string;
   themeText: string;
   childName: string;

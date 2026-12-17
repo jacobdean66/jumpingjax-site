@@ -1,3 +1,4 @@
+import {sheetSize} from "@/lib/facility-parties/invitations/print-size";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -58,6 +59,12 @@ export default async function AdminFacilityInvitationPage({
       <InvitationArtworkRequired themeText={view.snapshot.sourceText} bookingId={view.bookingId} />
     </AdminShell>
   );
+  const size = sheetSize(view.snapshot, "letter");
+  const backPreview = {
+    guestUrl: printedPartyUrl(view.bookingId, view.childName),
+    ratio: size.cardWidth / size.cardHeight,
+    design: view.snapshot.backDesign,
+  };
   const sheet = resolved?.sheet === "1";
   const agentResult = runInvitationAgent({
     action: sheet ? "view-sheet" : "view-single",
@@ -80,7 +87,7 @@ export default async function AdminFacilityInvitationPage({
       <AdminNav token={token} role={auth.role} active="facility" />
       <div className="mt-5 flex flex-wrap gap-2 print:hidden">
         {editDetails}
-        <PrintControls enabled={sheet}>
+        <PrintControls backPreview={backPreview} enabled={sheet}>
           <PrintButton choosePrinter
           label="Choose local printer & print"
           invitation={{
@@ -123,7 +130,7 @@ export default async function AdminFacilityInvitationPage({
       </div>
       <div className="mt-6 max-w-4xl print:mt-0 print:max-w-none">
         {sheet ? (
-          <RunSheet guestUrl={printedPartyUrl(view.bookingId, view.childName)}
+          <RunSheet guestUrl={backPreview.guestUrl}
             snapshot={view.snapshot}
             childName={view.childName}
             childAge={view.childAge}

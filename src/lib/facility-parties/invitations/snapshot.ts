@@ -1,3 +1,4 @@
+import { backSchema, type BackDesign } from "./back";
 import { studioSchema,type Project } from "./studio";
 import { designSchema, type InvitationDesign, detailsSchema, type InvitationDetails } from "./details";
 import {
@@ -28,6 +29,7 @@ export type InvitationSnapshot = InvitationMatch & {
   details?: InvitationDetails;
   design?: InvitationDesign;
   studio?: Project;
+  backDesign?: BackDesign;
 };
 
 export const FACILITY_INVITATION_VENUE = {
@@ -128,7 +130,7 @@ export function resolveEditorSnapshot(input: Parameters<typeof resolveInvitation
   } catch (error) {
     if (!(error instanceof InvitationThemeMismatch)) throw error;
     const saved = input.stored as Partial<InvitationSnapshot>;
-    const stored = { details: saved.details, customHeadline: saved.customHeadline };
+    const stored = { backDesign: saved.backDesign, details: saved.details, customHeadline: saved.customHeadline };
     return { snapshot: resolveInvitationSnapshot({ ...input, stored }), needsNewPicture: true };
   }
 }
@@ -140,6 +142,8 @@ export function resolveInvitationSnapshot(input: {
 }): InvitationSnapshot {
   const snapshot = resolveBaseInvitationSnapshot(input);
   const saved = input.stored && typeof input.stored === "object" ? input.stored as Record<string, unknown> : {};
+  const back = backSchema.safeParse(saved.backDesign);
+  if (back.success) snapshot.backDesign = back.data;
   const studio = studioSchema.safeParse(saved.studio);
   if(studio.success) snapshot.studio=studio.data; else delete snapshot.studio;
   const design = designSchema.safeParse(saved.design);

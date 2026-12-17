@@ -1,3 +1,4 @@
+import {sheetSize} from "@/lib/facility-parties/invitations/print-size";
 import {InvitationDownloadButton} from "@/components/facility-parties/InvitationDownloadButton";
 import { QualityGate } from "@/components/facility-parties/QualityGate";
 import { DashboardAccess } from "@/app/facility-parties/guest-list/DashboardAccess";
@@ -198,6 +199,12 @@ export default async function FacilityInvitationsPage({
   agentResult.snapshot.customHeadline = storedSnapshot.customHeadline;
   const correction = correctionRequestSchema.safeParse({ message: resolvedSearch?.correction });
 
+  const size = sheetSize(storedSnapshot, "letter");
+  const backPreview = {
+    guestUrl: printedPartyUrl(data.id, display.childName),
+    ratio: size.cardWidth / size.cardHeight,
+    design: storedSnapshot.backDesign,
+  };
   const editor = <div className="invite-home mx-auto max-w-3xl print:hidden">
     <div className="flex items-center justify-between gap-2 text-sm font-bold text-sky-800">
       <Link className="inline-flex min-h-11 items-center gap-2" href="/admin/front-desk/invitations"><span aria-hidden>←</span> Invitations</Link>
@@ -208,7 +215,7 @@ export default async function FacilityInvitationsPage({
       <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-600"><CalendarDays size={16} aria-hidden/>{[display.dateLabel,display.timeLabel].filter(Boolean).join(" · ")}</p>
     </div>
     {needsNewPicture && <p role="alert" className="mb-4 border-l-2 border-amber-500 pl-3 text-sm text-slate-700">Choose a new picture to match the party theme.</p>}
-    <AdminInvitationEditor key={JSON.stringify([data.id,resolvedSearch?.theme])} bookingId={data.id} revision={revision}
+    <AdminInvitationEditor backPreview={backPreview} key={JSON.stringify([data.id,resolvedSearch?.theme])} bookingId={data.id} revision={revision}
       initiallyOpen={resolvedSearch?.edit==="details"} startSearch={Boolean(resolvedSearch?.theme || needsNewPicture)}
       initialRequest={correction.success ? correction.data.message : ""} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0,160)) || clean(data.party_theme)}
       {...original} snapshot={storedSnapshot} waiverUrl={waiverUrl} />
@@ -228,7 +235,7 @@ export default async function FacilityInvitationsPage({
         <h2 className="mb-3 text-lg font-bold text-slate-950">Saved invitation</h2>
 <QualityGate key={revision+layout} paper={layout==="single"?undefined:"letter"} id={data.id} revision={revision} original={original} card={{snapshot:storedSnapshot,...display,qrUrl,waiverUrl}}>
         <div className="invite-print-row grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <PrintControls enabled={layout === "sheet"}>
+          <PrintControls backPreview={backPreview} enabled={layout === "sheet"}>
           <PrintButton choosePrinter
             label="Choose local printer & print"
             invitation={{
@@ -359,7 +366,7 @@ export default async function FacilityInvitationsPage({
             qrUrl={qrUrl}
           />
         ) : (
-          <RunSheet guestUrl={printedPartyUrl(data.id, display.childName)}
+          <RunSheet guestUrl={backPreview.guestUrl}
             snapshot={storedSnapshot}
             {...display}
             waiverUrl={waiverUrl}

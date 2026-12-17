@@ -1,3 +1,4 @@
+import { InvitationBack } from "./InvitationBack";
 import { SheetQrProvider } from "./InvitationQrSource";
 import {
   sheetSize,
@@ -193,63 +194,7 @@ export function InvitationSheet({
                     }
                   >
                     {back && pageIndex % 2 ? (
-                      <div
-                        className="flex h-full flex-col items-center justify-center text-center font-bold text-indigo-950"
-                        style={{
-                          containerType: "size",
-                          fontFamily: "Fredoka, sans-serif",
-                        }}
-                      >
-                        <p
-                          style={{
-                            fontSize: "min(7cqw, 9cqh)",
-                            lineHeight: 1.2,
-                          }}
-                          className="text-pink-700"
-                        >
-                          ★ Who’s coming? ★
-                        </p>
-                        <p
-                          style={{
-                            fontSize: "min(4.5cqw, 6cqh)",
-                            lineHeight: 1.2,
-                            margin: "2cqh 0",
-                          }}
-                        >
-                          Go here to see the guest list
-                          <br />
-                          and who’s checked in!
-                        </p>
-                        <a
-                          href={back.guestUrl}
-                          className="text-indigo-800"
-                          style={{
-                            fontSize:
-                              back.guestUrl.split("/").pop()!.length > 27
-                                ? "min(3.65cqw, 5cqh)"
-                                : "min(4.7cqw, 6cqh)",
-                            overflowWrap: "anywhere",
-                            maxWidth: "96%",
-                            lineHeight: 1.15,
-                          }}
-                        >
-                          {back.guestUrl
-                            .replace("https://", "")
-                            .replace(/[^/]+$/, "")}
-                          <br />
-                          {back.guestUrl.split("/").pop()}
-                        </a>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={back.image}
-                          data-guest-qr="true"
-                          alt="Scan for the party guest list"
-                          style={{ width: "min(33cqw, 35cqh)" }}
-                        />
-                        <p style={{ fontSize: "min(3.6cqw, 4.5cqh)" }}>
-                          RSVP to view the list
-                        </p>
-                      </div>
+                      <InvitationBack {...back} design={snapshot.backDesign} />
                     ) : (
                       <PartyInvitationCard
                         snapshot={snapshot}

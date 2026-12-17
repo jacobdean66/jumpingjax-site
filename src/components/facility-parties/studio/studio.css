@@ -275,3 +275,8 @@ dialog.jjx-studio {
   opacity: .48;
   cursor: default;
 }
+
+.jjx-studio header { flex-wrap: wrap; }
+@media (max-width: 850px) {
+  .jjx-studio header .studio-back { order: 1; flex-basis: calc(100% - 4px); }
+}
