@@ -1,3 +1,4 @@
+import { foamCalendarDateTimes } from "@/lib/rentals/foam-schedule";
 import { rentalCardInstructions } from "@/lib/payments/rental-approval";
 import { loadBookingInvoice } from "@/lib/invoices/store";
 import { after } from "next/server";
@@ -385,14 +386,9 @@ async function createMissingFoamCalendarEvent(input: {
     return "already_exists";
   }
 
-  const { start, end } = rentalCalendarDateTimes(
-    input.eventDate,
-    input.booking.delivery_time,
-    input.spanDays,
-    input.booking.event_start_time,
-  );
-  const foamDurationLabel =
-    input.foamDurationLabel ?? input.durationLabel;
+  const foamDurationLabel = input.foamDurationLabel ?? input.durationLabel;
+  const { start, end } = foamCalendarDateTimes(input.eventDate, input.booking.event_start_time, foamDurationLabel)
+    ?? rentalCalendarDateTimes(input.eventDate, input.booking.delivery_time, input.spanDays, input.booking.event_start_time);
   const description = buildRentalCalendarDescription({
     items: foamItems,
     durationLabel: foamDurationLabel,
