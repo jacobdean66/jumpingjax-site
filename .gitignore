@@ -48,3 +48,4 @@ jumpingjax-waiver-orchestrator/project/*.local.json
 
 .trigger
 .generated/
+/public/journey-models/
