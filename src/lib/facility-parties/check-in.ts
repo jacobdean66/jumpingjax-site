@@ -87,7 +87,6 @@ export function buildFacilityPartyWaiverSignUrl(input: {
   siteUrl?: string | null;
   bookingId: string;
   partyDate: string | null | undefined;
-  arrival?: boolean;
 }): string {
   return buildAbsoluteUrl(
     "/waiver",
@@ -96,7 +95,6 @@ export function buildFacilityPartyWaiverSignUrl(input: {
       source: "facility-party",
       booking: input.bookingId,
       ...(normalizePartyDate(input.partyDate) ? { date: normalizePartyDate(input.partyDate)! } : {}),
-      ...(input.arrival ? { arrival: "1" } : {}),
     },
   );
 }
@@ -108,10 +106,10 @@ export function partyCheckInArrivalMessage(partyDate: string | null | undefined)
 
 export function partyRsvpMessage(partyDate: string | null | undefined): string {
   const suffix = partyDate ? ` for the party on ${partyDate}` : " for the party";
-  return `You’re on the guest list${suffix}. Check in here when you arrive.`;
+  return `You’re on the guest list${suffix}. You’re all set. Just give staff your name when you arrive.`;
 }
 
 export function partyCheckInSigningMessage(partyDate: string | null | undefined): string {
   const suffix = partyDate ? ` for the party on ${partyDate}` : " for the party";
-  return `We did not find your waiver yet. Sign the waiver and we will check you in${suffix}.`;
+  return `We did not find your waiver yet. Sign the waiver and we will add you to the guest list${suffix}.`;
 }

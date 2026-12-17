@@ -91,7 +91,7 @@ export function copy(event: EventKey, party: Schedule, a: Audience) {
       ? "Some guests still need a valid waiver. Remind them to use the invitation link."
       : "Please complete or renew any outstanding waivers before tomorrow’s party.",
     morning:
-      "Today’s the day! Find us at 559 Beaudrot Rd, Greenwood, SC. Use the party QR to check in when you arrive. https://www.google.com/maps/dir/?api=1&destination=559+Beaudrot+Rd+Greenwood+SC",
+      "Today’s the day! Find us at 559 Beaudrot Rd, Greenwood, SC. Give staff your name when you arrive. https://www.google.com/maps/dir/?api=1&destination=559+Beaudrot+Rd+Greenwood+SC",
     thanks: a.host
       ? "Thank you for celebrating with Jumping Jax! We hope your family had a wonderful time."
       : "Thank you for joining the celebration at Jumping Jax!",

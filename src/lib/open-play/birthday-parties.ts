@@ -12,6 +12,7 @@ type PartyRow = {
 
 export async function loadBirthdayPartiesForDay(
   businessDayYmd: string,
+  publicOnly = false,
 ): Promise<BirthdayPartyOption[]> {
   const supabase = createServiceRoleClient();
   const { data, error } = await supabase
@@ -23,7 +24,7 @@ export async function loadBirthdayPartiesForDay(
   if (error) throw new Error("Unable to load today's birthday parties");
 
   return ((data ?? []) as PartyRow[])
-    .filter((row) => !["cancelled", "canceled"].includes(row.status?.trim().toLowerCase() ?? ""))
+    .filter((row) => publicOnly ? ["approved", "confirmed"].includes(row.status?.trim().toLowerCase() ?? "") : !["cancelled", "canceled"].includes(row.status?.trim().toLowerCase() ?? ""))
     .filter((row) => Boolean(row.child_name?.trim()))
     .map((row) => {
       const childName = row.child_name!.trim();

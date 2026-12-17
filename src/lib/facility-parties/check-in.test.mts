@@ -27,14 +27,13 @@ test("builds public party check-in and waiver signing URLs", () => {
       siteUrl: "http://localhost:3000",
       bookingId: "booking-123",
       partyDate: "September 12, 2026",
-      arrival: true,
     }),
   );
   assert.equal(waiver.pathname, "/waiver");
   assert.equal(waiver.searchParams.get("source"), "facility-party");
   assert.equal(waiver.searchParams.get("booking"), "booking-123");
   assert.equal(waiver.searchParams.get("date"), "September 12, 2026");
-  assert.equal(waiver.searchParams.get("arrival"), "1");
+  assert.equal(waiver.searchParams.get("arrival"), null);
 });
 
 test("normalizes public party check-in fields", () => {
@@ -50,6 +49,6 @@ test("builds friendly arrival and signing messages", () => {
   );
   assert.equal(
     partyCheckInSigningMessage("September 12, 2026"),
-    "We did not find your waiver yet. Sign the waiver and we will check you in for the party on September 12, 2026.",
+    "We did not find your waiver yet. Sign the waiver and we will add you to the guest list for the party on September 12, 2026.",
   );
 });

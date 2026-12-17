@@ -11,7 +11,7 @@ export async function GET(req: Request) {
   const date = new URL(req.url).searchParams.get("date") ?? "";
   if (!isYmd(date)) return NextResponse.json({ error: "Choose a valid party date." }, { status: 400 });
   try {
-    const parties = await loadBirthdayPartiesForDay(date);
+    const parties = await loadBirthdayPartiesForDay(date, true);
     return NextResponse.json({ parties }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Birthday parties could not load. Please try again." }, { status: 503 });

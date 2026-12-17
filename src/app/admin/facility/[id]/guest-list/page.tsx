@@ -128,6 +128,7 @@ export default async function FacilityPartyGuestListPage({
       <FacilityPartyGuestListClient
         bookingId={data.id}
         initialGuests={guests}
+        partyDate={data.readable_date}
       />
     </AdminShell>
   );

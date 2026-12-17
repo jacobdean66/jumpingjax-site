@@ -29,10 +29,11 @@ function formatExpiresOn(ymd: string): string {
 }
 
 export function WaiverCompleteClient({
-  birthdayParties,
+  birthdayParties, birthday,
   businessDayYmd,
 }: {
   birthdayParties: BirthdayPartyOption[];
+  birthday?: React.ReactNode;
   businessDayYmd: string;
 }) {
   const params = useParams<{ token: string }>();
@@ -42,7 +43,6 @@ export function WaiverCompleteClient({
   const partyDate = searchParams.get("date");
   const isFacilityParty =
     searchParams.get("source") === "facility-party" && Boolean(partyBookingId);
-  const atFacility = isFacilityParty && searchParams.get("arrival") === "1";
   const partyCheckInHref = isFacilityParty
     ? `/facility-party-check-in?${new URLSearchParams({
         booking: partyBookingId,
@@ -79,7 +79,6 @@ export function WaiverCompleteClient({
                 bookingId: partyBookingId,
                 partyDate,
                 publicToken: token,
-                atFacility,
               }),
             });
             const payload = (await response.json().catch(() => null)) as
@@ -88,10 +87,10 @@ export function WaiverCompleteClient({
             if (response.ok && payload?.ok && payload.message) {
               partyMessage = payload.message;
             } else {
-              partyMessage = "Your waiver is saved, but party registration could not finish. Open the party check-in link below to retry, or ask the front desk.";
+              partyMessage = "Your waiver is saved, but party registration could not finish. Open the party link below to retry, or ask the front desk.";
             }
           } catch {
-            partyMessage = "Your waiver is saved, but party registration could not finish. Open the party check-in link below to retry, or ask the front desk.";
+            partyMessage = "Your waiver is saved, but party registration could not finish. Open the party link below to retry, or ask the front desk.";
           }
         }
         setState({ status: "ok", data: result, partyMessage });
@@ -100,7 +99,7 @@ export function WaiverCompleteClient({
       }
     })();
     return () => controller.abort();
-  }, [atFacility, isFacilityParty, partyBookingId, partyDate, token]);
+  }, [isFacilityParty, partyBookingId, partyDate, token]);
 
   async function joinBirthdayParty(party: BirthdayPartyOption) {
     if (joiningPartyId) return;
@@ -115,18 +114,17 @@ export function WaiverCompleteClient({
           bookingId: party.id,
           partyDate: businessDayYmd,
           publicToken: token,
-          atFacility: true,
         }),
       });
       const payload = (await response.json().catch(() => null)) as
         | { ok?: boolean; message?: string; error?: string }
         | null;
       if (!response.ok || !payload?.ok) {
-        throw new Error(payload?.error || "We could not check you into that party.");
+        throw new Error(payload?.error || "We could not add you to that party.");
       }
-      setJoinedPartyMessage(payload.message || `You are checked in for ${party.label}.`);
+      setJoinedPartyMessage(payload.message || `You’re on the guest list for ${party.label}.`);
     } catch (error) {
-      setJoinPartyError(error instanceof Error ? error.message : "We could not check you into that party.");
+      setJoinPartyError(error instanceof Error ? error.message : "We could not add you to that party.");
     } finally {
       setJoiningPartyId(null);
     }
@@ -139,6 +137,7 @@ export function WaiverCompleteClient({
           Jumping Jax waiver
         </p>
 
+        {birthday}
         {state.status === "loading" ? (
           <>
             <h1 className="mt-3 text-3xl font-black tracking-tight">
@@ -168,7 +167,7 @@ export function WaiverCompleteClient({
                 {state.partyMessage}
               </p>
             ) : null}
-            {isFacilityParty && !state.partyMessage ? <p role="alert" className="mt-4 rounded-2xl border-2 border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-950">Your waiver is saved, but we could not add you to this party’s guest list. Use the party link below to finish your RSVP or check-in.</p> : null}
+            {isFacilityParty && !state.partyMessage ? <p role="alert" className="mt-4 rounded-2xl border-2 border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-950">Your waiver is saved, but we could not add you to this party’s guest list. Use the party link below to finish your RSVP.</p> : null}
             {!isFacilityParty &&
             birthdayParties.length > 0 &&
             !joinedPartyMessage &&
@@ -178,7 +177,7 @@ export function WaiverCompleteClient({
                   Are you here for a birthday party today?
                 </h2>
                 <p className="mt-1 text-sm font-semibold leading-6 text-orange-900">
-                  Choose the party and we will check everyone on this waiver in automatically.
+                  Choose the birthday to add everyone on this waiver to the guest list. Staff will confirm your arrival.
                 </p>
                 <div className="mt-3 grid gap-2">
                   {birthdayParties.map((party) => (
@@ -189,7 +188,7 @@ export function WaiverCompleteClient({
                       onClick={() => void joinBirthdayParty(party)}
                       className="min-h-12 rounded-2xl border-2 border-orange-300 bg-white px-4 text-left font-black text-orange-950 transition hover:border-orange-600 disabled:opacity-60"
                     >
-                      {joiningPartyId === party.id ? "Checking you in…" : party.label}
+                      {joiningPartyId === party.id ? "Saving…" : party.label}
                     </button>
                   ))}
                   <button

@@ -40,3 +40,30 @@ test("family search results do not authorize checking in a different name", asyn
   fixtures("native", []);
   assert.deepEqual(await findPublicWaiverMatches({ input: { firstName: "Someone", lastName: "Else", ageYears: null }, businessDayYmd: day }), []);
 });
+
+for (const source of ["native", "legacy"] as const) {
+  test(`birthday kiosk pre-registers the selected ${source} waiver without recording arrival`, async () => {
+    const commands: Record<string, unknown>[] = [];
+    fixtures(source, commands);
+    const booking = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const party = {id:booking,status:"confirmed",child_name:"Emma",readable_date:day};
+    const signer = {status:"completed",activated:true,expires_on:"2099-05-01",signer_first_name:"Adele",signer_last_name:"Smith"};
+    const person = {id,first_name:"Adele",last_name:"Smith",role:"adult_signer",dob:"1990-01-01"};
+    let saved:Record<string,unknown> = {};
+    server.use(
+      http.get(api+"/rest/v1/facility_bookings", ({request}) => HttpResponse.json(new URL(request.url).searchParams.has("id") ? party : [party])),
+      http.get(api+"/rest/v1/waiver_participants", () => HttpResponse.json([{...person,submission_id:id,waiver_submissions:signer}])),
+      http.get(api+"/rest/v1/smartwaiver_legacy_participants", () => HttpResponse.json({...person,legacy_waiver_id:id,smartwaiver_legacy_waivers:signer})),
+      http.post(api+"/rest/v1/facility_party_guests", async ({request}) => {
+        saved = await request.json() as Record<string,unknown>;
+        return HttpResponse.json({...saved,id});
+      }),
+    );
+    const result = await createPublicSelfCheckIn({input:{firstName:"Adele",lastName:"Smith",ageYears:null},selection:{source,participantId:id,paymentMethod:"birthday_party",birthdayPartyId:booking},businessDayYmd:day});
+    assert.equal(result.needsWaiver,false);
+    assert.equal(saved.booking_id,booking);
+    assert.equal(saved[source==="native"?"waiver_participant_id":"legacy_participant_id"],id);
+    assert.equal("checked_in_at" in saved,false);
+    assert.deepEqual(commands,[]);
+  });
+}

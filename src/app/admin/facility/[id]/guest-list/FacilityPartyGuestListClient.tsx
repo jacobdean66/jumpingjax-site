@@ -5,6 +5,7 @@ import {FamilyNotes} from "@/components/facility-parties/FamilyNotes";
 import type {roster} from "@/lib/facility-parties/household";
 import { useMemo, useState, useEffect } from "react";
 
+import { businessDayYmdFromInstant } from "@/lib/open-play/business-day";
 import type { FacilityPartyGuest } from "@/lib/facility-parties/check-in";
 
 function formatDob(ymd: string): string {
@@ -18,16 +19,15 @@ function formatDob(ymd: string): string {
   }).format(new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1)));
 }
 
-function statusLabel(guest: FacilityPartyGuest): string {
-  return guest.checkedInAt ? "Here" : "Not here yet";
-}
 
 export function FacilityPartyGuestListClient({
   bookingId,
   initialGuests,
+  partyDate,
 }: {
   bookingId: string;
   initialGuests: FacilityPartyGuest[];
+  partyDate: string | null;
 }) {
   const [guests, setGuests] = useState(initialGuests);
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -52,6 +52,7 @@ export function FacilityPartyGuestListClient({
    return ()=>{ctrl.abort();clearTimeout(timer)}
   },[bookingId,pendingId]);
 
+  const isToday = partyDate === businessDayYmdFromInstant(new Date());
   const checkedInCount = useMemo(
     () => guests.filter((guest) => Boolean(guest.checkedInAt)).length,
     [guests],
@@ -116,11 +117,11 @@ export function FacilityPartyGuestListClient({
           <div>
             <h2 className="text-2xl font-black text-slate-950">Guest list</h2>
             <p className="mt-1 text-sm font-semibold text-slate-600">
-              {checkedInCount} of {guests.length+(rosterData?.pending.length??0)} guests marked here.
+              {checkedInCount} of {guests.length+(rosterData?.pending.length??0)} guests confirmed here.
             </p>
           </div>
           <p className="rounded-full bg-cyan-50 px-4 py-2 text-sm font-black text-cyan-950">
-            Tell staff your name and walk through
+            {isToday ? "Confirm each guest as they arrive" : "Arrivals can be confirmed on the party date"}
           </p>
         </div>
         {error ? (
@@ -135,7 +136,7 @@ export function FacilityPartyGuestListClient({
 
       {guests.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm">
-          <p className="text-lg font-black text-slate-950">No guests yet</p>
+          <p className="text-lg font-black text-slate-950">No waiver matches yet</p>
           <p className="mt-2 text-sm font-semibold text-slate-600">
             Guests will appear here after they scan the invitation QR and find or
             sign their waiver.
@@ -145,6 +146,7 @@ export function FacilityPartyGuestListClient({
         <div className="grid gap-3">
           {guests.map((guest) => {
             const present = Boolean(guest.checkedInAt);
+            const valid = !!partyDate && guest.waiverExpiresOn > partyDate;
             return (
               <article
                 key={guest.id}
@@ -162,7 +164,7 @@ export function FacilityPartyGuestListClient({
                           : "bg-slate-100 text-slate-700"
                       }`}
                     >
-                      {statusLabel(guest)}
+                      {present ? "Here" : !valid ? "Review waiver" : isToday ? "Pre-checked in" : "RSVP saved"}
                     </span>
                   </div>
                   <dl className="mt-2 grid gap-1 text-sm font-semibold text-slate-600 sm:grid-cols-3">
@@ -188,7 +190,7 @@ export function FacilityPartyGuestListClient({
                 </div>
                 <button
                   type="button"
-                  disabled={pendingId === guest.id}
+                  disabled={!!pendingId || (!present && !isToday)}
                   onClick={() => {
                     void setPresent(guest, !present);
                   }}
@@ -201,8 +203,8 @@ export function FacilityPartyGuestListClient({
                   {pendingId === guest.id
                     ? "Saving..."
                     : present
-                      ? "Undo checkmark"
-                      : "Mark here"}
+                      ? "Undo arrival"
+                      : isToday ? "Confirm arrival" : "Awaiting party day"}
                 </button>
               </article>
             );

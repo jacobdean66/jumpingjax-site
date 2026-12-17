@@ -264,7 +264,6 @@ export async function checkInFacilityPartyWaiverMatch(input: {
   partyDate?: unknown;
   evaluationAt?: Date;
   ownerHash?:string;
-  markPresent?: boolean;
 }) {
   const bookingId = cleanPartyCheckInText(input.bookingId, 64);
   const participantId = cleanPartyCheckInText(input.participantId, 64);
@@ -281,9 +280,6 @@ export async function checkInFacilityPartyWaiverMatch(input: {
   if (!booking || !bookingAcceptsGuests(booking.status)) {
     return { ok: false as const, code: "not_found", message: "Party not found." };
   }
-  if(input.markPresent && booking.readable_date!==businessDayYmdFromInstant(input.evaluationAt ?? new Date())){
-    return {ok:false as const,code:"validation" as const,message:"Arrival check-in opens on the party date. Please RSVP instead."};
-  }
   const rows = await loadActiveWaiverParticipantMatches({
     firstName,
     lastName,
@@ -297,17 +293,7 @@ export async function checkInFacilityPartyWaiverMatch(input: {
       message: "That current waiver is no longer available.",
     };
   }
-  let guest = await upsertPartyGuest({ bookingId, participant,ownerHash:input.ownerHash });
-  if (input.markPresent && !guest.checkedInAt) {
-    const present = await setFacilityPartyGuestPresent({
-      bookingId,
-      guestId: guest.id,
-      present: true,
-      staffLabel: "Customer QR",
-    });
-    if (!present.ok) throw new Error("The guest could not be checked in.");
-    guest = present.guest;
-  }
+  const guest = await upsertPartyGuest({ bookingId, participant,ownerHash:input.ownerHash });
   const partyDate = booking.readable_date;
   return {
     ok: true as const,
@@ -360,12 +346,13 @@ export async function findAndAddFacilityPartyGuest(input: {
   firstName: unknown;
   lastName: unknown;
   dob: unknown;
+  participantId: string;
   partyDate?: unknown;
   evaluationAt?: Date;
 }) {
   const bookingId = cleanPartyCheckInText(input.bookingId, 64);
   const booking = await loadFacilityBooking(bookingId);
-  if (!booking) {
+  if (!booking || !bookingAcceptsGuests(booking.status) || booking.readable_date !== input.partyDate) {
     return { ok: false as const, code: "not_found", message: "Party not found." };
   }
 
@@ -389,6 +376,7 @@ export async function findAndAddFacilityPartyGuest(input: {
     )
     .eq("search_first_name", firstName.toLowerCase())
     .eq("search_last_name", lastName.toLowerCase())
+    .eq("id", input.participantId)
     .eq("dob", dob)
     .limit(5);
   if (error) throw new Error(error.message);
@@ -419,7 +407,7 @@ export async function findAndAddFacilityPartyGuest(input: {
     found: true as const,
     partyDate,
     guest,
-    message: partyCheckInArrivalMessage(partyDate),
+    message: partyRsvpMessage(partyDate),
   };
 }
 
@@ -428,7 +416,6 @@ export async function addFacilityPartySubmissionGuests(input: {
   publicToken: string;
   partyDate?: unknown;
   ownerHash?:string;
-  markPresent?: boolean;
 }) {
   const bookingId = cleanPartyCheckInText(input.bookingId, 64);
   const booking = await loadFacilityBooking(bookingId);
@@ -436,9 +423,6 @@ export async function addFacilityPartySubmissionGuests(input: {
     return { ok: false as const, code: "not_found", message: "Party not found." };
   }
 
-  if(input.markPresent && booking.readable_date!==businessDayYmdFromInstant(new Date())){
-    return {ok:false as const,code:"validation" as const,message:"Arrival check-in opens on the party date. Please RSVP instead."};
-  }
   const completion = await getCompletionByToken({ token: input.publicToken });
   if (!completion || completion.expired || completion.status !== "completed") {
     return { ok: false as const, code: "not_found", message: "Waiver not found." };
@@ -455,17 +439,7 @@ export async function addFacilityPartySubmissionGuests(input: {
 
   const guests: FacilityPartyGuest[] = [];
   for (const participant of (data ?? []) as WaiverParticipantLookup[]) {
-    let guest = await upsertPartyGuest({ bookingId, participant,ownerHash:input.ownerHash });
-    if (input.markPresent && !guest.checkedInAt) {
-      const present = await setFacilityPartyGuestPresent({
-        bookingId,
-        guestId: guest.id,
-        present: true,
-        staffLabel: "Customer kiosk",
-      });
-      if (!present.ok) throw new Error("The guest could not be checked in.");
-      guest = present.guest;
-    }
+    const guest = await upsertPartyGuest({ bookingId, participant,ownerHash:input.ownerHash });
     guests.push(guest);
   }
 
@@ -474,7 +448,7 @@ export async function addFacilityPartySubmissionGuests(input: {
     ok: true as const,
     partyDate,
     guests,
-    message: input.markPresent ? partyCheckInArrivalMessage(partyDate) : partyRsvpMessage(partyDate),
+    message: partyRsvpMessage(partyDate),
   };
 }
 
@@ -501,6 +475,13 @@ export async function setFacilityPartyGuestPresent(input: {
 }) {
   if (!isUuid(input.bookingId) || !isUuid(input.guestId)) {
     return { ok: false as const, code: "validation", message: "Invalid guest." };
+  }
+  if (input.present) {
+    const booking = await loadFacilityBooking(input.bookingId);
+    if (!booking || !bookingAcceptsGuests(booking.status) ||
+        booking.readable_date !== businessDayYmdFromInstant(new Date())) {
+      return { ok: false as const, code: "validation", message: "Confirm arrivals on the party date." };
+    }
   }
   const now = input.present ? new Date().toISOString() : null;
   const supabase = createServiceRoleClient();

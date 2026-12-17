@@ -79,7 +79,7 @@ export function FamilyReply({
         cancel
           ? "RSVP cancelled."
           : body.answer.decision === "attending"
-            ? "Saved. Find or sign a waiver below for each attendee."
+            ? "RSVP saved. Find or sign each guest’s waiver above to finish pre-check-in."
             : "Your reply has been saved.",
       );
     } catch (e) {
@@ -97,7 +97,7 @@ export function FamilyReply({
       </summary>
       <p className="mb-3">
         List each guest once, using their waiver name. Return on this device to
-        change your reply. RSVPs don’t check anyone in.
+        change your reply. Staff will confirm arrivals on party day.
       </p>
       <form
         onSubmit={(e) => {

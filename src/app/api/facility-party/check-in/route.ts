@@ -71,7 +71,7 @@ export async function POST(req: Request) {
           firstName: body.firstName,
           lastName: body.lastName,
           partyDate,
-          ownerHash:device.owner,markPresent: mode === "check-in",
+          ownerHash:device.owner,
         })
       : await findFacilityPartyWaiverMatches({
           bookingId,
@@ -94,7 +94,6 @@ export async function POST(req: Request) {
                 siteUrl: CANONICAL_PRODUCTION_SITE_URL,
                 bookingId,
                 partyDate: result.partyDate,
-                arrival: body.atFacility === true,
               }),
         },
         { headers: { "Cache-Control": "private, no-store" } },
@@ -107,7 +106,7 @@ export async function POST(req: Request) {
         checkedIn: "guest" in result && Boolean(result.guest.checkedInAt),
         registered: true,
         partyDate: "partyDate" in result ? result.partyDate : partyDate,
-        message: "message" in result ? result.message : "You are checked in.",
+        message: "message" in result ? result.message : "Your RSVP is saved.",
         guestName: "guest" in result
           ? `${result.guest.firstName} ${result.guest.lastName}`.trim()
           : null,

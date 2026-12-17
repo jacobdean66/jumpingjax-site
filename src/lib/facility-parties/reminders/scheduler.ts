@@ -193,7 +193,7 @@ export async function schedulePartyReminders(
                 ? "Private host dashboard (keep this link private)\n" + link
                 : event === "thanks"
                   ? ""
-                  : "RSVP, waivers and arrival\n" + link,
+                  : "RSVP and waivers\n" + link,
               "Turn off these reminders\n" + stop,
             ]
               .filter(Boolean)

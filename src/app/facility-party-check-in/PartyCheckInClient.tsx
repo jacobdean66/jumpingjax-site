@@ -39,21 +39,17 @@ export function PartyCheckInClient({
   const [lastName, setLastName] = useState("");
   const [search, setSearch] = useState<SearchState>({ status: "idle" });
   const [completeMessage, setCompleteMessage] = useState("");
-  const [arrivalSelected, setAtFacility] = useState(false);
   const guestLink = party && typeof window !== "undefined" && window.location.hash === "#guest-list";
   const memories = party && <PartyMemories id={bookingId} key={bookingId} />;
-  const isPartyDay = party?.isPartyDay === true;
-  const atFacility = arrivalSelected && isPartyDay;
 
   const waiverUrl = useMemo(() => {
     const params = new URLSearchParams({
       source: "facility-party",
       booking: bookingId,
     });
-    if (atFacility) params.set("arrival", "1");
     if (party?.date || partyDate) params.set("date", party?.date || partyDate!);
     return `/waiver?${params.toString()}`;
-  }, [bookingId, partyDate, party?.date, atFacility]);
+  }, [bookingId, partyDate, party?.date]);
 
   const refreshParty = useCallback(async (quiet = false) => {
     try {
@@ -104,7 +100,6 @@ export function PartyCheckInClient({
         cache: "no-store",
         body: JSON.stringify({
           mode: "search",
-          atFacility,
           bookingId,
           partyDate,
           firstName,
@@ -138,7 +133,7 @@ export function PartyCheckInClient({
         headers: { "Content-Type": "application/json" },
         cache: "no-store",
         body: JSON.stringify({
-          mode: atFacility ? "check-in" : "rsvp",
+          mode: "rsvp",
           bookingId,
           partyDate,
           firstName,
@@ -150,9 +145,9 @@ export function PartyCheckInClient({
         | { ok?: boolean; message?: string; error?: string }
         | null;
       if (!response.ok || !payload?.ok) {
-        throw new Error(payload?.error || (atFacility ? "We could not check you in right now." : "We could not save your RSVP right now."));
+        throw new Error(payload?.error || "We could not save your RSVP right now.");
       }
-      setCompleteMessage(payload.message || (atFacility ? "You are checked in for the party." : "You’re on the guest list."));
+      setCompleteMessage(payload.message || "You’re on the guest list.");
       setScreen("complete");
       await refreshParty(true);
     } catch (error) {
@@ -161,10 +156,12 @@ export function PartyCheckInClient({
         message:
           error instanceof Error
             ? error.message
-            : atFacility ? "We could not check you in right now." : "We could not save your RSVP right now.",
+            : "We could not save your RSVP right now.",
       });
     }
   }
+
+  if (!party && !partyError) return <main className="p-8 font-bold" role="status">Loading your birthday party…</main>;
 
   if (partyError) {
     return (
@@ -181,10 +178,9 @@ export function PartyCheckInClient({
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,#cffafe_0,#fff8e8_48%,#fce7f3_100%)] px-4 py-7 text-slate-950 sm:px-6 sm:py-12">
       <section className="mx-auto w-full max-w-2xl rounded-[2rem] border-2 border-white bg-white/95 p-5 shadow-[0_22px_60px_rgba(15,23,42,0.14)] sm:p-9">
-        {!guestLink && memories}
-        <p className="text-sm font-black uppercase tracking-[0.16em] text-cyan-800">{isPartyDay ? "Jumping Jax party RSVP & check-in" : "Jumping Jax party RSVP"}</p>
+        <p className="text-sm font-black uppercase tracking-[0.16em] text-cyan-800">Jumping Jax party RSVP</p>
         <h1 className="mt-3 text-balance text-4xl font-black tracking-tight sm:text-5xl">
-          {party ? `${party.title}'s party` : "Loading party…"}
+          {party ? `${party.title}’s birthday` : "Loading party…"}
         </h1>
         {party ? (
           <p className="mt-3 text-lg font-semibold text-slate-600">
@@ -192,32 +188,29 @@ export function PartyCheckInClient({
           </p>
         ) : null}
 
+        {!guestLink && memories}
         {screen === "choice" ? (
           <section className="mt-8" aria-labelledby="waiver-question">
-            {isPartyDay ? <fieldset className="mb-6 grid gap-3 sm:grid-cols-2">
-              <legend className="mb-3 text-xl font-black">Let the host know</legend>
-              <button type="button" aria-pressed={!atFacility} onClick={() => setAtFacility(false)} className={`rounded-2xl border-2 p-4 text-left font-black ${!atFacility ? "border-cyan-700 bg-cyan-100" : "border-slate-200 bg-white"}`}>I’m coming — RSVP</button>
-              <button type="button" aria-pressed={atFacility} onClick={() => setAtFacility(true)} className={`rounded-2xl border-2 p-4 text-left font-black ${atFacility ? "border-emerald-700 bg-emerald-100" : "border-slate-200 bg-white"}`}>I’m here — check in</button>
-            </fieldset> : <p className="mb-6 text-lg font-bold text-cyan-900">RSVP to let the host know you’re coming.</p>}
-            {party&&!atFacility&&<FamilyReply booking={bookingId} onUpdate={()=>void refreshParty(true)}/>}
-            <h2 id="waiver-question" className="text-2xl font-black">Do you already have a valid Jumping Jax waiver?</h2>
+            <p className="mb-5 text-lg font-bold text-cyan-900">Already on the list with a valid waiver? Just give staff your name when you arrive.</p>
+            <h2 id="waiver-question" className="text-2xl font-black">RSVP for this birthday</h2>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <button
                 type="button"
                 onClick={() => setScreen("search")}
                 className={`${choiceClass} border-emerald-300 bg-emerald-50 text-emerald-950 hover:border-emerald-600 focus-visible:ring-emerald-200`}
               >
-                <span className="block text-2xl font-black">Yes</span>
-                <span className="mt-1 block font-semibold">Find my waiver by first and last name</span>
+                <span className="block text-2xl font-black">Find my waiver</span>
+                <span className="mt-1 block font-semibold">Use an existing waiver</span>
               </button>
               <Link
                 href={waiverUrl}
                 className={`${choiceClass} border-orange-300 bg-orange-50 text-orange-950 hover:border-orange-600 focus-visible:ring-orange-200`}
               >
-                <span className="block text-2xl font-black">No</span>
-                <span className="mt-1 block font-semibold">{atFacility ? "Sign a waiver, then check in automatically" : "Sign a waiver and join the guest list"}</span>
+                <span className="block text-2xl font-black">Sign a waiver</span>
+                <span className="mt-1 block font-semibold">Everyone on the waiver joins the guest list</span>
               </Link>
             </div>
+            {party && <FamilyReply booking={bookingId} onUpdate={() => void refreshParty(true)} />}
           </section>
         ) : null}
 
@@ -242,7 +235,7 @@ export function PartyCheckInClient({
               <div className="mt-6" aria-live="polite">
                 {search.matches.length ? (
                   <>
-                    <h3 className="text-xl font-black">Choose your name</h3>
+                    <h3 className="text-xl font-black">Tap your name to RSVP</h3>
                     <div className="mt-3 grid gap-3">
                       {search.matches.map((match) => (
                         <button
@@ -274,9 +267,9 @@ export function PartyCheckInClient({
         {screen === "complete" ? (
           <section className="mt-8 rounded-3xl border-2 border-emerald-200 bg-emerald-50 p-6 text-center text-emerald-950" role="status">
             <div className="mx-auto flex size-16 items-center justify-center rounded-full bg-white text-3xl" aria-hidden="true">✓</div>
-            <h2 className="mt-4 text-3xl font-black">{atFacility ? "You’re checked in!" : "You’re on the guest list!"}</h2>
+            <h2 className="mt-4 text-3xl font-black">You’re on the guest list!</h2>
             <p className="mt-2 font-semibold leading-7">{completeMessage}</p>
-            <button type="button" onClick={() => { resetSearch(); setScreen("choice"); }} className="mt-5 min-h-12 rounded-full bg-slate-950 px-6 font-black text-white">{atFacility ? "Check in another guest" : "RSVP for another guest"}</button>
+            <button type="button" onClick={() => { resetSearch(); setScreen("choice"); }} className="mt-5 min-h-12 rounded-full bg-slate-950 px-6 font-black text-white">RSVP for another guest</button>
           </section>
         ) : null}
 

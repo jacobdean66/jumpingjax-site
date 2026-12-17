@@ -36,7 +36,7 @@ export async function POST(req: Request) {
       bookingId,
       publicToken: token,
       partyDate: normalizePartyDate(body.partyDate),
-      ownerHash:device.owner,markPresent: body.atFacility === true,
+      ownerHash:device.owner,
     });
     if (!result.ok) {
       return publicSafeError(result.code, result.code === "not_found" ? 404 : 400, result.message);
