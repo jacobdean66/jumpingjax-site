@@ -70,7 +70,8 @@ export function sumBookingPaymentCents(
   return entries.reduce((sum, entry) => sum + (!entry.status || entry.status === "posted" ? entry.amountCents : 0), 0);
 }
 
-export function facilityDepositStatus(entries: readonly BookingPaymentEntry[]): "paid" | "unrecorded" | "review" {
+export function facilityDepositStatus(entries: readonly Pick<BookingPaymentEntry, "amountCents" | "status">[], override?: boolean | null): "paid" | "unrecorded" | "review" {
+  if (override != null) return override ? "paid" : "unrecorded";
   if (entries.some((entry) => entry.status === "needs_review")) return "review";
   return sumBookingPaymentCents(entries) >= FACILITY_DEPOSIT_CENTS ? "paid" : "unrecorded";
 }
