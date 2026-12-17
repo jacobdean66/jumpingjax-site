@@ -15,14 +15,16 @@ const line = (limit: number) =>
     .regex(/^[^<>\r\n]+$/);
 export const backSchema = z
   .object({
+    layout: z.enum(["envelope", "simple"]).optional(),
     heading: line(30),
     message: line(80),
-    color: z.enum(["Berry", "Ocean", "Violet", "Forest"]),
+    color: z.enum(["Auto", "Berry", "Ocean", "Violet", "Forest"]),
   })
   .strict();
 export type BackDesign = z.infer<typeof backSchema>;
 export const defaultBack: BackDesign = {
+  layout: "envelope",
   heading: "Who’s coming?",
-  message: "Go here to see the guest list and who’s checked in!",
-  color: "Berry",
+  message: "RSVP, view the guest list and see who’s checked in!",
+  color: "Auto",
 };

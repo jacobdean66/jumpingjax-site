@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useMemo } from "react";
+import type { EnvelopeParty } from "@/lib/facility-parties/invitations/envelope";
 import { createPortal } from "react-dom";
 import {
   backSchema,
@@ -13,6 +14,7 @@ import { encodeInvitationQr } from "./InvitationQrSource";
 export type BackPreview = {
   guestUrl: string;
   ratio: number;
+  party?: EnvelopeParty;
   design?: BackDesign;
 };
 type Props = BackPreview & { onApply?: (value: BackDesign) => void };
@@ -45,6 +47,7 @@ function BackPanel({
   guestUrl,
   ratio,
   design = defaultBack,
+  party,
   onApply,
   close,
 }: Props & { close: () => void }) {
@@ -82,10 +85,31 @@ function BackPanel({
           maxWidth: `min(100%, ${ratio * 45}dvh)`,
         }}
       >
-        <InvitationBack guestUrl={guestUrl} image={image} design={draft} />
+        <InvitationBack
+          party={party}
+          guestUrl={guestUrl}
+          image={image}
+          design={draft}
+        />
       </div>
       {onApply && (
         <div className="grid gap-3 text-sm font-semibold">
+          <label>
+            Back design
+            <select
+              className="ml-2 rounded-lg border bg-white p-2 text-base"
+              value={draft.layout ?? "envelope"}
+              onChange={(e) =>
+                setDraft({
+                  ...draft,
+                  layout: e.target.value === "simple" ? "simple" : "envelope",
+                })
+              }
+            >
+              <option value="envelope">Envelope</option>
+              <option value="simple">Simple</option>
+            </select>
+          </label>
           <label>
             Heading
             <input
@@ -106,7 +130,7 @@ function BackPanel({
             />
           </label>
           <label>
-            Heading color
+            Accent color
             <select
               className="ml-2 rounded-lg border bg-white p-2 text-base"
               value={draft.color}
@@ -117,6 +141,7 @@ function BackPanel({
                 })
               }
             >
+              <option value="Auto">Match front</option>
               {Object.keys(backColors).map((color) => (
                 <option key={color}>{color}</option>
               ))}

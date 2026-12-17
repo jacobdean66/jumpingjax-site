@@ -1,3 +1,5 @@
+import { EnvelopeBack } from "./EnvelopeBack";
+import type { EnvelopeParty } from "@/lib/facility-parties/invitations/envelope";
 import {
   backColors,
   defaultBack,
@@ -8,11 +10,15 @@ export function InvitationBack({
   guestUrl,
   image,
   design = defaultBack,
+  party,
 }: {
   guestUrl: string;
   image: string;
   design?: BackDesign;
+  party?: EnvelopeParty;
 }) {
+  if (design.layout !== "simple" && party)
+    return <EnvelopeBack {...{ guestUrl, image, design, party }} />;
   const slash = guestUrl.lastIndexOf("/") + 1;
   const slug = guestUrl.slice(slash);
   return (
@@ -32,7 +38,10 @@ export function InvitationBack({
             design.heading.length > 18
               ? "min(5.4cqw, 6cqh)"
               : "min(7cqw, 8cqh)",
-          color: backColors[design.color],
+          color:
+            design.color === "Auto"
+              ? (party?.accents[0] ?? backColors.Berry)
+              : backColors[design.color],
         }}
       >
         ★ {design.heading} ★

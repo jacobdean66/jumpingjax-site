@@ -1,3 +1,4 @@
+import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
 import {sheetSize} from "@/lib/facility-parties/invitations/print-size";
 import {InvitationDownloadButton} from "@/components/facility-parties/InvitationDownloadButton";
 import { QualityGate } from "@/components/facility-parties/QualityGate";
@@ -201,6 +202,7 @@ export default async function FacilityInvitationsPage({
 
   const size = sheetSize(storedSnapshot, "letter");
   const backPreview = {
+    party: envelopeParty(storedSnapshot, display),
     guestUrl: printedPartyUrl(data.id, display.childName),
     ratio: size.cardWidth / size.cardHeight,
     design: storedSnapshot.backDesign,

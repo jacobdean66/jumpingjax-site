@@ -1,3 +1,4 @@
+import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
 import {sheetSize} from "@/lib/facility-parties/invitations/print-size";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -61,6 +62,7 @@ export default async function AdminFacilityInvitationPage({
   );
   const size = sheetSize(view.snapshot, "letter");
   const backPreview = {
+    party: envelopeParty(view.snapshot, view),
     guestUrl: printedPartyUrl(view.bookingId, view.childName),
     ratio: size.cardWidth / size.cardHeight,
     design: view.snapshot.backDesign,

@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element */
 import { useRef, useState, useEffect, type PointerEvent } from "react";
+import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
 import {BackDialog, type BackPreview} from "../BackDialog";
 import {DesignLibrary,library,type SavedDesign} from "./DesignLibrary";
 import { useRouter } from "next/navigation";
@@ -1177,7 +1178,7 @@ export default function Studio(props: Props) {
             <button aria-pressed={preview} onClick={() => show(!preview)}>
               {preview ? "Edit" : "Preview"}
             </button>
-            {props.backPreview && <BackDialog {...props.backPreview} design={backDesign} onApply={setBackDesign}/>}
+            {props.backPreview && <BackDialog {...props.backPreview} party={envelopeParty({...card.snapshot,studio:p},card)} design={backDesign} onApply={setBackDesign}/>}
             <button
               className="studio-save"
               disabled={!ready && !needs}

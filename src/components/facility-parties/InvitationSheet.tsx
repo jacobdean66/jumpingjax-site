@@ -1,3 +1,4 @@
+import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
 import { InvitationBack } from "./InvitationBack";
 import { SheetQrProvider } from "./InvitationQrSource";
 import {
@@ -44,6 +45,7 @@ export function InvitationSheet({
 }) {
   if (invitationNeedsArtworkConfirmation(snapshot))
     return <InvitationArtworkRequired themeText={snapshot.sourceText} />;
+  const party = envelopeParty(snapshot,{childName,childAge,dateLabel});
   const quantity = dense
     ? 4
     : sheets
@@ -133,6 +135,9 @@ export function InvitationSheet({
             width: ${canvasWidth + bleed * 2}in !important;
             height: ${canvasHeight + bleed * 2}in !important;
           }
+          .invitation-print-page [data-envelope-back] {
+            border: ${bleed}in solid white;
+          }
           .invitation-print-grid {
             gap: ${gap}in !important;
             grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
@@ -194,7 +199,7 @@ export function InvitationSheet({
                     }
                   >
                     {back && pageIndex % 2 ? (
-                      <InvitationBack {...back} design={snapshot.backDesign} />
+                      <InvitationBack {...back} party={party} design={snapshot.backDesign} />
                     ) : (
                       <PartyInvitationCard
                         snapshot={snapshot}

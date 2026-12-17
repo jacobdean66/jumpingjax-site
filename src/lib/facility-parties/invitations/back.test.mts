@@ -56,7 +56,7 @@ test("reject links, invalid colors, blank or oversized wording in the back desig
 });
 test("the sheet picker includes a separate preview button", () => {
   const html = renderToStaticMarkup(
-     jsx(PrintRun, {
+    jsx(PrintRun, {
       quantity: 4,
       children: jsx(PrintControls, {
         children: "Print",
@@ -65,4 +65,54 @@ test("the sheet picker includes a separate preview button", () => {
     }),
   );
   assert.match(html, /View back side/);
+});
+
+import { envelopeParty, stampText } from "./envelope";
+
+test("envelope follows the front, uses a first name and date, and leaves off party numbers", () => {
+  const snapshot = resolveInvitationSnapshot({ partyTheme: "Birthday" });
+  const party = envelopeParty(
+    { ...snapshot, sourceText: "Ocean" },
+    { childName: "Emma Smith", childAge: "7", dateLabel: "2027-06-14" },
+  );
+  assert.deepEqual(stampText(party), {
+    name: "Emma’s",
+    birthday: "7th Birthday",
+    date: "June 14, 2027",
+  });
+  assert.deepEqual(party.accents, ["#055fac", "#0ebbad"]);
+  for (const [age, ordinal] of [
+    ["1", "1st"],
+    ["2", "2nd"],
+    ["3", "3rd"],
+    ["11", "11th"],
+    ["12", "12th"],
+    ["13", "13th"],
+    ["21", "21st"],
+  ]) {
+    assert.equal(
+      stampText({ ...party, childAge: age }).birthday,
+      ordinal + " Birthday",
+    );
+  }
+  const render = (layout?: "simple" | "envelope") =>
+    renderToStaticMarkup(
+      createElement(InvitationSheet, {
+        snapshot: {
+          ...snapshot,
+          backDesign: layout ? { ...defaultBack, layout } : undefined,
+        },
+        ...party,
+        timeLabel: "3 pm",
+        sheets: 1,
+        back: { guestUrl, image: "/qr.svg" },
+      }),
+    );
+  for (const html of [render(), render("envelope")]) {
+    assert.equal(html.split("data-envelope-back=").length - 1, 4);
+    assert.equal(html.split("data-back-logo=").length - 1, 4);
+    assert.equal(html.split("7th Birthday").length - 1, 4);
+    assert.doesNotMatch(html, /Party #|Party ID/i);
+  }
+  assert.doesNotMatch(render("simple"), /data-envelope-back=/);
 });
