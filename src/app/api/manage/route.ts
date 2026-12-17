@@ -15,6 +15,8 @@ import {
   sessionFor,
 } from "@/lib/returning/session";
 import {
+  delivery,
+  saveDelivery,
   list,
   selection,
   preview,
@@ -43,6 +45,7 @@ const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }).strict(),
   z.object({ action: z.literal("end") }).strict(),
   pair,
+  delivery,
   selection,
   preview,
   commit,
@@ -160,6 +163,7 @@ export async function POST(req: NextRequest) {
     }
     if (d.action === "list")
       return privateJson({ bookings: await list(db, session.email) });
+    if (d.action === "delivery") return privateJson(await saveDelivery(db, session, d));
     if (d.action === "details")
       return privateJson(await details(db, session.email, d));
     if (d.action === "review") return privateJson(await review(db, session, d));

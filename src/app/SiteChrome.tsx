@@ -91,6 +91,7 @@ export function SiteChrome() {
         >
           Jumping Jax
         </Link>
+        <Link href="/manage" className="inline-flex min-h-11 items-center justify-center rounded-full bg-sky-100 px-4 font-bold text-sky-950 hover:bg-sky-200">My bookings</Link>
         <nav className="hidden w-full min-w-0 grid-cols-1 gap-2 text-xs font-semibold md:flex md:w-auto md:flex-wrap md:items-center md:justify-end md:text-base">
           <Link
             href="/"

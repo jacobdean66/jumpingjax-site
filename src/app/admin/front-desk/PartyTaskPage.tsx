@@ -1,3 +1,4 @@
+import { DepositText } from "../facility/DepositText";
 import { DepositEditor } from "../facility/DepositEditor";
 import Link from "next/link";
 import { verifyAdminAccess } from "@/lib/admin/session";
@@ -48,6 +49,7 @@ export async function PartyTaskPage({ task, searchParams }: { task: "deposits" |
           <p className={`mt-2 text-sm font-bold ${deposit === "paid" ? "text-emerald-800" : "text-amber-800"}`}>{deposit === "paid" ? "Deposit paid" : deposit === "review" ? "Deposit needs verification" : "Deposit not paid"}</p>
           {task === "deposits" ? <>
             <p className="mt-1 text-xs text-slate-600">{booking.total === null ? "Balance not set" : `Remaining balance: ${formatCents(remainingBookingBalanceCents(booking.total, sumBookingPaymentCents(booking.paymentEntries)) ?? 0)}`}</p>
+            <DepositText booking={booking} />
             <DepositEditor bookingId={booking.id} override={booking.depositPaidOverride} status={deposit} />
             <div className="mt-3">{active ? <BookingPaymentButton key={deposit} bookingId={booking.id} kind="facility" customerName={booking.customerName} customerEmail={booking.email} balanceCents={remainingBookingBalanceCents(booking.total, sumBookingPaymentCents(booking.paymentEntries))} depositRecorded={deposit === "paid"} /> : <p className="text-sm font-semibold">Payment collection is unavailable for this party status.</p>}</div>
           </> : <div className="mt-3 flex flex-wrap gap-2">

@@ -79,6 +79,12 @@ export default function Manage() {
         choose("");
         preview(null);
       }
+      if (action === "delivery") {
+        select(data);
+        say(data.delivery?.address || data.delivery?.time
+          ? t("Saved. Delivery changes are waiting for staff confirmation.", "Guardado. Los cambios de entrega requieren confirmación del personal.")
+          : t("Saved. No delivery changes pending.", "Guardado. No hay cambios de entrega pendientes."));
+      }
       if (action === "details") {
         select(data);
         choose("");
@@ -143,6 +149,8 @@ export default function Manage() {
               "Check the code or request another.",
               "Revise el código o solicite otro.",
             )
+          : action === "delivery"
+            ? t("We couldn't verify your changes. Reopen this booking to check the latest details.", "No pudimos verificar los cambios. Abra la reserva de nuevo para revisar los datos.")
           : code === "review"
             ? t(
                 "That change isn’t available online. Refresh the booking, try another date or ask our team.",
@@ -328,6 +336,40 @@ export default function Manage() {
                         "Factura no disponible. Consulte al personal.",
                       )}
                     </p>
+                  )}
+                  {item.delivery && !mode && (
+                    <section key={item.delivery.revision} className="rounded-xl border border-sky-200 bg-sky-50 p-4 space-y-3">
+                      <h3 className="text-lg font-bold">{t("Rental delivery", "Entrega del alquiler")}</h3>
+                      <p>{item.delivery.currentAddress} · {item.delivery.window || t("Time undecided", "Hora por decidir")}</p>
+                      {(item.delivery.time || item.delivery.address) && (
+                        <p className="rounded-lg bg-amber-100 p-2 text-amber-950">
+                          {t("Awaiting confirmation", "Pendiente de confirmación")} · {[item.delivery.time, item.delivery.address].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
+                      {item.delivery.note && <p className="whitespace-pre-line"><strong>{t("Arrival note", "Nota de llegada")}</strong> · {item.delivery.note}</p>}
+                      <details>
+                        <summary className={link + " cursor-pointer"}>{t("Edit delivery details", "Editar datos de entrega")}</summary>
+                        <form className="space-y-4 mt-2" onSubmit={(e) => {
+                          e.preventDefault();
+                          const fields = new FormData(e.currentTarget);
+                          void run("delivery", { ...key, revision: item.delivery?.revision,
+                            time: fields.get("time"), address: fields.get("address"), note: fields.get("note"), approved: true });
+                        }}>
+                          <p>{t("Your current time and address stay in place until we confirm changes. A new address may change the fee. Clear a request to withdraw it.", "La hora y dirección actuales se mantienen hasta que confirmemos los cambios. La tarifa puede cambiar. Borre una solicitud para retirarla.")}</p>
+                          <label className="block">{t("Preferred drop-off time (Eastern)", "Hora de entrega preferida (hora del Este)")}
+                            <input className={field} type="time" name="time" defaultValue={item.delivery.time} />
+                          </label>
+                          <label className="block">{t("New street address, city, state and ZIP", "Nueva dirección, ciudad, estado y código postal")}
+                            <input className={field} name="address" autoComplete="off" minLength={8} maxLength={250} defaultValue={item.delivery.address} />
+                          </label>
+                          <label className="block">{t("Note for the driver", "Nota para el conductor")}
+                            <textarea className={field} name="note" maxLength={500} rows={3} defaultValue={item.delivery.note}
+                              placeholder={t("Sam will meet you at the side gate.", "Sam le espera en la puerta lateral.")} />
+                          </label>
+                          <button className={button}>{t("Save delivery details", "Guardar datos de entrega")}</button>
+                        </form>
+                      </details>
+                    </section>
                   )}
                   {item.url && !mode && (
                     <>

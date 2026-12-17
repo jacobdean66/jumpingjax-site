@@ -1,3 +1,4 @@
+import { DepositText } from "./DepositText";
 import { DepositEditor } from "./DepositEditor";
 import { GoogleOfferCard } from "@/components/GoogleOfferCard";
 import Link from "next/link";
@@ -152,6 +153,7 @@ function FacilityCard({ booking }: { booking: AdminFacilityBooking }) {
         </div>
         <div className="flex flex-wrap gap-2 print:hidden">
           <BookingInvoiceButton kind="facility" bookingId={booking.id} />
+          <DepositText booking={booking} />
           <DepositEditor bookingId={booking.id} override={booking.depositPaidOverride} status={depositStatus} />
           {canCollectPayment ? (
             <BookingPaymentButton
