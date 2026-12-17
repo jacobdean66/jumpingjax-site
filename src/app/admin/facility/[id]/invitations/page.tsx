@@ -230,7 +230,7 @@ export default async function FacilityInvitationsPage({
         <div className="invite-print-row grid grid-cols-2 gap-2 sm:grid-cols-3">
           <PrintControls enabled={layout === "sheet"}>
           <PrintButton choosePrinter
-            label="Print invitations"
+            label="Choose local printer & print"
             invitation={{
               sourceText: clean(data.party_theme),
               bookingId: data.id,

@@ -82,7 +82,7 @@ export default async function AdminFacilityInvitationPage({
         {editDetails}
         <PrintControls enabled={sheet}>
           <PrintButton choosePrinter
-          label={sheet ? "Print 4-per-page sheet" : "Print invitation"}
+          label="Choose local printer & print"
           invitation={{
             sourceText: agentResult.snapshot.sourceText,
             optionIndex: agentResult.snapshot.optionIndex,

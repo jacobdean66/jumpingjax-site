@@ -68,7 +68,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
           </Link>
           <InvitationDownloadButton bookingId={view.bookingId} label="Download invitations now" className="rounded-full bg-sky-600 px-4 py-2 text-sm font-black text-white hover:bg-sky-700 disabled:opacity-60" />
           <PrintControls><PrintButton
-            label={`Choose printer & print ${portrait ? "portrait" : "landscape"}`}
+            label="Choose local printer & print"
             choosePrinter
             orientation={portrait ? "portrait" : "landscape"}
             invitation={{
@@ -81,7 +81,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
         </div>
       </div>
       <p className="mb-4 text-sm font-bold text-slate-600 print:hidden">
-        The button opens printer selection first. Choose your printer, keep {portrait ? "Portrait" : "Landscape"} selected, then print.
+        Keep {portrait ? "Portrait" : "Landscape"} selected in the print dialog.
         {view.snapshot.confirmedTheme ? " White backgrounds save ink while keeping your character picture and RSVP QR code." : ""}
       </p>
 </QualityGate>

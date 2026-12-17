@@ -93,7 +93,8 @@ export default async function FacilityInvitationSharePage({ params }: Props) {
               4-per-page sheet
             </InvitationAgentLink>
             <PrintButton
-              label="Print invitation"
+              choosePrinter
+              label="Choose local printer & print"
               invitation={{
                 sourceText: agentResult.snapshot.sourceText,
                 optionIndex: agentResult.snapshot.optionIndex,

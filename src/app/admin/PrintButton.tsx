@@ -71,13 +71,18 @@ export function PrintButton({
   return (
     <span className="inline-flex max-w-full flex-col items-start gap-2">
       {button}
+      {choosePrinter && invitation && (
+        <span className="max-w-sm text-sm font-medium text-slate-700 print:hidden">
+          On iPhone, tap Printer in the print dialog to see AirPrint printers on your Wi-Fi network.
+        </span>
+      )}
       {qrError ? <span role="alert" className="max-w-md rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950">The party QR code has not loaded. Wait a moment or reload this page, then try printing again.</span> : null}
       {printBlocked ? (
         <span
           role="status"
           className="max-w-md rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950 print:hidden"
         >
-          If the print dialog did not open, press Ctrl+P (Windows) or Command+P (Mac) to choose a printer. You can also open this page in Microsoft Edge and print there.{" "}
+          If the print dialog did not open, try Share → Print in Safari on iPhone. On a computer, press Ctrl+P (Windows) or Command+P (Mac) to choose a printer. You can also open this page in Microsoft Edge and print there.{" "}
           {edgePrintUrl ? (
             <a className="underline" href={edgePrintUrl}>
               Open in Microsoft Edge
