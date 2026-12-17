@@ -36,6 +36,27 @@ const request = keys.extend({
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .nullable(),
 });
+export const delivery = keys.extend({
+  action: z.literal("delivery"),
+  kind: z.literal("rental"),
+  revision: z.string().regex(/^[a-f0-9]{64}$/),
+  address: z.union([z.literal(""), z.string().trim().min(8).max(250).regex(/^[^\r\n]+$/)]),
+  time: z.union([z.literal(""), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)]),
+  note: z.string().trim().max(500),
+  approved: z.literal(true),
+}).strict();
+
+export async function saveDelivery(db: DB, session: Session, d: z.infer<typeof delivery>) {
+  if (session.expires <= Date.now()) throw new Review();
+  const result = await db.rpc("save_delivery_preferences", {
+    p_id: d.id, p_email: session.email, p_revision: d.revision,
+    p_address: d.address, p_time: d.time, p_note: d.note,
+  });
+  if (result.error) throw Error("delivery");
+  if (result.data !== true) throw new Review();
+  return details(db, session.email, d);
+}
+
 export const selection = keys.extend({ action: z.literal("details") }).strict();
 export const preview = request.extend({ action: z.literal("review") }).strict();
 export const commit = request
@@ -96,7 +117,7 @@ export async function list(db: DB, email: string) {
       })),
   ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
-async function revision(db: DB, email: string, k: Key) {
+export async function revision(db: DB, email: string, k: Key) {
   const { data, error } = await db.rpc("booking_return_revision", {
     p_kind: k.kind,
     p_id: k.id,
@@ -209,6 +230,7 @@ export async function details(db: DB, email: string, k: Key) {
     if (
       k.kind === "facility" &&
       b.status === "pending" &&
+      !b.deposit_paid_override &&
       Date.parse(b.start_time) > Date.now() &&
       invoice.balanceDue >= 50
     ) {
@@ -244,6 +266,14 @@ export async function details(db: DB, email: string, k: Key) {
     kind: k.kind,
     id: k.id,
     date,
+    delivery: k.kind === "rental" && !closed && date > today() ? {
+      revision: version,
+      currentAddress: String(b.event_address ?? ""),
+      window: String(b.requested_delivery_window || b.delivery_time || ""),
+      address: String(b.requested_new_address ?? ""),
+      time: String(b.requested_new_time ?? ""),
+      note: String(b.customer_arrival_note ?? ""),
+    } : null,
     time: clock ? b.readable_time : b.event_start_time,
     status,
     invoice,

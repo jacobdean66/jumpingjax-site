@@ -15,6 +15,8 @@ import {
   sessionFor,
 } from "@/lib/returning/session";
 import {
+  delivery,
+  saveDelivery,
   list,
   selection,
   preview,
@@ -43,6 +45,8 @@ const input = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }).strict(),
   z.object({ action: z.literal("end") }).strict(),
   pair,
+  selection.extend({ action:z.literal("callDraft"),kind:z.literal("rental") }).strict(),
+  delivery,
   selection,
   preview,
   commit,
@@ -160,6 +164,21 @@ export async function POST(req: NextRequest) {
     }
     if (d.action === "list")
       return privateJson({ bookings: await list(db, session.email) });
+    if (d.action === "callDraft") {
+      const current = await details(db,session.email,d);
+      if (!current.delivery) throw new Review();
+      const draft = await db.from("booking_return_calls").select("delivery_draft")
+        .eq("session_hash",digest("share/"+session.id)).eq("email_digest",digest("address/"+session.email))
+        .eq("booking_kind","rental").eq("booking_id",d.id)
+        .eq("draft_revision",current.delivery.revision).gt("expires",new Date().toISOString()).single();
+      if (draft.error || !draft.data?.delivery_draft) throw new Review();
+      const proposal = delivery.parse({action:"delivery",kind:"rental",id:d.id,approved:true,
+        revision:current.delivery.revision,time:current.delivery.time,address:current.delivery.address,
+        note:current.delivery.note,...draft.data.delivery_draft});
+      return privateJson({...current,delivery:{...current.delivery,
+        time:proposal.time,address:proposal.address,note:proposal.note}});
+    }
+    if (d.action === "delivery") return privateJson(await saveDelivery(db, session, d));
     if (d.action === "details")
       return privateJson(await details(db, session.email, d));
     if (d.action === "review") return privateJson(await review(db, session, d));
