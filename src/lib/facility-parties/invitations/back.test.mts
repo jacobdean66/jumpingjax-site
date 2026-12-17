@@ -116,3 +116,40 @@ test("envelope follows the front, uses a first name and date, and leaves off par
   }
   assert.doesNotMatch(render("simple"), /data-envelope-back=/);
 });
+
+import { printedBackDesign, editableBackDesign } from "./back";
+import { RunSheet } from "../../../components/facility-parties/PrintRun";
+test("the album switch updates all four invitation backs without overwriting custom wording", () => {
+  const snapshot = resolveInvitationSnapshot({ partyTheme: "Birthday" });
+  for (const enabled of [true, false]) {
+    const html = renderToStaticMarkup(
+      jsx(PrintRun, {
+        quantity: 4,
+        children: jsx(RunSheet, {
+          snapshot,
+          childName: "Emma",
+          childAge: "7",
+          dateLabel: "Saturday",
+          timeLabel: "2 pm",
+          guestUrl,
+          album: { id: "test", enabled },
+        }),
+      }),
+    );
+    assert.equal(
+      html.split("Guest list &amp; album").length - 1,
+      enabled ? 4 : 0,
+    );
+    assert.equal(html.split(guestUrl).length - 1, 4);
+    assert.deepEqual(
+      editableBackDesign(printedBackDesign(defaultBack, enabled), enabled),
+      defaultBack,
+    );
+  }
+  const custom = {
+    ...defaultBack,
+    heading: "Celebrate!",
+    message: "Join us for cake!",
+  };
+  assert.deepEqual(printedBackDesign(custom, true), custom);
+});

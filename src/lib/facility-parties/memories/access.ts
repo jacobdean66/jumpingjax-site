@@ -3,6 +3,23 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 export const bucket = "party-memories";
 export const day = 86400000;
+export const releaseDelay = 5 * 60000;
+export const videoDuration = 2 * day;
+export function videoWindow(
+  end: string,
+  firstRelease: string | null,
+  now = Date.now(),
+) {
+  const target = Date.parse(end) + releaseDelay;
+  const start = firstRelease ? Date.parse(firstRelease) : target;
+  const expires = Math.min(start + videoDuration, Date.parse(end) + 30 * day);
+  return {
+    start: new Date(start).toISOString(),
+    expires: firstRelease ? new Date(expires).toISOString() : null,
+    ready: !!firstRelease && now >= target && now >= start && now < expires,
+    seconds: Math.max(0, Math.min(300, Math.floor((expires - now) / 1000))),
+  };
+}
 export function windowFor(end: string, now = Date.now()) {
   const time = Date.parse(end);
   return {

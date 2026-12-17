@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { POST } from "../../../app/api/facility-party/memories/route";
-import { day, emailProof, windowFor } from "./access";
+import { day, emailProof, windowFor, videoWindow } from "./access";
 import { buildHostGuestListUrl } from "../host-guest-list";
 import { sign } from "../reminders/delivery";
 import { household } from "../household-store";
@@ -133,4 +133,18 @@ test("photo access requires an enabled party, email verification and current att
   present = true;
   album.paused = true;
   assert.equal((await send("list")).status, 403);
+});
+
+test("video starts at end plus five minutes or later if awaiting approval, and expires after 48 hours", () => {
+  const end = "2027-06-12T20:00:00Z";
+  const target = Date.parse(end) + 300000;
+  assert.equal(videoWindow(end, null, target).ready, false);
+  for (const start of [target, target + 3600000]) {
+    const at = new Date(start).toISOString();
+    assert.equal(videoWindow(end, at, start - 1).ready, false);
+    assert.equal(videoWindow(end, at, start).ready, true);
+    assert.equal(videoWindow(end, at, start).seconds, 300);
+    assert.equal(videoWindow(end, at, start + 2 * day - 2000).seconds, 2);
+    assert.equal(videoWindow(end, at, start + 2 * day).ready, false);
+  }
 });

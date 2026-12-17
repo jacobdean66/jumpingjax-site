@@ -6,6 +6,9 @@ type Photo = { id: string; approved: boolean; own: boolean; url: string };
 type Album = {
   photos: Photo[];
   videoReady: boolean;
+  videoStart: string;
+  serverTime: number;
+  videoExpires: string | null;
   notify: boolean;
   paused: boolean;
   expires: string;
@@ -135,7 +138,7 @@ export function MemoriesSwitch({
         <p role="status" className="mt-2 text-sm font-bold">
           {paused
             ? "The host has paused sharing."
-            : "Enabled · Uploads close 24 hours after the party. Downloads expire after 30 days."}
+            : "Enabled · The video is scheduled for five minutes after the party and lasts 48 hours. Uploads close after 24 hours. Photos expire after 30 days."}
         </p>
       )}
       {error && <p role="alert">{error}</p>}
@@ -260,6 +263,18 @@ export function PartyMemories({
     const timer = setInterval(load, 90000);
     return () => clearInterval(timer);
   }, [open, enabled, refresh]);
+  useEffect(() => {
+    if (!open || !enabled || !album) return;
+    const boundary = album.videoReady ? album.videoExpires : album.videoStart;
+    if (!boundary) return;
+    const delay = Date.parse(boundary) - album.serverTime;
+    if (!(delay > 0) || delay > 2147483000) return;
+    const timer = setTimeout(() => {
+      if (album.videoReady) watch("");
+      void refresh().catch(() => warn("Refresh to check the video."));
+    }, delay + 250);
+    return () => clearTimeout(timer);
+  }, [open, enabled, album, refresh]);
   async function run(task: () => Promise<void>) {
     wait(true);
     say("");
@@ -416,8 +431,9 @@ export function PartyMemories({
                 {new Date(album.expires).toLocaleDateString("en-US")}
               </p>
               <p>
-                Uploads close 24 hours after the party. The album and video
-                expire after 30 days. Downloads saved to a device remain there.
+                Uploads close 24 hours after the party. Photos expire after 30
+                days. The video lasts 48 hours from release. Saved downloads
+                remain on your device.
               </p>
               {host && (
                 <>
@@ -534,29 +550,40 @@ export function PartyMemories({
                   src={movie}
                 />
               )}
-              {!album.videoReady && (
-                <p>
-                  The highlight video is made automatically from approved photos
-                  after uploads close.
-                </p>
-              )}
+              <p>
+                {album.videoExpires &&
+                Date.parse(album.videoExpires) <= album.serverTime
+                  ? "The video has expired."
+                  : album.videoReady && album.videoExpires
+                    ? "Video available until " +
+                      new Date(album.videoExpires).toLocaleString("en-US")
+                    : Date.parse(album.videoStart) > album.serverTime
+                      ? "Video scheduled for " +
+                        new Date(album.videoStart).toLocaleString("en-US") +
+                        ". Only approved photos are included."
+                      : approved.length
+                        ? "Preparing the video from approved photos…"
+                        : "The video needs at least one approved photo."}
+              </p>
               {!host && (
                 <>
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={album.notify}
-                      disabled={busy}
-                      onChange={(e) => {
-                        const value = e.target.checked;
-                        void run(async () => {
-                          await api("notify", { value });
-                          await refresh();
-                        });
-                      }}
-                    />
-                    Email me once when the video is ready.
-                  </label>
+                  {!album.videoReady && !album.videoExpires && (
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={album.notify}
+                        disabled={busy}
+                        onChange={(e) => {
+                          const value = e.target.checked;
+                          void run(async () => {
+                            await api("notify", { value });
+                            await refresh();
+                          });
+                        }}
+                      />
+                      Email me once when the video is ready.
+                    </label>
+                  )}
                   <button
                     className={secondary}
                     disabled={busy}

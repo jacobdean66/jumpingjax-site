@@ -7,6 +7,8 @@ import {
   type ComponentProps,
   type ReactNode,
 } from "react";
+import { useAlbumWording, type AlbumSetting } from "./useAlbumWording";
+import { printedBackDesign } from "@/lib/facility-parties/invitations/back";
 import { PrintHelp } from "./PrintHelp";
 import {
   centered,
@@ -137,8 +139,13 @@ export function PrintControls({
 
 export function RunSheet({
   guestUrl,
+  album,
   ...props
-}: ComponentProps<typeof InvitationSheet> & { guestUrl: string }) {
+}: ComponentProps<typeof InvitationSheet> & {
+  guestUrl: string;
+  album?: AlbumSetting;
+}) {
+  const enabled = useAlbumWording(album);
   const { count, duplex, settings } = useContext(Run)!;
   const image = useMemo(() => encodeInvitationQr(guestUrl, true), [guestUrl]);
   const sheets = Math.ceil(Number(count) / 4);
@@ -147,6 +154,10 @@ export function RunSheet({
   return (
     <InvitationSheet
       {...props}
+      snapshot={{
+        ...props.snapshot,
+        backDesign: printedBackDesign(props.snapshot.backDesign, enabled),
+      }}
       sheets={settings.test ? 1 : sheets}
       adjustment={settings}
       back={duplex ? { guestUrl, image } : undefined}

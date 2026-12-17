@@ -1,3 +1,4 @@
+import { albumPrintSetting } from "@/lib/facility-parties/memories/print-setting";
 import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
 import {sheetSize} from "@/lib/facility-parties/invitations/print-size";
 import { QualityGate } from "@/components/facility-parties/QualityGate";
@@ -30,6 +31,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
   const {portrait,trimWidth,trimHeight}=sheetSize(view.snapshot,paperSize);
   const size = sheetSize(view.snapshot, paperSize);
   const backPreview = {
+    album: await albumPrintSetting(view.bookingId),
     party: envelopeParty(view.snapshot, view),
     guestUrl: printedPartyUrl(view.bookingId, view.childName),
     ratio: size.cardWidth / size.cardHeight,
@@ -93,7 +95,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
         {view.snapshot.confirmedTheme ? " White backgrounds save ink while keeping your character picture and RSVP QR code." : ""}
       </p>
 </QualityGate>
-      <RunSheet guestUrl={backPreview.guestUrl}
+      <RunSheet album={backPreview.album} guestUrl={backPreview.guestUrl}
         snapshot={view.snapshot}
         childName={view.childName}
         childAge={view.childAge}

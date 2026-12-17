@@ -28,3 +28,41 @@ export const defaultBack: BackDesign = {
   message: "RSVP, view the guest list and see who’s checked in!",
   color: "Auto",
 };
+
+const albumHeading = "Guest list & album";
+const albumMessage =
+  "See who’s checked in, share photos and watch the party video!";
+export function printedBackDesign(
+  design: BackDesign = defaultBack,
+  enabled = false,
+): BackDesign {
+  return {
+    ...design,
+    heading:
+      enabled && design.heading === defaultBack.heading
+        ? albumHeading
+        : design.heading,
+    message:
+      enabled && design.message === defaultBack.message
+        ? albumMessage
+        : design.message,
+  };
+}
+
+// Store defaults without baking the current switch setting into a saved design.
+export function editableBackDesign(
+  design: BackDesign,
+  enabled: boolean,
+): BackDesign {
+  return {
+    ...design,
+    heading:
+      enabled && design.heading === albumHeading
+        ? defaultBack.heading
+        : design.heading,
+    message:
+      enabled && design.message === albumMessage
+        ? defaultBack.message
+        : design.message,
+  };
+}

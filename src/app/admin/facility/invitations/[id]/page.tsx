@@ -1,3 +1,4 @@
+import { albumPrintSetting } from "@/lib/facility-parties/memories/print-setting";
 import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
 import {sheetSize} from "@/lib/facility-parties/invitations/print-size";
 import Link from "next/link";
@@ -62,6 +63,7 @@ export default async function AdminFacilityInvitationPage({
   );
   const size = sheetSize(view.snapshot, "letter");
   const backPreview = {
+    album: await albumPrintSetting(view.bookingId),
     party: envelopeParty(view.snapshot, view),
     guestUrl: printedPartyUrl(view.bookingId, view.childName),
     ratio: size.cardWidth / size.cardHeight,
@@ -132,7 +134,7 @@ export default async function AdminFacilityInvitationPage({
       </div>
       <div className="mt-6 max-w-4xl print:mt-0 print:max-w-none">
         {sheet ? (
-          <RunSheet guestUrl={backPreview.guestUrl}
+          <RunSheet album={backPreview.album} guestUrl={backPreview.guestUrl}
             snapshot={view.snapshot}
             childName={view.childName}
             childAge={view.childAge}

@@ -17,6 +17,7 @@ import {
   photoAccess,
   bucket,
   windowFor,
+  videoWindow,
 } from "@/lib/facility-parties/memories/access";
 
 const input = z
@@ -97,7 +98,7 @@ export async function POST(req: Request) {
       return privateJson({ enabled: value });
     }
     const { data: album, error: readError } = await albums()
-      .select("enabled,paused,revision,video,dirty")
+      .select("enabled,paused,revision,video,dirty,video_available_at")
       .eq("booking_id", id)
       .maybeSingle();
     if (readError) throw readError;
@@ -304,13 +305,18 @@ export async function POST(req: Request) {
       await store.remove([id + "/" + photo + ".jpg"]);
       return privateJson({ ok: true });
     }
+    const video = videoWindow(party.end_time, album.video_available_at);
     const videoReady =
-      !album.dirty && !!album.video && album.video === album.revision;
+      video.ready &&
+      video.seconds > 0 &&
+      !album.dirty &&
+      !!album.video &&
+      album.video === album.revision;
     if (action === "movie" && videoReady) {
       const path = id + "/" + album.video + ".mp4";
       const signed = await store.createSignedUrl(
         path,
-        300,
+        video.seconds,
         value ? { download: "Jumping-Jax-Memories.mp4" } : undefined,
       );
       if (!signed.data) throw Error();
@@ -336,6 +342,9 @@ export async function POST(req: Request) {
       upload: window.upload && !album.paused,
       expires: window.expires,
       videoReady,
+      videoStart: video.start,
+      serverTime: Date.now(),
+      videoExpires: video.expires,
       notify: member?.notify === true,
       photos: visible.map((p) => ({
         id: p.id,

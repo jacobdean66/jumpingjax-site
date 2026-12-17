@@ -4,14 +4,18 @@ import type { EnvelopeParty } from "@/lib/facility-parties/invitations/envelope"
 import { createPortal } from "react-dom";
 import {
   backSchema,
+  printedBackDesign,
+  editableBackDesign,
   backColors,
   defaultBack,
   type BackDesign,
 } from "@/lib/facility-parties/invitations/back";
+import { useAlbumWording, type AlbumSetting } from "./useAlbumWording";
 import { InvitationBack } from "./InvitationBack";
 import { encodeInvitationQr } from "./InvitationQrSource";
 
 export type BackPreview = {
+  album?: AlbumSetting;
   guestUrl: string;
   ratio: number;
   party?: EnvelopeParty;
@@ -20,6 +24,7 @@ export type BackPreview = {
 type Props = BackPreview & { onApply?: (value: BackDesign) => void };
 
 export function BackDialog(props: Props) {
+  const enabled = useAlbumWording(props.album);
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -36,7 +41,12 @@ export function BackDialog(props: Props) {
       </button>
       {open &&
         createPortal(
-          <BackPanel {...props} close={() => setOpen(false)} />,
+          <BackPanel
+            {...props}
+            design={printedBackDesign(props.design, enabled)}
+            albumEnabled={enabled}
+            close={() => setOpen(false)}
+          />,
           document.body,
         )}
     </>
@@ -47,10 +57,11 @@ function BackPanel({
   guestUrl,
   ratio,
   design = defaultBack,
+  albumEnabled,
   party,
   onApply,
   close,
-}: Props & { close: () => void }) {
+}: Props & { albumEnabled: boolean; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(design);
   const image = useMemo(() => encodeInvitationQr(guestUrl, true), [guestUrl]);
@@ -161,7 +172,9 @@ function BackPanel({
             <button
               type="button"
               className="min-h-11 text-sky-800"
-              onClick={() => setDraft(defaultBack)}
+              onClick={() =>
+                setDraft(printedBackDesign(defaultBack, albumEnabled))
+              }
             >
               Reset to default
             </button>
@@ -170,7 +183,7 @@ function BackPanel({
               disabled={!result.success}
               onClick={() => {
                 if (result.success) {
-                  onApply(result.data);
+                  onApply(editableBackDesign(result.data, albumEnabled));
                   close();
                 }
               }}
