@@ -117,7 +117,7 @@ export async function list(db: DB, email: string) {
       })),
   ].sort((a, b) => String(b.date).localeCompare(String(a.date)));
 }
-async function revision(db: DB, email: string, k: Key) {
+export async function revision(db: DB, email: string, k: Key) {
   const { data, error } = await db.rpc("booking_return_revision", {
     p_kind: k.kind,
     p_id: k.id,

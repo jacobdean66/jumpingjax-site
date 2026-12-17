@@ -30,3 +30,25 @@ test("only unpaid future pending parties with valid numbers get the fixed deposi
     assert.equal(depositDraft({...party, paymentEntries:[{status} as never]}), null);
   }
 });
+
+import { generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { verifyCall } from "./calls.ts";
+
+test("assistance grants cannot apply a booking, substitute a recipient or supply a link", () => {
+  const keys = generateKeyPairSync("ed25519");
+  const key = keys.publicKey.export({type:"spki",format:"pem"}).toString();
+  function check(fields: object, now = 10000) {
+    const payload = JSON.stringify({tenant:"jumping-jax",tool:"booking.return.assist.v1",
+      call:"c".repeat(64),nonce:randomUUID(),expires:20000,...fields});
+    return verifyCall({payload,signature:sign(null,Buffer.from(payload),keys.privateKey).toString("base64url")},now,key);
+  }
+  const draft = {action:"draft",revision:"a".repeat(64),patch:{time:"09:45"}};
+  const text = {action:"text",consent:true,language:"en",offer:"b".repeat(64)};
+  assert.equal(check(draft).action,"draft");
+  assert.equal(check(text).action,"text");
+  assert.throws(()=>check(text,21000));
+  for (const bad of [{...text,consent:false},{...text,phone:"8645550100"},{...text,url:"https://example.invalid"},
+    {...draft,action:"apply"},{...draft,patch:{total:0}},{...draft,patch:{time:"25:30"}},{...draft,patch:{note:"",address:"123 Test Street"}}]) {
+    assert.throws(()=>check(bad));
+  }
+});
