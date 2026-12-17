@@ -9,8 +9,8 @@ test("The print inspector uses each paper's card dimensions and includes bleed o
   const letter = sheetSize(generic, "letter");
   assert.equal(letter.trimWidth, 5.5);
   assert.equal(letter.trimHeight, 4.25);
-  assert.equal(letter.cardWidth, 5.625);
-  assert.equal(letter.cardHeight, 4.375);
+  assert.equal(letter.cardWidth, 5.5625);
+  assert.equal(letter.cardHeight, 4.3125);
   const custom = {
     ...generic,
     studio: starter(),
@@ -29,7 +29,7 @@ test("The print inspector uses each paper's card dimensions and includes bleed o
     const size = sheetSize(custom, paper);
     assert.deepEqual(
       [size.cardWidth, size.cardHeight],
-      paper === "letter" ? [5.25, 4] : [6, 4],
+      paper === "letter" ? [5.1875, 3.9375] : [6, 4],
     );
     assert.ok(2 * size.cardWidth <= size.pageWidth - 2 * size.safeMargin);
     assert.ok(2 * size.cardHeight <= size.pageHeight - 2 * size.safeMargin);

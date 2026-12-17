@@ -16,7 +16,9 @@ import {
   AdminShell,
 } from "@/app/admin/_components";
 import { PrintButton } from "@/app/admin/PrintButton";
-import { InvitationSheet } from "@/components/facility-parties/InvitationSheet";
+import "@fontsource/fredoka/latin-700.css";
+import { PrintRun, PrintControls, RunSheet } from "@/components/facility-parties/PrintRun";
+import { printedPartyUrl } from "@/lib/facility-parties/printed-party";
 import { PartyInvitationCard } from "@/components/facility-parties/PartyInvitationCard";
 import { InvitationAgentLink } from "@/components/facility-parties/InvitationAgentLink";
 import { verifyAdminAccess } from "@/lib/admin/session";
@@ -219,19 +221,22 @@ export default async function FacilityInvitationsPage({
   if (needsNewPicture || invitationNeedsArtworkConfirmation(agentResult.snapshot)) return <AdminShell>{editor}{menu}</AdminShell>;
 
   return (
+    <PrintRun quantity={invitationQuantity}>
     <AdminShell>
       {editor}
       <section id="saved-invitation" className="invite-actions scroll-mt-20 mx-auto mt-5 max-w-3xl print:hidden">
         <h2 className="mb-3 text-lg font-bold text-slate-950">Saved invitation</h2>
 <QualityGate key={revision+layout} paper={layout==="single"?undefined:"letter"} id={data.id} revision={revision} original={original} card={{snapshot:storedSnapshot,...display,qrUrl,waiverUrl}}>
         <div className="invite-print-row grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <PrintButton
+          <PrintControls enabled={layout === "sheet"}>
+          <PrintButton choosePrinter
             label="Print invitations"
             invitation={{
               sourceText: clean(data.party_theme),
               bookingId: data.id,
             }}
           />
+          </PrintControls>
           <InvitationAgentLink
             href={singleHref}
             aria-current={layout==="single"?"page":undefined}
@@ -354,7 +359,7 @@ export default async function FacilityInvitationsPage({
             qrUrl={qrUrl}
           />
         ) : (
-          <InvitationSheet
+          <RunSheet guestUrl={printedPartyUrl(data.id, display.childName)}
             snapshot={storedSnapshot}
             {...display}
             waiverUrl={waiverUrl}
@@ -365,5 +370,6 @@ export default async function FacilityInvitationsPage({
       </section>
       {menu}
     </AdminShell>
+    </PrintRun>
   );
 }

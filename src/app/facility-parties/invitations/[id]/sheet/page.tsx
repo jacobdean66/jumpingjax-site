@@ -3,7 +3,9 @@ import { QualityGate } from "@/components/facility-parties/QualityGate";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 
-import { InvitationSheet } from "@/components/facility-parties/InvitationSheet";
+import "@fontsource/fredoka/latin-700.css";
+import { PrintRun, PrintControls, RunSheet } from "@/components/facility-parties/PrintRun";
+import { printedPartyUrl } from "@/lib/facility-parties/printed-party";
 import { InvitationDownloadButton } from "@/components/facility-parties/InvitationDownloadButton";
 import { PrintButton } from "@/app/admin/PrintButton";
 import { loadFacilityInvitationView } from "@/lib/facility-parties/invitations/load-invitation";
@@ -37,6 +39,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
   });
 
   return (
+    <PrintRun quantity={view.invitationQuantity}>
     <main className="min-h-screen bg-white px-4 py-6 text-slate-950">
 <QualityGate key={paperSize} paper={paperSize} card={view} id={view.bookingId} blocked={view.releaseErrors}>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
@@ -64,7 +67,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
             Exact 4 × 6 on Legal
           </Link>
           <InvitationDownloadButton bookingId={view.bookingId} label="Download invitations now" className="rounded-full bg-sky-600 px-4 py-2 text-sm font-black text-white hover:bg-sky-700 disabled:opacity-60" />
-          <PrintButton
+          <PrintControls><PrintButton
             label={`Choose printer & print ${portrait ? "portrait" : "landscape"}`}
             choosePrinter
             orientation={portrait ? "portrait" : "landscape"}
@@ -74,7 +77,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
               alternatesUsed: agentResult.snapshot.alternatesUsed,
               bookingId: view.bookingId,
             }}
-          />
+          /></PrintControls>
         </div>
       </div>
       <p className="mb-4 text-sm font-bold text-slate-600 print:hidden">
@@ -82,7 +85,7 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
         {view.snapshot.confirmedTheme ? " White backgrounds save ink while keeping your character picture and RSVP QR code." : ""}
       </p>
 </QualityGate>
-      <InvitationSheet
+      <RunSheet guestUrl={printedPartyUrl(view.bookingId, view.childName)}
         snapshot={view.snapshot}
         childName={view.childName}
         childAge={view.childAge}
@@ -95,5 +98,6 @@ export default async function FacilityInvitationSheetPage({ params, searchParams
         paperSize={paperSize}
       />
     </main>
+    </PrintRun>
   );
 }

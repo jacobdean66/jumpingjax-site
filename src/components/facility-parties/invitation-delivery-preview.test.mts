@@ -214,8 +214,8 @@ test("exact 4x6 mode stays available on Legal landscape paper", () => {
   assert.match(html, /data-print-layout="legal-landscape-exact-4x6"/);
   assert.match(html, /data-invitation-format="6x4-landscape"/);
   assert.match(html, /size: 14in 8\.5in/);
-  assert.match(html, /width: 12in !important/);
-  assert.match(html, /height: 8in !important/);
+  assert.match(html, /width: 12\.125in !important/);
+  assert.match(html, /height: 8\.125in !important/);
 });
 
 test("princess sheets use the royal portrait design and fill all of Letter paper", () => {

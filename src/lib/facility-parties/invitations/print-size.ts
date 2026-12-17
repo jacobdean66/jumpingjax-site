@@ -18,18 +18,18 @@ export function sheetSize(snapshot: InvitationSnapshot, paperSize: Paper) {
     snapshot.approvedPrint || snapshot.confirmedTheme
       ? 0.25
       : INVITATION_AGENT_STANDARD.printSafeMarginInches;
-  const canvasWidth = legal && !portrait ? 12 : pageWidth - safeMargin * 2;
-  const canvasHeight = legal && !portrait ? 8 : pageHeight - safeMargin * 2;
+  const gap = 0.125;
+  const canvasWidth = legal && !portrait ? 12 + gap : pageWidth - safeMargin * 2;
+  const canvasHeight = legal && !portrait ? 8 + gap : pageHeight - safeMargin * 2;
   const bleed =
     snapshot.approvedPrint || snapshot.confirmedTheme || legal ? 0 : 0.125;
 
   const width = (canvasWidth + bleed * 2) / 2;
   const height = (canvasHeight + bleed * 2) / 2;
-  const cardWidth = snapshot.approvedPrint ? width * (1 - 0.024305556) : width;
-  const cardHeight = snapshot.approvedPrint
-    ? height * (1 - 0.018518519)
-    : height;
+  const cardWidth = width - gap / 2;
+  const cardHeight = height - gap / 2;
   return {
+    gap,
     legal,
     portrait,
     pageWidth,
@@ -40,7 +40,7 @@ export function sheetSize(snapshot: InvitationSnapshot, paperSize: Paper) {
     bleed,
     cardWidth,
     cardHeight,
-    trimWidth: cardWidth - bleed,
-    trimHeight: cardHeight - bleed,
+    trimWidth: legal && !portrait ? 6 : canvasWidth / 2,
+    trimHeight: legal && !portrait ? 4 : canvasHeight / 2,
   };
 }

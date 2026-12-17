@@ -9,7 +9,9 @@ import {
   AdminShell,
 } from "@/app/admin/_components";
 import { PartyInvitationCard } from "@/components/facility-parties/PartyInvitationCard";
-import { InvitationSheet } from "@/components/facility-parties/InvitationSheet";
+import "@fontsource/fredoka/latin-700.css";
+import { PrintRun, PrintControls, RunSheet } from "@/components/facility-parties/PrintRun";
+import { printedPartyUrl } from "@/lib/facility-parties/printed-party";
 import { InvitationAgentLink } from "@/components/facility-parties/InvitationAgentLink";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import {
@@ -69,6 +71,7 @@ export default async function AdminFacilityInvitationPage({
   });
 
   return (
+    <PrintRun quantity={view.invitationQuantity}>
     <AdminShell>
       <AdminHeader
         eyebrow="Facility Admin"
@@ -77,7 +80,8 @@ export default async function AdminFacilityInvitationPage({
       <AdminNav token={token} role={auth.role} active="facility" />
       <div className="mt-5 flex flex-wrap gap-2 print:hidden">
         {editDetails}
-        <PrintButton
+        <PrintControls enabled={sheet}>
+          <PrintButton choosePrinter
           label={sheet ? "Print 4-per-page sheet" : "Print invitation"}
           invitation={{
             sourceText: agentResult.snapshot.sourceText,
@@ -86,6 +90,7 @@ export default async function AdminFacilityInvitationPage({
             bookingId: view.bookingId,
           }}
         />
+          </PrintControls>
         <InvitationAgentLink
           href={`/admin/facility/invitations/${view.bookingId}${sheet ? "" : "?sheet=1"}`}
           invitationAction={sheet ? "view-single" : "view-sheet"}
@@ -116,9 +121,9 @@ export default async function AdminFacilityInvitationPage({
           Guest 4-per-page
         </InvitationAgentLink>
       </div>
-      <div className="mt-6 max-w-4xl">
+      <div className="mt-6 max-w-4xl print:mt-0 print:max-w-none">
         {sheet ? (
-          <InvitationSheet
+          <RunSheet guestUrl={printedPartyUrl(view.bookingId, view.childName)}
             snapshot={view.snapshot}
             childName={view.childName}
             childAge={view.childAge}
@@ -145,5 +150,6 @@ export default async function AdminFacilityInvitationPage({
         )}
       </div>
     </AdminShell>
+    </PrintRun>
   );
 }

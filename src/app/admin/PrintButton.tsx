@@ -31,7 +31,8 @@ export function PrintButton({
       onClick={() => {
         if (invitation?.bookingId) {
           const codes = Array.from(document.querySelectorAll<HTMLImageElement>('img[data-invitation-qr="true"]'));
-          if (!codes.length || codes.some(code => !code.complete || code.naturalWidth === 0)) {
+          const backs = Array.from(document.querySelectorAll<HTMLImageElement>('img[data-guest-qr="true"]'));
+          if (!codes.length || [...codes, ...backs].some(code => !code.complete || code.naturalWidth === 0)) {
             setQrError(true);
             return;
           }
