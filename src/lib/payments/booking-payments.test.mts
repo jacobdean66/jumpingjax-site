@@ -4,6 +4,7 @@ import test from "node:test";
 
 import {
   FACILITY_DEPOSIT_CENTS,
+  facilityDepositStatus,
   dollarsToCents,
   mergeFacilityAgreementPayments,
   mergeFacilityPaymentEntries,
@@ -181,4 +182,18 @@ test("payment hardening migration is additive and keeps the ledger private", () 
   assert.match(sql, /enable row level security/i);
   assert.match(sql, /revoke all on public\.booking_payment_entries from anon, authenticated/i);
   assert.doesNotMatch(sql, /card_number|card_last_four|cvv|password|secret/i);
+});
+
+test("staff can correct a deposit either way and restore payment history without changing totals", () => {
+  const posted = [{ amountCents: FACILITY_DEPOSIT_CENTS, status: "posted" as const }];
+  const review = [{ ...posted[0], status: "needs_review" as const }];
+  for (const entries of [[], posted, review]) {
+    const total = sumBookingPaymentCents(entries);
+    assert.equal(facilityDepositStatus(entries, true), "paid");
+    assert.equal(facilityDepositStatus(entries, false), "unrecorded");
+    assert.equal(sumBookingPaymentCents(entries), total);
+  }
+  assert.equal(facilityDepositStatus([], null), "unrecorded");
+  assert.equal(facilityDepositStatus(posted, null), "paid");
+  assert.equal(facilityDepositStatus(review, null), "review");
 });
