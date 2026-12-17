@@ -95,7 +95,7 @@ export async function loadAdminTaskAutomation(input?: {
       });
     }
 
-    if (facilityDepositStatus(booking.paymentEntries) !== "paid") {
+    if (facilityDepositStatus(booking.paymentEntries, booking.depositPaidOverride) !== "paid") {
       tasks.push({
         category: "Missing payment/deposit",
         priority: "Normal",
