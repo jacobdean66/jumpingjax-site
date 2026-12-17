@@ -3,6 +3,7 @@ import { RentalSetupPhoto } from "./RentalSetupPhoto";
 import { RentalAgreementCheckout, type CheckoutAgreement } from "./RentalAgreementCheckout";
 
 import Link from "next/link";
+import { foamMinutes } from "@/lib/rentals/foam-schedule";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { rentalReservedDates } from "@/lib/rentals/rental-period";
 import { queryRentalUnavailableYmds } from "@/lib/supabase/booking-queries";
@@ -360,7 +361,7 @@ export function RentalBookingPanel({
   );
   const [customer, setCustomer] = useState<CustomerFields>(emptyCustomer);
   const [deliveryTime, setDeliveryTime] = useState("");
-  const [eventStartTime, setEventStartTime] = useState("");
+  const [requestedStartTime, setEventStartTime] = useState("");
 
   const rentalCartItems = useBookingStore((s) => isolatedDraft ? emptyDraftCart : s.rentalCartItems);
   const removeRentalFromCart = useBookingStore((s) => s.removeRentalFromCart);
@@ -580,6 +581,29 @@ export function RentalBookingPanel({
     ? duration?.label ?? null
     : foamDuration?.label ?? null;
 
+  const machines = selectedRentalItems.reduce((sum,item) =>
+    sum + (isFoamPartyRentalItem(item.rental_item) ? item.quantity ?? 1 : 0), 0);
+  const minutes = foamMinutes(effectiveFoamDurationLabel);
+  const [refreshSlots, refresh] = useState(0);
+  const slotKey = hasFoamParty && selectedYmd && minutes ? selectedYmd + "/" + minutes + "/" + machines + "/" + refreshSlots : null;
+  const [calendar, setCalendar] = useState<{key:string; slots:{time:string;available:boolean}[] | null}>();
+  useEffect(() => {
+    if (!slotKey) return;
+    const controller = new AbortController();
+    fetch("/api/unavailable-dates?foam_minutes=" + minutes + "&units=" + machines + "&date=" + selectedYmd,
+      {cache:"no-store",signal:controller.signal})
+      .then(async response => {
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (data.date !== selectedYmd || data.minutes !== minutes || !Array.isArray(data.slots) || data.slots.length !== 25) throw Error();
+        if (!controller.signal.aborted) setCalendar({key:slotKey,slots:data.slots});
+      }).catch(() => { if (!controller.signal.aborted) setCalendar({key:slotKey,slots:null}); });
+    return () => controller.abort();
+  }, [slotKey, minutes, selectedYmd, machines]);
+  const slots = calendar?.key === slotKey ? calendar?.slots : undefined;
+  const starts = new Set(slots?.filter(row => row.available === true).map(row => row.time));
+  const eventStartTime = hasFoamParty && !starts.has(requestedStartTime) ? "" : requestedStartTime;
+
   const selectionValid = useMemo(() => {
     if (!selectedYmd || !duration) return false;
     if (selectedRentalItems.some(i => (i.quantity ?? 1) > (clientFetch.status === "ok" ? clientFetch.stock[i.rental_item]?.capacity ?? 1 : 1))) return false;
@@ -685,6 +709,7 @@ export function RentalBookingPanel({
 
   const reserveReason = !selectionValid
     ? "Complete a valid rental date first."
+      : hasFoamParty && !eventStartTime ? "Choose an available foam party start time."
       : selectedRentalItems.length === 0
         ? "Add at least one rental to your request."
         : subtotal == null || totalAmount == null
@@ -806,6 +831,7 @@ export function RentalBookingPanel({
             ? (data as { error: string }).error
             : `Request failed (${res.status})`;
         if (data && typeof data === "object" && "agreementRefreshRequired" in data) { setAgreement(null); setAgreementRefresh(n => n + 1); }
+        if (hasFoamParty && res.status === 409) refresh(n => n + 1);
         setSubmitError(apiError);
         document
           .getElementById("book-rental")
@@ -842,7 +868,7 @@ export function RentalBookingPanel({
         if (signLater && data && typeof data === "object" && "agreementEmailSent" in data && !("signedAgreementPath" in data && data.signedAgreementPath)) setSigningEmailSent(data.agreementEmailSent === true);
         if (!isolatedDraft) writePersistedSubmitSuccess(id, slug);
         setSuccessId(id);
-        if (selectedYmd && duration) {
+        if (selectedYmd && duration && !hasFoamParty) {
           setOptimisticBlockedYmds((prev) => {
             const next = new Set(prev);
             for (const d of enumerateRange(selectedYmd, duration.spanDays)) {
@@ -1008,7 +1034,7 @@ export function RentalBookingPanel({
                         <span className="block truncate text-sm font-semibold text-white">
                           {item.rental_name}
                         </span>
-                        {stock && stock.capacity > 1 && <label className="block text-sm text-cyan-100">
+                        {stock && !isFoamPartyRentalItem(item.rental_item) && stock.capacity > 1 && <label className="block text-sm text-cyan-100">
                           Quantity <select className="rounded bg-slate-800 p-2" value={item.quantity ?? 1}
                             onChange={event => {
                               const quantity = Number(event.target.value);
@@ -1077,6 +1103,7 @@ export function RentalBookingPanel({
                       value={selectedYmd}
                       onChange={(ymd) => {
                         setClickedBlockedYmd(null);
+                        if (hasFoamParty) setEventStartTime("");
                         setSelectedYmd(ymd);
                       }}
                       blocked={blockedSet}
@@ -1124,7 +1151,7 @@ export function RentalBookingPanel({
                       <DurationSelector
                         options={durationOptions}
                         value={selectedDurationId}
-                        onChange={setDurationId}
+                        onChange={id => { if (isFoamOnlyCart) setEventStartTime(""); setDurationId(id); }}
                       />
                     ) : (
                       <div className="space-y-3 rounded-2xl border border-cyan-300/40 bg-cyan-400/10 px-4 py-4 text-sm text-cyan-50">
@@ -1145,13 +1172,33 @@ export function RentalBookingPanel({
                         <DurationSelector
                           options={foamDurationOptions}
                           value={selectedFoamDurationId}
-                          onChange={setFoamDurationId}
+                          onChange={id => { setEventStartTime(""); setFoamDurationId(id); }}
                         />
                       </div>
                     )}
                   </div>
                 </div>
               </details>
+
+              {hasFoamParty && (
+                <div className="rounded-2xl border border-cyan-300/35 p-4">
+                  <label htmlFor="foam-start" className="font-bold text-cyan-100">Foam party start time</label>
+                  <select id="foam-start" name="eventStartTime" required value={eventStartTime}
+                    className="mt-2 w-full rounded-xl bg-[#071326] p-3 text-white"
+                    disabled={!starts.size} onChange={e => setEventStartTime(e.target.value)}>
+                    <option value="">{!slotKey ? "Choose a date and duration" : slots === undefined ? "Checking times…" :
+                      slots === null ? "Unable to check times" : !starts.size ? "No times available" : "Select a start time"}</option>
+                    {PARTY_START_TIMES.filter(([time]) => starts.has(time)).map(([time,label]) =>
+                      <option key={time} value={time}>{label}</option>)}
+                  </select>
+                  <p role="status" className="mt-2 text-sm text-slate-200">
+                    {
+                      slots === null ? <button type="button" className="underline" onClick={() => refresh(n => n+1)}>Try checking times again</button> :
+                      slots && !starts.size ? "Try another date or a shorter party." :
+                      "Times reflect your full foam order. Delivery is scheduled separately."}
+                  </p>
+                </div>
+              )}
 
               <div className="rounded-2xl border border-cyan-300/35 bg-white/[0.04] p-4 sm:p-6">
                 <p className="text-xs font-black uppercase tracking-wide text-cyan-200" aria-live="polite">Step {step} of 4</p>
@@ -1183,6 +1230,7 @@ export function RentalBookingPanel({
                 </div>
                 <CustomerForm step={step} errors={fieldErrors} value={customer} onChange={setCustomer} />
                 <div className={step === 3 ? "mt-5" : "hidden"}>
+                  {!hasFoamParty && (
                   <label className="mb-5 block">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                       Official party start time
@@ -1211,6 +1259,7 @@ export function RentalBookingPanel({
                       details.
                     </p>
                   </label>
+                  )}
                   <label className="block">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                       Requested delivery window
