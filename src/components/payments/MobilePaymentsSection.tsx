@@ -4,14 +4,14 @@ import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { formatCents } from "@/lib/payments/booking-payments";
 import { MobilePaymentForm } from "./MobilePaymentForm";
 
-type Entry = { id: string; booking_kind: "facility" | "rental"; booking_id: string; status: string };
-type Receipt = { id: string; processor_reference: string; payer_name: string; paid_at: string; amount_cents: number; processing_fee_cents: number; entry: Entry | null };
+type Entry = { payment_purpose: string; id: string; booking_kind: "facility" | "rental"; booking_id: string; status: string };
+type Receipt = { payment_purpose: string | null; id: string; processor_reference: string; payer_name: string; paid_at: string; amount_cents: number; processing_fee_cents: number; entry: Entry | null };
 type Booking = { id: string | number; customer_name: string; start_time?: string; event_date?: string };
 
 export async function MobilePaymentsSection({ page = 0, recentPage = 0 }: { page?: number; recentPage?: number }) {
   const db = createServiceRoleClient();
   const { data, error } = await db.from("mobile_payment_receipts")
-    .select("id,processor_reference,payer_name,paid_at,amount_cents,processing_fee_cents,entry:booking_payment_entries(id,booking_kind,booking_id,status)")
+    .select("id,processor_reference,payer_name,paid_at,amount_cents,processing_fee_cents,payment_purpose,entry:booking_payment_entries(payment_purpose,id,booking_kind,booking_id,status)")
     .order("paid_at", { ascending: false }).order("id").range(page * 50, page * 50 + 50);
   const receipts = (data ?? []) as unknown as Receipt[];
   const bookings = new Map<string, { name: string; href: string }>();
@@ -34,11 +34,12 @@ export async function MobilePaymentsSection({ page = 0, recentPage = 0 }: { page
       <MobilePaymentForm />
       {receipts.length ? <div className="mt-4 divide-y divide-slate-200">{receipts.slice(0, 50).map(receipt => {
         const entry = receipt.entry;
+        const purpose = entry?.payment_purpose ?? receipt.payment_purpose ?? (receipt.amount_cents === 5000 ? "deposit" : null);
         const booking = entry ? bookings.get(`${entry.booking_kind}:${entry.booking_id}`) : null;
         return <article key={receipt.id} className="py-4">
           <div className="flex flex-wrap justify-between gap-2"><strong>{receipt.payer_name}</strong><strong>{formatCents(receipt.amount_cents + receipt.processing_fee_cents)} charged</strong></div>
           <p className="mt-1 break-words text-sm text-slate-600">{new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: "America/New_York" }).format(new Date(receipt.paid_at))} ET · Transaction {receipt.processor_reference}</p>
-          <p className="mt-1 text-sm">{formatCents(receipt.amount_cents)} before fee · {formatCents(receipt.processing_fee_cents)} card fee</p>
+          <p className="mt-1 text-sm">{formatCents(receipt.amount_cents)} before fee · {formatCents(receipt.processing_fee_cents)} card fee{purpose ? ` · ${purpose}` : ""}</p>
           {entry ? <p className="mt-1 text-sm">{booking ? <Link className="font-bold text-blue-800 underline" href={booking.href}>{booking.name} · {entry.booking_kind === "facility" ? "Facility party" : "Rental"}</Link> : `Booking ${entry.booking_id}`} · {entry.status === "posted" ? "Included in booking payments" : `${entry.status} — not credited`}</p> : <p className="mt-1 text-sm text-slate-500">No booking linked. To apply it to a booking later, record the same transaction number on that booking.</p>}
         </article>;
       })}</div> : <p className="mt-5 text-sm text-slate-600">No mobile payments have been recorded{page ? " on this page" : " yet"}.</p>}

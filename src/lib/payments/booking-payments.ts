@@ -70,10 +70,30 @@ export function sumBookingPaymentCents(
   return entries.reduce((sum, entry) => sum + (!entry.status || entry.status === "posted" ? entry.amountCents : 0), 0);
 }
 
-export function facilityDepositStatus(entries: readonly Pick<BookingPaymentEntry, "amountCents" | "status">[], override?: boolean | null): "paid" | "unrecorded" | "review" {
+export function swipePurpose(cents: number | null, note = "") {
+  const explicit = note.match(/\bpurpose:\s*(payment|balance|deposit)\b/i);
+  if (explicit) return explicit[1].toLowerCase();
+  if (/\b(balance|final|paid in full|full payment)\b/i.test(note)) return "balance";
+  if (/\b(not (?:a )?deposit|non[- ]?deposit|no deposit|tip|add[- ]?on|partial payment|regular payment|general payment|other)\b/i.test(note)) return "payment";
+  if (/\bdeposit\b/i.test(note)) return "deposit";
+  if (/\bfee\b|(?:^|\|)\s*payment\s*(?:$|\|)/i.test(note)) return "payment";
+  return cents === FACILITY_DEPOSIT_CENTS ? "deposit" : "payment";
+}
+
+export function swipeReviewLabel(row: { amount_cents: number; reference: string | null; review_note: string | null }) {
+  const withFee = row.amount_cents === FACILITY_DEPOSIT_CENTS + processingFeeCents(FACILITY_DEPOSIT_CENTS, "card");
+  const purpose = swipePurpose(withFee ? FACILITY_DEPOSIT_CENTS : row.amount_cents, [row.review_note, row.reference].join(" | "));
+  if (purpose === "deposit" && withFee) return "Possible deposit · verify $1.50 fee";
+  return purpose === "deposit" ? "Deposit" : purpose === "balance" ? "Balance" : "Payment";
+}
+
+export function facilityDepositStatus(entries: readonly (Pick<BookingPaymentEntry, "amountCents" | "status"> & Partial<Pick<BookingPaymentEntry, "paymentPurpose" | "paymentMethod">>)[], override?: boolean | null): "paid" | "unrecorded" | "review" {
   if (override != null) return override ? "paid" : "unrecorded";
   if (entries.some((entry) => entry.status === "needs_review")) return "review";
-  return sumBookingPaymentCents(entries) >= FACILITY_DEPOSIT_CENTS ? "paid" : "unrecorded";
+  const eligible = entries.filter(entry => !(entry.paymentMethod === "card" &&
+    entry.amountCents === FACILITY_DEPOSIT_CENTS &&
+    (entry.paymentPurpose === "payment" || entry.paymentPurpose === "balance")));
+  return sumBookingPaymentCents(eligible) >= FACILITY_DEPOSIT_CENTS ? "paid" : "unrecorded";
 }
 
 export function paymentDateLabel(value: string): string {

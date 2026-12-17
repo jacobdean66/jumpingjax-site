@@ -11,6 +11,7 @@ const agreements = await sql("20260828190000_facility_party_agreements");
 await db.exec(agreements.slice(0, agreements.indexOf("create or replace function")));
 await db.exec(await sql("20260927010000_unify_booking_payments"));
 await db.exec(await sql("20260928230000_mobile_payments"));
+await db.exec(await sql("20261217193000_swipe_deposit"));
 const facility = "00000000-0000-0000-0000-000000000001";
 await db.query("insert into facility_bookings values ($1,'confirmed');", [facility]);
 await db.exec("insert into bookings values ('rental-1','confirmed'),('rental-2','confirmed'),('cancelled','cancelled');");
@@ -74,5 +75,13 @@ await db.exec("set role authenticated;");
 await assert.rejects(() => db.query("select * from mobile_payment_receipts"), /permission denied/);
 await assert.rejects(() => db.query("select record_mobile_payment($1)", [base]), /permission denied/);
 await db.exec("reset role;");
+for (const [ref,note,expected] of [["auto50","","deposit"],["final50","Final balance","balance"],["other50","Not a deposit","payment"]]) {
+  await db.query("insert into swipesimple_transaction_imports(transaction_id,transaction_number,amount_cents,result,transaction_type,paid_at,imported_by,reference) values($1,$1,5000,'Approved','Sale',now(),'test',$2)",[ref,note]);
+  await record({...base, request_id:crypto.randomUUID(),processor_reference:ref,processing_fee_cents:0,payment_purpose:undefined});
+  assert.equal((await db.query("select payment_purpose from mobile_payment_receipts where processor_reference=$1",[ref])).rows[0].payment_purpose,expected);
+  await db.query("insert into bookings values ($1,'confirmed')",[ref]);
+  await db.query("select attach_swipesimple_payment($1,'rental',$1,null,5000,'test','Confirmed receipt')",[ref]);
+  assert.equal((await db.query("select payment_purpose from booking_payment_entries where processor_reference=$1",[ref])).rows[0]?.payment_purpose,expected);
+}
 await db.close();
 console.log("PASS: standalone and linked mobile receipts, retries, reference reuse, conflicts, existing credits, duplicate deposits, later booking links, rollback on mismatched amounts, declined/voided/cancelled rejection, and staff-only access.");

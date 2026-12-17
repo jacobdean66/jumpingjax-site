@@ -1,4 +1,4 @@
-import { dollarsToCents } from "./booking-payments";
+import { dollarsToCents, swipePurpose } from "./booking-payments";
 
 export type MobilePaymentInput = {
   requestId: string;
@@ -25,7 +25,7 @@ export function parseMobilePayment(body: unknown, now = Date.now()): MobilePayme
   const feeCents = /^0(?:\.0{1,2})?$/.test(feeText) ? 0 : dollarsToCents(feeText);
   const kind = string("bookingKind");
   const bookingId = string("bookingId") || null;
-  const purpose = string("purpose");
+  const purpose = b.purpose == null || b.purpose === "" ? swipePurpose(amountCents) : string("purpose");
   if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestId)) throw new Error("Refresh the page and try again.");
   if (!/^[a-z0-9-]{1,120}$/i.test(reference)) throw new Error("Enter the full SwipeSimple transaction number from the approved receipt.");
   if (!payerName || payerName.length > 160) throw new Error("Enter the name of the person who paid (up to 160 characters).");
