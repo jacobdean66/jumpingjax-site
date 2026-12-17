@@ -127,7 +127,7 @@ export async function revision(db: DB, email: string, k: Key) {
     throw new Review();
   return data;
 }
-async function read(db: DB, email: string, k: Key) {
+export async function read(db: DB, email: string, k: Key) {
   const { data: b, error } = await db
     .from(table(k))
     .select("*")
@@ -285,7 +285,7 @@ export async function details(db: DB, email: string, k: Key) {
       (clock ? Date.parse(b.start_time) > Date.now() : date > today()),
   };
 }
-async function lines(db: DB, id: string, primary: string, name: string) {
+export async function lines(db: DB, id: string, primary: string, name: string) {
   const r = await db
     .from("booking_rental_items")
     .select(
