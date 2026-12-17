@@ -171,6 +171,6 @@ if __name__=='__main__':
     kit=Kit(json.loads(Path(sys.argv[1]).read_text()))
     fps=24
     with subprocess.Popen(['ffmpeg','-nostdin','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s','720x1280','-r',str(fps),'-i','-','-an','-vcodec','libx264','-threads','3','-preset','veryfast','-crf','17','-pix_fmt','yuv420p','-movflags','+faststart',sys.argv[2]],stdin=subprocess.PIPE) as enc:
-        for i in range(12*fps):enc.stdin.write(kit.frame(i/fps).tobytes())
+        for i in range(10*fps):enc.stdin.write(kit.frame(i*1.2/fps).tobytes())
         enc.stdin.close()
         if enc.wait():raise RuntimeError('Encoding failed')

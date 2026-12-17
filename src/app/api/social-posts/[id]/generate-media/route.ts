@@ -1,7 +1,9 @@
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { studio } from "@/lib/social-posts/party-cast";
 import { sceneCorrection } from "@/lib/social-posts/scene-correction";
-import { isRoomPhoto, peopleDirection, roomCastUrl, scenePrefix } from "@/lib/social-posts/play-scene";
+import {retimeMotion} from "@/lib/social-posts/directed-scene";
+import {playSources} from "@/lib/social-posts/play-sources";
+import {buildPlayScene, isRoomPhoto, roomCastUrl, scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -192,7 +194,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
       "finalPrompt",
       AGENT_INPUT_LIMITS.prompt,
     );
-    const videoPrompt = room ? peopleDirection(post.goal!.slice(scenePrefix.length), sceneCorrection(post.prompt), true) : editedPrompt || preview.finalVideoPrompt;
+    const sceneSource=post.goal?.startsWith(scenePrefix)?playSources().find(s=>s.url===post.source_image_url):undefined;
+    const direction=sceneSource?buildPlayScene(sceneSource,post.goal!.slice(scenePrefix.length),"",sceneCorrection(post.prompt)).motion:null;
+    const seconds=body.modal?.seconds??10;
+    const videoPrompt=retimeMotion((room||body.modal)&&direction?direction:editedPrompt||preview.finalVideoPrompt,seconds);
 
     let compliance;
     try {
@@ -230,8 +235,8 @@ export async function POST(req: NextRequest, context: RouteContext) {
       const m=body.modal;
       if(auth.role!=="owner" || !post.goal?.startsWith(scenePrefix) || !m ||
         !["auto","ltx","wan"].includes(m.engine) || !["economy","standard","high"].includes(m.quality) ||
-        !["9:16","1:1","16:9"].includes(m.aspect) || ![5,10,15].includes(m.seconds) ||
-        (m.engine==="wan" && (m.seconds!==5 || m.audio)) ||
+        !["9:16","1:1","16:9"].includes(m.aspect) || ![6,8,10].includes(m.seconds) ||
+        (m.engine==="wan" ? m.audio||m.quality==="high" : m.seconds!==10) ||
         !/^[a-f0-9-]{36}$/.test(body.idempotencyKey??""))
         return NextResponse.json({error:"Choose supported owner video settings."},{status:400});
       const origin=process.env.NEXT_PUBLIC_SUPABASE_URL;

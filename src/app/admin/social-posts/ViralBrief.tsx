@@ -15,7 +15,7 @@ export default async function ViralBrief({ postId }: { postId: string }) {
       {url && (
         <>
           <p className="text-sm">
-            Private 12-second ad preview · music and motion graphics · owner
+            Private ad preview · music and motion graphics · owner
             review required
           </p>
           <video
@@ -54,7 +54,7 @@ export default async function ViralBrief({ postId }: { postId: string }) {
       </details>
       {url && (
         <p className="text-sm">
-          This private cut is separate from the optional five-second scene
+          This private cut is separate from the optional 6–10 second scene
           generator below. Starting a new scene uses your rendering allowance.
         </p>
       )}

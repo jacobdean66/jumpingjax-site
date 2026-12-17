@@ -65,7 +65,7 @@ export async function ModalStatus() {
         )}
         {available && budget.engines.includes("wan") && (
           <p>
-            Wan 2.2 · 5 seconds · $2.80 reserved per request. Review the still
+            Wan 2.2 · 6–10 seconds · $2.80 reserved per request. Review the still
             before rendering.
           </p>
         )}

@@ -45,7 +45,7 @@ export default function ModalStudio({
 }) {
   const [engine, choose] = useState(preferModal ? "auto" : "replicate"),
     [quality, setQuality] = useState("economy"),
-    [seconds, duration] = useState(5);
+    [seconds, duration] = useState(10);
   const [aspect, shape] = useState("9:16"),
     [audio, sound] = useState(false),
     [exportHD, hd] = useState(false);
@@ -131,14 +131,10 @@ export default function ModalStudio({
         !engines.includes("ltx")),
     ready = engines.includes(wan ? "wan" : "ltx");
   const width = wan
-    ? quality === "high"
-      ? 1280
-      : 832
+    ? 832
     : ({ economy: 768, standard: 1024, high: 1536 }[quality] ?? 768);
   const height = wan
-    ? quality === "high"
-      ? 704
-      : 480
+    ? 480
     : Math.ceil((width * 9) / 16 / 64) * 64;
   const dims =
     room || aspect === "16:9"
@@ -170,7 +166,7 @@ export default function ModalStudio({
             modal: {
               engine: wan ? "wan" : engine,
               quality,
-              seconds: wan ? 5 : seconds,
+              seconds: wan ? seconds : 10,
               aspect,
               audio: wan ? false : audio,
               exportHD,
@@ -209,9 +205,9 @@ export default function ModalStudio({
               value={engine}
               disabled={busy}
               onChange={(e) => {
-                choose(e.target.value);
+                choose(e.target.value);setQuality("economy");
                 if (e.target.value === "wan") {
-                  duration(5);
+                  duration(10);
                   sound(false);
                 }
               }}
@@ -247,16 +243,16 @@ export default function ModalStudio({
                 >
                   <option value="economy">Economy preview</option>
                   <option value="standard">Standard</option>
-                  <option value="high">High quality</option>
+                  {!wan&&<option value="high">High quality</option>}
                 </select>
                 <select
                   aria-label="Length"
                   className={field}
-                  value={wan ? 5 : seconds}
+                  value={wan ? seconds : 10}
                   onChange={(e) => duration(+e.target.value)}
                 >
-                  {[5, 10, 15].map((n) => (
-                    <option key={n} disabled={wan && n > 5} value={n}>
+                  {(wan ? [10,8,6] : [10]).map((n) => (
+                    <option key={n} value={n}>
                       {n} seconds
                     </option>
                   ))}

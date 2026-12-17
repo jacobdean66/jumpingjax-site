@@ -18,7 +18,7 @@ test("game day needs the seasonal window, theme match and approved product", () 
   const draft = plan(event, profile, []);
   assert.equal(
     draft.scenes.reduce((n, x) => n + x.seconds, 0),
-    12,
+    10,
   );
   assert.ok(draft.script.includes(event.occasion.challenge));
   assert.ok(draft.caption.includes(event.occasion.link));

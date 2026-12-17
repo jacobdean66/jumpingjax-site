@@ -68,7 +68,7 @@ export async function startVideoGeneration(
       prompt,
       imageUrl: sourceImageUrl,
       referenceSummary: "Social post draft generated from the Jumping Jax admin.",
-      duration: 5,
+      duration: 10,
       qualityMode: input.qualityMode ?? "draft",
     }),
   });

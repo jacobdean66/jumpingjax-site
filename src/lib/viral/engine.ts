@@ -489,7 +489,7 @@ export function plan(
       "Hold the logo, city and booking address.",
     ];
     const scenes = shots.map((shot, i) => ({
-      seconds: 3,
+      seconds: 2.5,
       description: shot + " Overlay “" + lines[i] + "”",
       imagePrompt:
         g.theme +
@@ -534,7 +534,7 @@ export function plan(
       scenes,
       voiceover: lines.join(" "),
       script: lines
-        .map((l, i) => "[" + i * 3 + "–" + (i + 1) * 3 + "s] " + l)
+        .map((l, i) => "[" + i * 2.5 + "–" + (i + 1) * 2.5 + "s] " + l)
         .join("\n"),
       caption,
       hashtags,

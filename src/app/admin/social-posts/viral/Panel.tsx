@@ -377,7 +377,7 @@ function Opportunity({
                 playsInline
                 preload="metadata"
               />
-              <p>12 seconds · original soundtrack · review before use</p>
+              <p>Original soundtrack · review before use</p>
             </>
           )}
           <h3>Creative brief</h3>
@@ -442,7 +442,7 @@ function Opportunity({
           <details className={s.box}>
             <summary>Prepare video in Studio</summary>
             <p>
-              Prepare a five-second scene from a catalog photo. The full script
+              Prepare a 6–10 second scene from a catalog photo. The full script
               stays visible in the editor. No render starts.
             </p>
             <select

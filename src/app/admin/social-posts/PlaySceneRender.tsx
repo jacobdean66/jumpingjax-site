@@ -1,7 +1,8 @@
 "use client";
 
+import SceneLayers from "./SceneLayers";
 import ModalStudio from "./ModalStudio";
-import { gameDayProvider, gameDayGroup, isGameDay, sceneIdeas, readStyle, styleNotes, cartoonTag, locationTag } from "@/lib/social-posts/scene-ideas";
+import { gameDayProvider, gameDayGroup, isGameDay, directorIdeas, readStyle, styleNotes, cartoonTag, locationTag } from "@/lib/social-posts/scene-ideas";
 import { partyCast, castPlan, studio } from "@/lib/social-posts/party-cast";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,6 +12,7 @@ import type { SocialPost } from "@/lib/social-posts/social-post-data";
 
 type Job = { kind: "image" | "video"; recover?: boolean; id: string };
 type Props = {
+  category:string;product:string;
   preferModal?: boolean;
   videoFailed: boolean; month: number; post: SocialPost; token: string; motion: string; pendingVideo: string | null;
   canEditFrame: boolean; lastVideoId: string | null; blocked: string | null; owner: boolean;
@@ -21,7 +23,7 @@ function CartoonPreview({ notes, source }: { notes: string; source: string }) {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     if (!playing) return;
-    const timer = setInterval(() => setTick(n => (n+1)%80), 1000/16);
+    const timer = setInterval(() => setTick(n => (n+1)%160), 1000/16);
     return () => clearInterval(timer);
   }, [playing]);
   const actions = castPlan(notes);
@@ -37,7 +39,7 @@ function CartoonPreview({ notes, source }: { notes: string; source: string }) {
   </button>;
 }
 
-export default function PlaySceneRender({ preferModal, videoFailed, month, post, token, motion, canEditFrame, pendingVideo, lastVideoId, blocked, owner }: Props) {
+export default function PlaySceneRender({ category,product,preferModal, videoFailed, month, post, token, motion, canEditFrame, pendingVideo, lastVideoId, blocked, owner }: Props) {
   const router = useRouter();
   const base = "/api/social-posts/" + post.id;
   const [job, setJob] = useState<Job | null>(() => {
@@ -57,7 +59,9 @@ export default function PlaySceneRender({ preferModal, videoFailed, month, post,
   const saved = readStyle(room ? roomNotes(sceneCorrection(post.prompt)) : sceneCorrection(post.prompt));
   const savedNotes = saved.notes;
   const [cartoon, setCartoon] = useState(post.media_url ? true : saved.cartoon);
-  const ideas = sceneIdeas(room, month);
+  const ideas = directorIdeas(category,product,month,10);
+  const [layers,openLayers]=useState(false);
+  const [visited,visit]=useState(false);
   const [notes, setNotes] = useState(savedNotes);
   const [useFrame, setUseFrame] = useState(canEditFrame && !savedNotes.startsWith(locationTag) && saved.cartoon === readStyle(sceneCorrection(post.image_generation_prompt)).cartoon);
   const party = room && post.campaign_id === "birthday-parties";
@@ -199,10 +203,10 @@ export default function PlaySceneRender({ preferModal, videoFailed, month, post,
       {cartoon === value ? "✓ " : ""}{value ? "Cartoon" : "Realistic"}
     </button>)}
   </div>;
-  const suggestions = <div className="grid grid-cols-5 gap-1" role="group" aria-label="Five ideas for the next scene">
-    {ideas.map(idea => <button type="button" className="sp-choice sp-idea" key={idea.label} disabled={busy}
+  const suggestions = <div className="grid grid-cols-2 gap-2" role="group" aria-label="Video ideas">
+    {ideas.map(idea => <button type="button" className="min-w-0 rounded-xl border border-slate-300 p-2 text-left aria-pressed:bg-indigo-100" key={idea.label} disabled={busy}
       aria-pressed={notes === idea.prompt} onClick={() => { setNotes(idea.prompt); setUseFrame(false); setError(""); }}>
-      {idea.label}
+      <small className="block font-bold text-indigo-700">{idea.group}</small><strong>{idea.label}</strong><span className="block text-xs">{idea.hook}</span>
     </button>)}
   </div>;
   const input = <textarea id="scene-notes" aria-label={room ? "People and actions" : "Scene changes"} className="w-full rounded-lg border px-2 py-1 text-base leading-5"
@@ -212,10 +216,14 @@ export default function PlaySceneRender({ preferModal, videoFailed, month, post,
   const legacyControls = <>
           <p role="status" className="font-bold">Image approved. Tap Render to start the video.</p>
           {!freeVideo && <label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={high} onChange={e => setHigh(e.target.checked)} /> High quality (may cost more)</label>}
-          <button disabled={busy || !!blocked} className={button} onClick={() => start("video")}>Render 5s {cartoon ? "cartoon" : "video"}{!freeVideo && high ? " · high quality" : ""} · {freeVideo ? "free" : "paid"}</button>
+          <button disabled={busy || !!blocked} className={button} onClick={() => start("video")}>Render 10s {cartoon ? "cartoon" : "video"}{!freeVideo && high ? " · high quality" : ""} · {freeVideo ? "free" : "paid"}</button>
         </>;
   const pending = !job && !post.media_url && !dirty && stale;
   return <section className="grid min-w-0 grid-cols-1 gap-2 rounded-2xl border border-slate-700 bg-white p-3 text-sm text-slate-900 [overflow-wrap:anywhere]">
+    {owner && source && <div className="grid min-w-0 gap-1 rounded-xl bg-slate-50 p-1">
+      <button type="button" className="min-h-12 rounded-xl bg-indigo-800 p-3 font-bold text-white" aria-expanded={layers} onClick={()=>{visit(true);openLayers(!layers)}}>{layers?"Close layer editor":"Paint cartoon areas & add kids"}</button>
+      {visited&&<div hidden={!layers}><SceneLayers base={base} photo={frame&&!stale?frame:source} room={room} visible={layers}/></div>}
+    </div>}
     {!post.media_url && <>
       {gameDay && source && (!frame || stale || dirty) ?
         <figure className="grid justify-items-center gap-1 rounded-xl bg-slate-950 p-1">
@@ -245,9 +253,10 @@ export default function PlaySceneRender({ preferModal, videoFailed, month, post,
           setError(""); setJob({kind:"image",id:canRecover,recover:true});
         }}>Retry last result · free</button>}
         <details open={dirty || (!frame && !local && !gameDay) || undefined}>
-        <summary className="min-h-11 cursor-pointer py-3 font-bold">{cartoon ? "Cartoon" : "Realistic"} · Edit style &amp; try 5 ideas</summary>
+        <summary className="min-h-11 cursor-pointer py-3 font-bold">{cartoon ? "Cartoon" : "Realistic"} · Edit style &amp; choose a video idea</summary>
         <div className="grid gap-1">
         {styles}
+        <p className="text-xs">Choose a 10-second scene. The AI uses the action plan. For precise placement or timing, use the layer editor above.</p>
         {suggestions}
         <div className="flex items-center justify-between gap-1">
           <label htmlFor="scene-notes" className="font-bold">{room ? "People and actions" : "What should change?"}</label>
@@ -286,7 +295,7 @@ export default function PlaySceneRender({ preferModal, videoFailed, month, post,
       post.media_url ? <>
         <p role="status" className="text-xs font-bold">{obsolete ? "Old clip · Room changed. Use the original for your next draft." : "Video ready · Tap play to review"}</p>
         <video src={post.media_url} poster={post.generated_image_url ?? undefined} controls playsInline preload="metadata" className="mx-auto h-[32svh] max-h-96 w-full rounded-xl bg-black object-contain" />
-        <label className="text-xs font-bold" htmlFor="scene-notes">{room ? "5 ideas · Real room locked for next draft" : "5 ideas for your inflatable · Tap to try"}</label>
+        <label className="text-xs font-bold" htmlFor="scene-notes">{room ? "8 ideas · Real room locked for next draft" : "8 ideas for your inflatable · Tap to try"}</label>
         {suggestions}
         {styles}
         {input}
@@ -303,7 +312,7 @@ export default function PlaySceneRender({ preferModal, videoFailed, month, post,
           {owner && !freeVideo ? <ModalStudio preferModal={preferModal} key={frame!} base={base} token={token} original={frame!} room={room} canStart blocked={busy||!!blocked} legacy={legacyControls}/> : legacyControls}
         </>}
         {!room && owner && source && (!frame || stale) && <button type="button" className={button} disabled={busy || !!blocked}
-          onClick={()=>start("image",true)}>Use original rental photo for video · free</button>}
+          onClick={()=>start("image",true)}>Use catalog still · no new people</button>}
         <button disabled={busy || !!blocked} className={frame && !stale ? "min-h-11 rounded-full border border-slate-500 font-bold" : button} onClick={() => start("image")}>
           {busy ? "Working…" : gameDay ? "Save Game Day image · free" : local ? "Save cartoon image · free" : cartoon && (!frame || stale) ? "Create cartoon image · paid" : obsolete ? "Create image with original room · paid" : pending ? "Render revised image · paid" : frame ? "Regenerate image · paid" : "Create image · paid"}
         </button>

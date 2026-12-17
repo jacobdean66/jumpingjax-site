@@ -47,7 +47,7 @@ test("animate the approved still, reject unrelated images and retrieve the clip"
     const body = JSON.parse(String(init.body));
     assert.equal(body.imageUrl, approved);
     assert.equal(body.qualityMode, "high");
-    assert.equal(body.duration, 5);
+    assert.equal(body.duration, 10);
     assert.equal(body.prompt, draft.motion);
     return Response.json({ jobId: "clip", status: "starting" });
   });
