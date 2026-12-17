@@ -32,6 +32,7 @@ export default async function NewSocialPostPage({ searchParams }: Props) {
       {resolved?.message ? <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-950">{resolved.message}</div> : null}
       {resolved?.error ? <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm font-bold text-rose-950">{resolved.error}</div> : null}
 
+      {auth.role === "owner" && !auth.identity.readOnly && <Link className="block rounded-xl border border-teal-400 p-4 my-3 font-bold" href="/admin/social-posts/photo-journey">Photo Journey · Turn portraits into a growing-up reel →</Link>}
       <PlaySceneForm preferModal={auth.role==="owner"&&resolved?.engine==="modal"} sources={playSources()} token={token} />
       <details><summary className="min-h-11 cursor-pointer py-3 font-bold">Photo post</summary>
       <PhotoDraftForm options={photoDrafts} token={token} />
