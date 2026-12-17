@@ -1,3 +1,4 @@
+import { MemoriesSwitch } from "@/components/facility-parties/PartyMemories";
 import Link from "next/link";
 import { InvitationAgentLink } from "@/components/facility-parties/InvitationAgentLink";
 
@@ -123,6 +124,7 @@ export default async function FacilityPartyGuestListPage({
         </div>
       </section>
 
+      <MemoriesSwitch id={data.id}/>
       <FacilityPartyGuestListClient
         bookingId={data.id}
         initialGuests={guests}

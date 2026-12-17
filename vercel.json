@@ -1,5 +1,6 @@
 {
   "crons": [
+    { "path": "/api/cron/party-memories", "schedule": "*/10 * * * *" },
     { "path": "/api/cron/party-reminders", "schedule": "*/15 * * * *" },
     {
       "path": "/api/cron/google-reporting",

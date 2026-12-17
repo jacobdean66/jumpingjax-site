@@ -1,5 +1,6 @@
 "use client";
 
+import { MemoriesSwitch } from "@/components/facility-parties/PartyMemories";
 import { useState,useRef } from "react";
 import { ImageIcon, Sparkles, ChevronDown } from "lucide-react";
 import dynamic from "next/dynamic";
@@ -158,6 +159,7 @@ export function AdminInvitationEditor(props: {
 
   return (
     <div className="invite-workspace print:hidden">
+      <MemoriesSwitch id={props.bookingId}/>
       <section
         id="create-invitation"
         aria-label="Invitation artwork"

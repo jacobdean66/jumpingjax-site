@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
+    "/api/cron/party-memories": ["./.generated/venue-encoder.br"],
     "/api/social-posts/*/*-status": ["./public/marketing/jumping-jax-facility-empty-v2.png", "./public/logo.png", "./public/marketing/venue-footer.svg", "./public/marketing/game-day-group.webp"],
     "/api/social-posts/*/media-status": ["./.generated/venue-encoder.br"],
     "/api/social-posts/*/direct-clip": ["./.generated/venue-encoder.br"],

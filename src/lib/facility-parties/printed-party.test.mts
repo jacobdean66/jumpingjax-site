@@ -10,10 +10,16 @@ test("printed URL uses only a first name and opens the existing RSVP-protected l
   const url = printedPartyUrl(id, "Émma Example");
   const slug = url.split("/").pop()!;
   assert.match(slug, /^emma-[a-z0-9]{18}$/);
-  let expired = false;
+  let expired = false, memories=false;
   t.mock.method(globalThis, "fetch", async (source: string | Request) => {
     const query = new URL(new Request(source).url);
     assert.equal(query.hostname, "guest-test.supabase.co");
+    if(query.pathname.endsWith("/party_memory_albums")){
+      assert.equal(query.searchParams.get("enabled"),"eq.true");
+      assert.equal(query.searchParams.get("paused"),"eq.false");
+      assert.ok(Math.abs(Date.now()-30*86400000-Date.parse(query.searchParams.get("facility_bookings.end_time")!.slice(3)))<5000);
+      return Response.json(memories?[{booking_id:id}]:[]);
+    }
     assert.equal(query.searchParams.get("select"), "id");
     assert.equal(query.searchParams.get("status"), "in.(approved,confirmed)");
     const cutoff = Date.parse(query.searchParams.get("end_time")!.slice(3));
@@ -34,4 +40,6 @@ test("printed URL uses only a first name and opens the existing RSVP-protected l
   assert.equal((await visit(slug.replace("emma", "alex"))).status, 404);
   expired = true;
   assert.equal((await visit(slug)).status, 404);
+  memories=true;
+  assert.equal((await visit(slug)).headers.get("Location"),"/party-memories?booking="+id);
 });

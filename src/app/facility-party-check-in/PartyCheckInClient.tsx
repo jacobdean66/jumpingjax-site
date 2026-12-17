@@ -1,5 +1,6 @@
 "use client";
 
+import { PartyMemories } from "@/components/facility-parties/PartyMemories";
 import {PartyReminders} from "@/components/facility-parties/PartyReminders";
 import {FamilyReply} from "./FamilyReply";
 import Link from "next/link";
@@ -39,6 +40,8 @@ export function PartyCheckInClient({
   const [search, setSearch] = useState<SearchState>({ status: "idle" });
   const [completeMessage, setCompleteMessage] = useState("");
   const [arrivalSelected, setAtFacility] = useState(false);
+  const guestLink = party && typeof window !== "undefined" && window.location.hash === "#guest-list";
+  const memories = party && <PartyMemories id={bookingId} key={bookingId} />;
   const isPartyDay = party?.isPartyDay === true;
   const atFacility = arrivalSelected && isPartyDay;
 
@@ -178,6 +181,7 @@ export function PartyCheckInClient({
   return (
     <main className="min-h-screen bg-[radial-gradient(circle_at_top,#cffafe_0,#fff8e8_48%,#fce7f3_100%)] px-4 py-7 text-slate-950 sm:px-6 sm:py-12">
       <section className="mx-auto w-full max-w-2xl rounded-[2rem] border-2 border-white bg-white/95 p-5 shadow-[0_22px_60px_rgba(15,23,42,0.14)] sm:p-9">
+        {!guestLink && memories}
         <p className="text-sm font-black uppercase tracking-[0.16em] text-cyan-800">{isPartyDay ? "Jumping Jax party RSVP & check-in" : "Jumping Jax party RSVP"}</p>
         <h1 className="mt-3 text-balance text-4xl font-black tracking-tight sm:text-5xl">
           {party ? `${party.title}'s party` : "Loading party…"}
@@ -277,7 +281,7 @@ export function PartyCheckInClient({
         ) : null}
 
         {party&&<PartyReminders id={bookingId}/>}
-        <PartyGuestList party={party} />
+        <PartyGuestList party={party}>{guestLink && memories}</PartyGuestList>
       </section>
     </main>
   );

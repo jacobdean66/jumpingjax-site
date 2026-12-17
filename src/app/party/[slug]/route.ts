@@ -36,7 +36,36 @@ export async function GET(
   if (error)
     return new Response("Please try again shortly.", { status: 503, headers });
   const booking = data?.find((row) => range.matches(row.id));
-  if (!booking) return unavailable;
+  if (!booking) {
+    // After guest-list expiry, only the separately verified album can reopen.
+    const { data: albums, error: albumError } = await createServiceRoleClient()
+      .from("party_memory_albums")
+      .select("booking_id,facility_bookings!inner(status,end_time)")
+      .gte("booking_id", range.low)
+      .lte("booking_id", range.high)
+      .eq("enabled", true)
+      .eq("paused", false)
+      .in("facility_bookings.status", ["confirmed", "approved"])
+      .gt(
+        "facility_bookings.end_time",
+        new Date(Date.now() - 30 * 86400000).toISOString(),
+      )
+      .limit(10);
+    if (albumError)
+      return new Response("Please try again shortly.", {
+        status: 503,
+        headers,
+      });
+    const album = albums?.find((row) => range.matches(row.booking_id));
+    if (!album) return unavailable;
+    return new Response(null, {
+      status: 307,
+      headers: {
+        ...headers,
+        Location: "/party-memories?booking=" + album.booking_id,
+      },
+    });
+  }
   // The printed URL never grants access. The destination checks the RSVP cookie.
   return new Response(null, {
     status: 307,
