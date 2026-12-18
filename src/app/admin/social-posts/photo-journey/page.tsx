@@ -13,7 +13,7 @@ export default async function PhotoJourneyPage() {
         <Link className="inline-block py-3" href="/admin/social-posts">
           ← Social Posts
         </Link>
-        <AutoJourney />
+        <AutoJourney owner={auth.identity.id} />
       </section>
     </main>
   );

@@ -43,6 +43,7 @@ export async function encode(
     endText: string;
     music: File | null;
   },
+  edit?: { title: string; brand: boolean; music: File | null },
 ) {
   const target = new BufferTarget();
   const output = new Output({
@@ -61,7 +62,8 @@ export async function encode(
   let frame = 0;
   let audio: AudioBufferSource | undefined;
   let music: AudioBuffer | undefined;
-  if (cut?.music) {
+  const trackFile = cut?.music ?? edit?.music;
+  if (trackFile) {
     const sampleRate = 48000;
     const codec = (await canEncodeAudio("aac", {
       sampleRate,
@@ -75,7 +77,7 @@ export async function encode(
       sampleRate,
     );
     const track = mixer.createBufferSource();
-    track.buffer = await mixer.decodeAudioData(await cut.music.arrayBuffer());
+    track.buffer = await mixer.decodeAudioData(await trackFile.arrayBuffer());
     track.loop = true;
     const gain = mixer.createGain();
     gain.gain.setValueAtTime(0.8, Math.max(0, duration - 0.8));
@@ -131,9 +133,18 @@ export async function encode(
             { length: count },
             (_, j) => start + (video.duration * j) / count,
           );
+          let sampleIndex = 0;
           for await (const sample of sink.canvasesAtTimestamps(timestamps)) {
             if (!sample) throw Error("Unable to decode a generated frame.");
             canvas.getContext("2d")!.drawImage(sample.canvas, 0, 0, 720, 1280);
+            if (edit)
+              screen.draw(
+                shots,
+                i + sampleIndex++ / count,
+                edit.title,
+                edit.brand,
+                true,
+              );
             await append();
           }
         } finally {
@@ -141,7 +152,12 @@ export async function encode(
         }
       } else {
         for (let j = 0; j < count; j++) {
-          screen.draw(shots, i + j / (count - 1), "", false);
+          screen.draw(
+            shots,
+            i + j / (count - 1),
+            edit?.title ?? "",
+            edit?.brand ?? false,
+          );
           await append();
         }
       }

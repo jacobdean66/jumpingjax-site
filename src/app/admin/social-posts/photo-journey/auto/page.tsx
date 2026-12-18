@@ -16,7 +16,7 @@ export default async function AutoJourneyPage() {
         >
           ← Photo Journey
         </Link>
-        <AutoJourney />
+        <AutoJourney owner={auth.identity.id} />
       </section>
     </main>
   );

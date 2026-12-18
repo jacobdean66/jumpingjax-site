@@ -40,9 +40,11 @@ async function loadDetector() {
   return api;
 }
 
+export const sourceFiles = new WeakMap<HTMLCanvasElement, File>();
 export async function prepare(file: File, detect = true): Promise<Shot> {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 16000000)
     throw Error("Choose JPEG, PNG or WebP under 16 MB.");
+
   const bitmap = await createImageBitmap(file);
   const image = canvas(),
     ctx = image.getContext("2d")!;
@@ -63,6 +65,7 @@ export async function prepare(file: File, detect = true): Promise<Shot> {
   ctx.restore();
   ctx.drawImage(bitmap, x, y, w, h);
   bitmap.close();
+  sourceFiles.set(image, file);
   const mini = document.createElement("canvas");
   mini.width = 180;
   mini.height = 320;
@@ -212,8 +215,7 @@ export function painter(target: HTMLCanvasElement) {
       position: number,
       title: string,
       brand: boolean,
-      playing = false,
-      seconds = 5,
+      overlayOnly = false,
     ) {
       const index = Math.min(shots.length - 2, Math.floor(position));
       const a = shots[index],
@@ -222,21 +224,9 @@ export function painter(target: HTMLCanvasElement) {
         t = u * u * (3 - 2 * u);
       const video = a.cinematic?.end === b.id ? a.cinematic.video : undefined;
       if (active !== video) stop();
-      if (video) {
-        const time = (position - index) * video.duration;
-        if (playing) {
-          if (active !== video) {
-            active = video;
-            video.onseeked = null;
-            video.currentTime = time;
-            video.playbackRate = video.duration / seconds;
-            void video.play().catch(() => {});
-          }
-          if (video.error || (video.ended && time < video.duration - 0.25))
-            throw Error("AI clip playback interrupted.");
-          if (video.paused && !video.ended && time > 0.25)
-            throw Error("Allow video playback before recording.");
-        } else {
+      if (!overlayOnly) {
+        if (video) {
+          const time = (position - index) * video.duration;
           active = video;
           video.pause();
           video.onseeked = () => {
@@ -244,22 +234,22 @@ export function painter(target: HTMLCanvasElement) {
           };
           if (Math.abs(video.currentTime - time) > 0.02)
             video.currentTime = time;
+          ctx.drawImage(video, 0, 0, width, height);
+        } else if (
+          warp &&
+          a.points.length &&
+          b.points.length &&
+          !a.fade &&
+          t > 0 &&
+          t < 1
+        )
+          ctx.drawImage(warp(a, b, t), 0, 0);
+        else {
+          ctx.drawImage(a.image, 0, 0);
+          ctx.globalAlpha = t;
+          ctx.drawImage(b.image, 0, 0);
+          ctx.globalAlpha = 1;
         }
-        ctx.drawImage(video, 0, 0, width, height);
-      } else if (
-        warp &&
-        a.points.length &&
-        b.points.length &&
-        !a.fade &&
-        t > 0 &&
-        t < 1
-      )
-        ctx.drawImage(warp(a, b, t), 0, 0);
-      else {
-        ctx.drawImage(a.image, 0, 0);
-        ctx.globalAlpha = t;
-        ctx.drawImage(b.image, 0, 0);
-        ctx.globalAlpha = 1;
       }
       const text = (s: string, y: number, size: number) => {
         if (!s) return;
@@ -275,97 +265,4 @@ export function painter(target: HTMLCanvasElement) {
       text(t < 0.5 ? a.label : b.label, 1060, 46);
     },
   };
-}
-
-export async function record(
-  canvas: HTMLCanvasElement,
-  duration: number,
-  music: File | null,
-  draw: (elapsed: number) => void,
-  signal: AbortSignal,
-) {
-  const mime =
-    typeof MediaRecorder !== "undefined" &&
-    [
-      "video/mp4;codecs=avc1.42001f" + (music ? ",mp4a.40.2" : ""),
-      "video/mp4",
-    ].find((type) => MediaRecorder.isTypeSupported(type));
-  if (!mime || !canvas.captureStream)
-    throw Error("MP4 recording needs a recent Chrome or Safari browser.");
-  const audio = music ? new AudioContext() : null;
-  const stream = canvas.captureStream(24);
-  try {
-    let source: AudioBufferSourceNode | undefined;
-    if (audio && music) {
-      await audio.resume();
-      source = audio.createBufferSource();
-      source.buffer = await audio.decodeAudioData(await music.arrayBuffer());
-      source.loop = true;
-      const dest = audio.createMediaStreamDestination(),
-        gain = audio.createGain();
-      source.connect(gain).connect(dest);
-      stream.addTrack(dest.stream.getAudioTracks()[0]);
-      gain.gain.setValueAtTime(0.8, audio.currentTime + duration - 0.75);
-      gain.gain.linearRampToValueAtTime(0, audio.currentTime + duration);
-    }
-    signal.throwIfAborted();
-    const rec = new MediaRecorder(stream, {
-      mimeType: mime,
-      videoBitsPerSecond: Math.min(3500000, 27000000 / duration),
-      audioBitsPerSecond: 96000,
-    });
-    const chunks: Blob[] = [];
-    return await new Promise<Blob>((resolve, reject) => {
-      let frame = 0;
-      const stop = () => {
-        cancelAnimationFrame(frame);
-        if (rec.state !== "inactive") rec.stop();
-      };
-      const abort = () => {
-        stop();
-        reject(
-          Error("Recording cancelled. Keep this tab visible during export."),
-        );
-      };
-      const visibility = () => {
-        if (document.hidden) abort();
-      };
-      rec.ondataavailable = (e) => {
-        if (e.data.size) chunks.push(e.data);
-      };
-      rec.onerror = () => {
-        stop();
-        reject(Error("Recording failed. Try a shorter journey."));
-      };
-      rec.onstop = () => {
-        signal.removeEventListener("abort", abort);
-        document.removeEventListener("visibilitychange", visibility);
-        const blob = new Blob(chunks, { type: "video/mp4" });
-        if (blob.size) resolve(blob);
-        else reject(Error("The recorder produced an empty video."));
-      };
-      draw(0);
-      rec.start();
-      source?.start();
-      signal.addEventListener("abort", abort);
-      document.addEventListener("visibilitychange", visibility);
-      const start = performance.now();
-      function tick() {
-        const elapsed = Math.min(duration, (performance.now() - start) / 1000);
-        try {
-          draw(elapsed);
-        } catch (error) {
-          stop();
-          reject(error);
-          return;
-        }
-        if (elapsed >= duration) stop();
-        else frame = requestAnimationFrame(tick);
-      }
-      tick();
-    });
-  } finally {
-    stream.getTracks().forEach((t) => t.stop());
-    await audio?.close();
-  }
 }

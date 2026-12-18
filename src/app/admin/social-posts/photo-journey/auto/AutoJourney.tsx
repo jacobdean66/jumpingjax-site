@@ -1,4 +1,10 @@
 "use client";
+import {
+  useOnRestore,
+  useField,
+  LatestJourney,
+  useResetResult,
+} from "../draft";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Plus, WandSparkles, ArrowRight, Check, X } from "lucide-react";
 import {
@@ -15,7 +21,7 @@ import {
 } from "@/lib/social-posts/auto-journey";
 import { prepare, type Shot } from "../engine";
 import Director from "./Director";
-import { generatePair, generateScene } from "../cinematic";
+import { loadClip, pollJob, generatePair, generateScene } from "../cinematic";
 import Journey from "../Journey";
 
 const field =
@@ -237,22 +243,30 @@ function PortraitCard({
 }
 
 type Result = { shots: Shot[]; seconds: number; clip: Blob | null };
-export default function AutoJourney() {
-  const [portraits, setPortraits] = useState<Portrait[]>([
+export default function AutoJourney({ owner }: { owner: string }) {
+  return (
+    <LatestJourney key={owner} owner={owner}>
+      <Editor />
+    </LatestJourney>
+  );
+}
+function Editor() {
+  const resetResult = useResetResult();
+  const [portraits, setPortraits] = useField<Portrait[]>("setup.portraits", [
     newPortrait("first"),
   ]);
-  const [duration, setDuration] = useState("15");
-  const [directed, setDirected] = useState(true);
-  const [manual, setManual] = useState(false);
-  const [kind, setKind] = useState<Story["kind"]>("Event"),
-    [destination, setDestination] = useState("");
-  const [showFaces, setShowFaces] = useState(true),
-    [meet, setMeet] = useState(false),
-    [cinematic, setCinematic] = useState(true);
+  const [duration, setDuration] = useField("setup.duration", "15");
+  const [directed, setDirected] = useField("setup.directed", true);
+  const [manual, setManual] = useField("setup.manual", false);
+  const [kind, setKind] = useField<Story["kind"]>("setup.kind", "Event"),
+    [destination, setDestination] = useField("setup.destination", "");
+  const [showFaces, setShowFaces] = useField("setup.showFaces", true),
+    [meet, setMeet] = useField("setup.meet", false),
+    [cinematic, setCinematic] = useField("setup.cinematic", true);
   const [consent, setConsent] = useState(false),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
-  const [result, setResult] = useState<Result | null>(null),
+  const [result, setResult] = useField<Result | null>("setup.result", null),
     [frames, setFrames] = useState<string[]>([]);
   const controller = useRef<AbortController | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -271,6 +285,56 @@ export default function AutoJourney() {
   const valid =
     storySchema.safeParse(story).success &&
     portraits.every((p) => p.file && p.file.size <= 16000000);
+  type Checkpoint = { shots: Shot[]; job?: string; motionIndex?: number };
+  const [checkpoint, setCheckpoint] = useField<Checkpoint | null>(
+    "setup.checkpoint",
+    null,
+  );
+  useOnRestore(async () => {
+    if (!checkpoint) return;
+    const { job, motionIndex } = checkpoint;
+    const shots = checkpoint.shots.map((shot) => ({ ...shot }));
+    const task = new AbortController();
+    controller.current = task;
+    setBusy("Restoring scenes…");
+    try {
+      if (job) {
+        const blob = await pollJob(
+          job,
+          motionIndex === undefined ? "still" : "motion",
+          setBusy,
+          task.signal,
+        );
+        if (motionIndex === undefined) {
+          const step = timing.steps[shots.length - 1];
+          shots.push(
+            await prepare(
+              new File([blob], "scene.jpg", { type: "image/jpeg" }),
+              !cinematic && step.people === 1,
+            ),
+          );
+        } else {
+          shots[motionIndex].cinematic = {
+            video: await loadClip(blob),
+            end: shots[motionIndex + 1].id,
+          };
+        }
+      }
+      setError(
+        "Recovered completed scenes. No additional paid steps were started.",
+      );
+    } catch {
+      setError(
+        "Couldn’t recover the last render. Check Replicate before paying for another attempt.",
+      );
+    } finally {
+      controller.current = null;
+      setBusy("");
+      setCheckpoint(null);
+      if (shots.length >= 2)
+        setResult({ shots, seconds: timing.seconds, clip: null });
+    }
+  });
   async function build() {
     if (!valid || !consent || controller.current) return;
     const job = new AbortController();
@@ -302,9 +366,11 @@ export default function AutoJourney() {
           i,
           (msg) => setBusy(label + " · " + msg),
           signal,
+          (job) => setCheckpoint({ shots: [...shots], job }),
         );
         const shot = await prepare(file, !cinematic && step.people === 1);
         shots.push(shot);
+        setCheckpoint({ shots: [...shots] });
         setFrames(shots.map((s) => s.thumb));
       }
       if (cinematic) {
@@ -318,12 +384,17 @@ export default function AutoJourney() {
             (msg) => setBusy(label + " · " + msg),
             signal,
             true,
+            (job) => setCheckpoint({ shots: [...shots], job, motionIndex: i }),
           );
-          shots[i].cinematic = { video, end: shots[i + 1].id };
+          shots[i] = {
+            ...shots[i],
+            cinematic: { video, end: shots[i + 1].id },
+          };
+          setCheckpoint({ shots: [...shots] });
         }
       }
       signal.throwIfAborted();
-      setBusy("Recording · keep this tab visible");
+      setBusy("Recording…");
       clip = await encode(canvas.current!, shots, story.duration, signal, (n) =>
         setBusy("Recording · " + n + "%"),
       );
@@ -339,6 +410,7 @@ export default function AutoJourney() {
     } finally {
       controller.current = null;
       setBusy("");
+      setCheckpoint(null);
       if (shots.length >= 2)
         setResult({ shots, seconds: timing.seconds, clip });
       window.scrollTo({ top: 0, behavior: "smooth" });
@@ -377,6 +449,7 @@ export default function AutoJourney() {
                     "Leave this result and return to setup? Download your video first to keep it.",
                   )
                 ) {
+                  resetResult();
                   setResult(null);
                   setFrames([]);
                   setError("");

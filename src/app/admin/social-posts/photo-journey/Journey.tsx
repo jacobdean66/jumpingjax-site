@@ -1,9 +1,10 @@
 "use client";
+import { useOnRestore, useField } from "./draft";
 import { useEffect, useRef, useState } from "react";
 import Album from "./Album";
-import { generatePair } from "./cinematic";
+import { loadClip, pollJob, generatePair } from "./cinematic";
 import Link from "next/link";
-import { painter, prepare, record, type Shot } from "./engine";
+import { sourceFiles, painter, prepare, type Shot } from "./engine";
 
 const button =
   "min-h-11 rounded-xl border border-slate-500 px-3 font-semibold disabled:opacity-40";
@@ -16,27 +17,32 @@ export default function Journey({
   onStart?: (file: File) => void;
   initial?: { shots: Shot[]; seconds: number; clip: Blob | null };
 } = {}) {
-  const originals = useRef(new WeakMap<HTMLCanvasElement, File>());
-  const [shots, setShots] = useState<Shot[]>(initial?.shots ?? []),
-    [title, setTitle] = useState(""),
-    [brand, setBrand] = useState(!initial),
-    [seconds, setSeconds] = useState(initial?.seconds ?? 3);
-  const [music, setMusic] = useState<File | null>(null),
+  const prefix = initial ? "result." : "manual.";
+  const [shots, setShots] = useField<Shot[]>(
+      prefix + "shots",
+      initial?.shots ?? [],
+    ),
+    [title, setTitle] = useField(prefix + "title", ""),
+    [brand, setBrand] = useField(prefix + "brand", !initial),
+    [seconds, setSeconds] = useField(prefix + "seconds", initial?.seconds ?? 3);
+  const [music, setMusic] = useField<File | null>(prefix + "music", null),
     [position, setPosition] = useState(0);
   const [gpu, setGpu] = useState(false),
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
-  const [clip, setClip] = useState<{ blob: Blob; url: string } | null>(() =>
-    initial?.clip
-      ? { blob: initial.clip, url: URL.createObjectURL(initial.clip) }
-      : null,
+  const [clip, setClip] = useField<{ blob: Blob; url: string } | null>(
+    prefix + "clip",
+    () =>
+      initial?.clip
+        ? { blob: initial.clip, url: URL.createObjectURL(initial.clip) }
+        : null,
   );
   const canvas = useRef<HTMLCanvasElement>(null),
     preview = useRef<ReturnType<typeof painter> | null>(null),
     controller = useRef<AbortController | null>(null);
   const videos = useRef(
     new Set<HTMLVideoElement>(
-      initial?.shots.flatMap((s) => (s.cinematic ? [s.cinematic.video] : [])),
+      shots.flatMap((s) => (s.cinematic ? [s.cinematic.video] : [])),
     ),
   );
   useEffect(() => {
@@ -109,7 +115,7 @@ export default function Journey({
       for (const file of files) {
         setBusy("Preparing photo " + (next.length + 1));
         const shot = await prepare(file);
-        originals.current.set(shot.image, file);
+
         next.push(shot);
       }
       edit(next, !replace && shots.length ? shots.length - 1 : 0);
@@ -121,10 +127,18 @@ export default function Journey({
       setBusy("");
     }
   }
-  async function cinematic(i: number) {
+  const [pending, setPending] = useField<{ job: string; index: number } | null>(
+    prefix + "pending",
+    null,
+  );
+  useOnRestore(() => {
+    if (pending) void cinematic(pending.index, pending.job);
+  });
+  async function cinematic(i: number, resume?: string) {
     const first = shots[i],
       last = shots[i + 1];
     if (
+      !resume &&
       !window.confirm(
         "Send photos " +
           (i + 1) +
@@ -139,7 +153,11 @@ export default function Journey({
     const job = new AbortController();
     controller.current = job;
     try {
-      const video = await generatePair(first, last, setBusy, job.signal);
+      const video = resume
+        ? await loadClip(await pollJob(resume, "motion", setBusy, job.signal))
+        : await generatePair(first, last, setBusy, job.signal, false, (job) =>
+            setPending({ job, index: i }),
+          );
       videos.current.add(video);
       edit(
         shots.map((row) =>
@@ -147,8 +165,10 @@ export default function Journey({
         ),
         i,
       );
+      setPending(null);
       setSeconds(5);
     } catch (e) {
+      if (!job.signal.aborted) setPending(null);
       setError(
         (e instanceof Error ? e.message : "Render interrupted.") +
           " No automatic retry. Check provider activity before paying again.",
@@ -165,22 +185,15 @@ export default function Journey({
     const job = new AbortController();
     controller.current = job;
     try {
-      const blob = await record(
+      const { encode } = await import("./auto/encode");
+      const blob = await encode(
         canvas.current!,
+        shots,
         duration,
-        music,
-        (time) => {
-          preview.current!.draw(
-            shots,
-            time / seconds,
-            title,
-            brand,
-            true,
-            seconds,
-          );
-          setPosition(time / seconds);
-        },
         job.signal,
+        (n) => setBusy("Recording " + n + "%"),
+        undefined,
+        { title, brand, music },
       );
       setClip({ blob, url: URL.createObjectURL(blob) });
     } catch (e) {
@@ -206,7 +219,7 @@ export default function Journey({
         </p>
         <p className="mt-1 text-sm text-teal-200">
           Local effects stay on this device. Paid AI sends only the approved
-          pair to Replicate. Leaving clears your work.
+          pair to Replicate.
         </p>
       </header>
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
@@ -273,7 +286,7 @@ export default function Journey({
                         type="button"
                         className="my-2 rounded-xl border border-teal-400 px-3 py-2 font-bold text-teal-200"
                         onClick={() => {
-                          const file = originals.current.get(s.image);
+                          const file = sourceFiles.get(s.image);
                           if (file) onStart(file);
                         }}
                       >
@@ -421,6 +434,21 @@ export default function Journey({
                 } else setMusic(f ?? null);
               }}
             />
+            {music && (
+              <span className="block break-all">
+                {music.name}{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => {
+                    setMusic(null);
+                    setClip(null);
+                  }}
+                >
+                  Remove music
+                </button>
+              </span>
+            )}
           </label>
           <label className="flex items-center gap-2">
             <input
@@ -476,19 +504,14 @@ export default function Journey({
                 onChange={(e) => setPosition(Number(e.target.value))}
               />
             )}
-            {busy && (
-              <p role="status">
-                {busy}
-                {busy === "Recording" ? " · Keep this tab visible" : ""}
-              </p>
-            )}
+            {busy && <p role="status">{busy}</p>}
             {pairs > 0 && shots.slice(0, -1).some((s) => !s.cinematic) && (
               <p className="text-amber-200">
                 Pairs without an AI clip use local effects and may dissolve. For
                 action shots, choose Direct scenes.
               </p>
             )}
-            {busy === "Recording" ? (
+            {busy.startsWith("Recording") ? (
               <button
                 className={button}
                 onClick={() => controller.current?.abort()}
@@ -522,6 +545,7 @@ export default function Journey({
                   Back to preview
                 </button>
                 <SaveReel
+                  prefix={prefix}
                   key={clip.url}
                   clip={clip}
                   title={title}
@@ -539,12 +563,14 @@ export default function Journey({
 }
 
 export function SaveReel({
+  prefix,
   clip,
   title,
   busy,
   setBusy,
   setError,
 }: {
+  prefix: string;
   clip: { blob: Blob; url: string };
   title: string;
   busy: string;
@@ -553,7 +579,7 @@ export function SaveReel({
 }) {
   const [consent, setConsent] = useState(false),
     [saved, setSaved] = useState("");
-  const [caption, setCaption] = useState("");
+  const [caption, setCaption] = useField(prefix + "caption", "");
   async function save() {
     if (!clip || !consent || busy || saved) return;
     setBusy("Saving");

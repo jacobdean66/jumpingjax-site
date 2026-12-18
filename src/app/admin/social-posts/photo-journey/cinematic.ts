@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import type { Story } from "@/lib/social-posts/auto-journey";
 import type { Shot } from "./engine";
 
@@ -17,6 +18,7 @@ export async function generatePair(
   onStatus: (message: string) => void,
   signal: AbortSignal,
   storyMotion = false,
+  onJob?: (job: string) => void,
 ) {
   const form = new FormData();
   form.append("start", await jpeg(first), "start.jpg");
@@ -24,7 +26,7 @@ export async function generatePair(
   form.append("requestId", "journey-" + crypto.randomUUID());
   form.append("consent", "approve-paid-pair");
   if (storyMotion) form.append("storyMotion", "yes");
-  const blob = await predict(form, false, onStatus, signal);
+  const blob = await predict(form, false, onStatus, signal, onJob);
   return loadClip(blob);
 }
 export async function animateScene(
@@ -33,6 +35,7 @@ export async function animateScene(
   step: number,
   onStatus: (message: string) => void,
   signal: AbortSignal,
+  onJob?: (job: string) => void,
 ) {
   const form = new FormData();
   form.append("start", await jpeg(first), "opening.jpg");
@@ -40,9 +43,10 @@ export async function animateScene(
   form.append("step", String(step));
   form.append("consent", "approve-paid-action");
   form.append("requestId", "journey-" + crypto.randomUUID());
-  return loadClip(await predict(form, false, onStatus, signal));
+  return loadClip(await predict(form, false, onStatus, signal, onJob));
 }
-async function loadClip(blob: Blob) {
+export const videoFiles = new WeakMap<HTMLVideoElement, Blob>();
+export async function loadClip(blob: Blob) {
   const src = URL.createObjectURL(blob);
   const video = document.createElement("video");
   video.muted = true;
@@ -66,6 +70,7 @@ async function loadClip(blob: Blob) {
     });
     if (!Number.isFinite(video.duration) || video.duration < 1)
       throw Error("Invalid transition length.");
+    videoFiles.set(video, blob);
     return video;
   } catch (error) {
     URL.revokeObjectURL(src);
@@ -78,6 +83,7 @@ export async function generateScene(
   step: number,
   onStatus: (message: string) => void,
   signal: AbortSignal,
+  onJob?: (job: string) => void,
 ) {
   const form = new FormData();
   for (const ref of refs)
@@ -86,7 +92,7 @@ export async function generateScene(
   form.append("consent", "approve-paid-story");
   form.append("story", JSON.stringify(story));
   form.append("step", String(step));
-  const image = await predict(form, true, onStatus, signal);
+  const image = await predict(form, true, onStatus, signal, onJob);
   return new File([image], "scene.jpg", { type: "image/jpeg" });
 }
 async function predict(
@@ -94,6 +100,7 @@ async function predict(
   still: boolean,
   onStatus: (message: string) => void,
   signal: AbortSignal,
+  onJob?: (job: string) => void,
 ) {
   const url = "/api/social-posts/photo-journey/transition";
   const headers = {
@@ -112,13 +119,30 @@ async function predict(
   const result = await started.json();
   if (!started.ok || !result.job)
     throw Error(result.error || "Could not start this transition.");
+  // Commit the job reference before yielding to background timers.
+  flushSync(() => {
+    onJob?.(result.job);
+    onStatus("Submitted · rendering in background");
+  });
+  return pollJob(result.job, headers["x-journey-scene"], onStatus, signal);
+}
+// A resumed request can only read an existing job, never submit another one.
+export async function pollJob(
+  job: string,
+  scene: string,
+  onStatus: (message: string) => void,
+  signal: AbortSignal,
+) {
+  if (!job) throw Error("Missing render reference.");
+  const url = "/api/social-posts/photo-journey/transition";
+  const still = scene === "still";
   for (let i = 0; i < 120; i++) {
     await new Promise((resolve) => setTimeout(resolve, 4000));
     signal.throwIfAborted();
     onStatus("Rendering · " + (i + 1) * 4 + "s elapsed");
     const response = await fetch(url, {
       method: "POST",
-      headers: { ...headers, "x-journey-job": result.job },
+      headers: { "x-journey-scene": scene, "x-journey-job": job },
       signal,
     });
     if (!response.ok)

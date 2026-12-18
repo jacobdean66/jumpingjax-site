@@ -1,4 +1,5 @@
 "use client";
+import { useOnRestore, useField } from "../draft";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, ArrowDown, Plus, Trash2 } from "lucide-react";
 import {
@@ -10,7 +11,7 @@ import {
 } from "@/lib/social-posts/directed-journey";
 import { plan, storySchema, type Story } from "@/lib/social-posts/auto-journey";
 import { prepare, type Shot } from "../engine";
-import { animateScene, generateScene } from "../cinematic";
+import { pollJob, loadClip, animateScene, generateScene } from "../cinematic";
 import { SaveReel } from "../Journey";
 
 const field =
@@ -40,17 +41,23 @@ export default function Director({
   busy: string;
   setBusy: (text: string) => void;
 }) {
-  const [rows, setRows] = useState(() => starter("Journey"));
-  const [look, setLook] = useState<(typeof looks)[number]>("Live action"),
-    [ending, setEnding] = useState("");
-  const [title, setTitle] = useState(""),
-    [endText, setEndText] = useState(""),
-    [music, setMusic] = useState<File | null>(null);
+  const [rows, setRows] = useField("direct.rows", () => starter("Journey"));
+  const [look, setLook] = useField<(typeof looks)[number]>(
+      "direct.look",
+      "Live action",
+    ),
+    [ending, setEnding] = useField("direct.ending", "");
+  const [title, setTitle] = useField("direct.title", ""),
+    [endText, setEndText] = useField("direct.endText", ""),
+    [music, setMusic] = useField<File | null>("direct.music", null);
   const [error, setError] = useState(""),
-    [clip, setClip] = useState<{ blob: Blob; url: string } | null>(null);
+    [clip, setClip] = useField<{ blob: Blob; url: string } | null>(
+      "direct.clip",
+      null,
+    );
   const canvas = useRef<HTMLCanvasElement>(null),
     controller = useRef<AbortController | null>(null),
-    pool = useRef(new Set<string>());
+    pool = useRef(new Set(rows.flatMap((r) => (r.video ? [r.video.src] : []))));
   useEffect(() => {
     const urls = pool.current;
     return () => {
@@ -151,9 +158,18 @@ export default function Director({
       setBusy("");
     }
   }
-  async function run(kind: "frame" | "motion" | "export", indices: number[]) {
+  type Pending = { job: string; kind: "frame" | "motion"; index: number };
+  const [pending, setPending] = useField<Pending | null>(
+    "direct.pending",
+    null,
+  );
+  async function run(
+    kind: "frame" | "motion" | "export",
+    indices: number[],
+    resume?: string,
+  ) {
     if (controller.current || busy) return;
-    if (kind !== "export") {
+    if (!resume && kind !== "export") {
       if (!valid) {
         setError("Complete the portraits, ages and destination first.");
         return;
@@ -206,7 +222,7 @@ export default function Director({
         return;
       }
       const refs: Shot[] = [];
-      if (kind === "frame")
+      if (!resume && kind === "frame")
         for (const file of files) {
           signal.throwIfAborted();
           refs.push(await prepare(file!, false));
@@ -221,13 +237,20 @@ export default function Director({
         const status = (s: string) => setBusy(label + " · " + s);
         setBusy(label);
         if (kind === "frame") {
-          const file = await generateScene(
-            refs.slice(0, timeline.steps[i].people),
-            project,
-            i,
-            status,
-            signal,
-          );
+          const file = resume
+            ? new File(
+                [await pollJob(resume, "still", status, signal)],
+                "scene.jpg",
+                { type: "image/jpeg" },
+              )
+            : await generateScene(
+                refs.slice(0, timeline.steps[i].people),
+                project,
+                i,
+                status,
+                signal,
+                (job) => setPending({ job, index: i, kind }),
+              );
           const frame = await prepare(file, false);
           release(row);
           update(row.key, {
@@ -238,19 +261,19 @@ export default function Director({
           });
         } else {
           if (!row.frame) throw Error("Choose an opening image first.");
-          const video = await animateScene(
-            row.frame,
-            project,
-            i,
-            status,
-            signal,
-          );
+          const video = resume
+            ? await loadClip(await pollJob(resume, "action", status, signal))
+            : await animateScene(row.frame, project, i, status, signal, (job) =>
+                setPending({ job, index: i, kind }),
+              );
           release(row);
           pool.current.add(video.src);
           update(row.key, { video, motionKey: keys[i].motion });
         }
+        setPending(null);
       }
     } catch (e) {
+      if (!signal.aborted) setPending(null);
       setError(
         (signal.aborted
           ? "Stopped."
@@ -266,6 +289,9 @@ export default function Director({
       setBusy("");
     }
   }
+  useOnRestore(() => {
+    if (pending) void run(pending.kind, [pending.index], pending.job);
+  });
   const status = (
     <>
       {busy && (
@@ -275,7 +301,13 @@ export default function Director({
         >
           <p>{busy}</p>
           {busy !== "Saving" && busy !== "Preparing image" && (
-            <button className={btn} onClick={() => controller.current?.abort()}>
+            <button
+              className={btn}
+              onClick={() => {
+                setPending(null);
+                controller.current?.abort();
+              }}
+            >
               Stop remaining work
             </button>
           )}
@@ -583,7 +615,7 @@ export default function Director({
         <p className="text-sm">
           Review opening images before paying for motion. AI takes are five
           seconds each. Playback adjusts their speed. Changes to timing, titles
-          and music are free. Leaving clears this work.
+          and music are free.
         </p>
         {!valid && (
           <p className="text-amber-200">
@@ -661,6 +693,21 @@ export default function Director({
                 } else setMusic(f ?? null);
               }}
             />
+            {music && (
+              <span className="block break-all">
+                {music.name}{" "}
+                <button
+                  type="button"
+                  className="underline"
+                  onClick={() => {
+                    setMusic(null);
+                    setClip(null);
+                  }}
+                >
+                  Remove music
+                </button>
+              </span>
+            )}
           </label>
           <button
             className={primary}
@@ -694,6 +741,7 @@ export default function Director({
               Download MP4
             </a>
             <SaveReel
+              prefix="direct."
               key={clip.url}
               clip={clip}
               title={title}
