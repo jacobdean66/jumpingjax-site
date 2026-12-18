@@ -471,7 +471,7 @@ export default function Director({
               ? busy
                 ? job.job.startsWith("journey-")
                   ? "Sending"
-                  : "Rendering"
+                  : "Active"
                 : "Resume"
               : r.video
                 ? "Ready"
@@ -484,12 +484,13 @@ export default function Director({
                 href={"#journey-shot-" + i}
                 className="overflow-hidden rounded-xl border border-slate-600 bg-slate-950 text-center"
               >
-                <div className="relative h-16 bg-slate-800">
+                <div className="relative h-16 overflow-hidden bg-slate-800">
                   {r.frame && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={r.frame.thumb}
-                      className="h-full w-full object-cover"
+                      className="w-full object-cover"
+                      style={{ height: "100%" }}
                       alt=""
                     />
                   )}
