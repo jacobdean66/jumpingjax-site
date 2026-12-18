@@ -102,10 +102,12 @@ export function createDesk({
         "public-fact": "Business information",
         "owner-approved-policy": "Business policy",
         clarification: "Needs clarification",
+        "website-rental-form": "Rental booking in progress",
+        "website-party-form": "Party booking in progress",
         rental: "Rental enquiry",
         party: "Party enquiry",
       };
-      if (!["pending", "callback"].includes(row.outcome)) {
+      if (!["pending", "callback", "booked"].includes(row.outcome)) {
         row.event.summary = Object.hasOwn(labels, source)
           ? labels[source]
           : "Customer enquiry";
@@ -121,9 +123,23 @@ export function createDesk({
       if (r?.stage === "submitted_pending_confirmation") {
         row.outcome = "pending";
         row.event.summary = "Booking request submitted. Check confirmation.";
-        if (r.bookingId && ["rental", "facility"].includes(r.kind)) {
-          row.event.kind = r.kind;
-          row.event.booking_id = String(r.bookingId);
+        const id = String(r.websiteBookingId ?? r.bookingId ?? "");
+        const kind = /^[1-9]\d{0,14}$/.test(id)
+          ? "rental"
+          : /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(
+                id,
+              )
+            ? "facility"
+            : null;
+        if (kind && (!r.kind || kind === r.kind)) {
+          row.event.kind = kind;
+          row.event.booking_id = id;
+          if (
+            r.websiteStatus === (kind === "facility" ? "confirmed" : "approved")
+          ) {
+            row.outcome = "booked";
+            row.event.summary = "Website confirmed the booking.";
+          }
         }
       } else if (
         Number.isSafeInteger(r?.revision) &&

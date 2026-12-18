@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { privateJson } from "@/lib/security/request-guard";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { customerCards } from "@/lib/receptionist/desk/cards";
+import { customerCards, seedBookingCard } from "@/lib/receptionist/desk/cards";
 import { bridge, defaults } from "@/lib/receptionist/desk/model";
 
 export async function POST(req: Request) {
@@ -42,6 +42,10 @@ export async function POST(req: Request) {
       const { data } = await db
         .rpc("receptionist_ingest", { event: v.event })
         .throwOnError();
+      if (data && v.event.booking_id && v.event.phase !== "live")
+        await seedBookingCard(v.event).catch(() =>
+          console.warn("Booking card sync unavailable"),
+        );
       if (
         data &&
         v.event.phase === "live" &&

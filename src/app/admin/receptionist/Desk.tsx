@@ -55,48 +55,52 @@ async function request<T>(body?: unknown): Promise<T> {
   if (!res.ok) throw Error(data.error || "Unable to load records.");
   return data;
 }
-function Bookings({ items }: { items: Booking[] }) {
+function Bookings({
+  items,
+  expanded = false,
+}: {
+  items: Booking[];
+  expanded?: boolean;
+}) {
   return (
     <>
       {!items.length && <p>No linked bookings.</p>}
       {items.map((b) => {
         const d = b.day?.slice(0, 10),
           path = "/admin/" + (b.kind === "facility" ? "facility" : "rentals");
+        const href =
+          path +
+          (/^\d{4}-\d\d-\d\d$/.test(d)
+            ? "?from=" + d + "&to=" + d + "&status=all"
+            : "") +
+          (b.kind === "facility" && d && d < day(new Date().toISOString())
+            ? (/^\d{4}-\d\d-\d\d$/.test(d) ? "&" : "?") + "view=past"
+            : "") +
+          "#booking-" +
+          b.id;
         return (
           <article key={b.kind + b.id}>
             <div className="line">
               <strong>
                 {b.name} · {b.kind}
               </strong>
-              <Link
-                href={
-                  path +
-                  (/^\d{4}-\d\d-\d\d$/.test(d)
-                    ? "?from=" + d + "&to=" + d + "&status=all"
-                    : "") +
-                  (b.kind === "facility" &&
-                  d &&
-                  d < day(new Date().toISOString())
-                    ? (/^\d{4}-\d\d-\d\d$/.test(d) ? "&" : "?") + "view=past"
-                    : "") +
-                  "#booking-" +
-                  b.id
-                }
-              >
-                Open booking ↗
-              </Link>
+              <Link href={href}>Open booking ↗</Link>
             </div>
             <p>
-              {b.day} · {b.status} · Total{" "}
-              {money(b.total == null ? null : Math.round(b.total * 100))}
+              {b.day} · {b.status}{" "}
+              <Link href={href}>
+                Total{" "}
+                {money(b.total == null ? null : Math.round(b.total * 100))} ↗
+              </Link>
             </p>
             <p>{[b.phone, b.email, b.address].filter(Boolean).join(" · ")}</p>
-            <details>
+            <details open={expanded || undefined}>
               <summary>Posted to ledger · {money(b.paid)}</summary>
               {b.entries.map((e, i) => (
-                <p key={i}>
-                  {date(e.date)} · {e.purpose} · {money(e.amount)} · {e.status}
-                </p>
+                <Link key={i} href="/admin/payments">
+                  {date(e.date)} · {e.purpose} · {money(e.amount)} · {e.status}{" "}
+                  ↗
+                </Link>
               ))}
               {!b.entries.length && (
                 <p>Verify any offline payments at the desk.</p>
@@ -214,7 +218,28 @@ export default function Desk({
       document.removeEventListener("visibilitychange", run);
     };
   }, [refresh]);
+  const [detail, drill] = useState("");
+  useEffect(() => {
+    const route = () => {
+      const t =
+        location.hash === "#live"
+          ? "Live calls"
+          : location.hash === "#follow-ups"
+            ? "Follow-ups"
+            : null;
+      if (t) show(t);
+    };
+    window.addEventListener("hashchange", route);
+    const frame = requestAnimationFrame(route);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", route);
+    };
+  }, []);
   function go(t: string) {
+    drill("");
+    if (location.hash) window.history.replaceState(null, "", location.pathname);
+    window.scrollTo({ top: 0 });
     show(t);
     pick("");
     say("");
@@ -269,8 +294,46 @@ export default function Desk({
       .includes(query.toLowerCase()),
   );
   const c = results.find((item) => item.id === picked) || results[0];
-  const period = tab === "Performance" ? calls : today;
+  const period = tab === "Overview" ? today : calls;
   const m = metrics(period, data?.bookings || []);
+  const linked = (data?.bookings || []).filter((b) =>
+    period.some((c) => c.kind === b.kind && c.booking_id === b.id),
+  );
+  const confirmed = linked.filter((b) =>
+    ["approved", "confirmed"].includes(b.status),
+  );
+  const openCall = (id: string) => {
+    go("Conversations");
+    pick(id);
+  };
+  const list = (items: Call[]) =>
+    items.length ? (
+      items.map((r) => (
+        <button className="row" key={r.id} onClick={() => openCall(r.id)}>
+          <span>
+            {label(r)} · {date(r.started)} · {r.phase}
+            {r.estimate != null ? " · " + money(r.estimate) : ""}
+          </span>
+          <ChevronRight size={16} />
+        </button>
+      ))
+    ) : (
+      <p>No conversations in this group.</p>
+    );
+  const flags = data?.actions.filter((a) => a.action === "flag") || [];
+  const linkedList = (rows: Booking[], payments = false) =>
+    rows.length ? (
+      rows.map((b) => (
+        <div key={b.kind + b.id}>
+          <Bookings items={[b]} expanded={payments} />
+          {list(
+            period.filter((c) => c.kind === b.kind && c.booking_id === b.id),
+          )}
+        </div>
+      ))
+    ) : (
+      <p>No matching bookings in this period.</p>
+    );
   const overview = tab === "Overview",
     settings = data?.settings;
   return (
@@ -344,12 +407,29 @@ export default function Desk({
                   ["Booked value", money(m.value)],
                   ["Posted payments", money(m.paid)],
                 ].map(([key, v]) => (
-                  <div key={key}>
-                    <small>{key}</small>
+                  <button
+                    key={key}
+                    aria-expanded={detail === key}
+                    onClick={() => drill(detail === key ? "" : String(key))}
+                  >
+                    <small>{key} ↗</small>
                     <strong>{v}</strong>
-                  </div>
+                  </button>
                 ))}
               </div>
+              {detail && (
+                <section className="panel">
+                  <div className="line">
+                    <h2>{detail}</h2>
+                    <button onClick={() => drill("")}>Close</button>
+                  </div>
+                  {detail === "Conversations"
+                    ? list(period)
+                    : detail === "Posted payments"
+                      ? linkedList(linked, true)
+                      : linkedList(confirmed)}
+                </section>
+              )}
               <p>
                 {overview ? "Today, Eastern time" : "Loaded history"} · Totals
                 use unique linked bookings and their posted ledger payments.
@@ -657,7 +737,18 @@ export default function Desk({
                       addresses.
                     </p>
                     {c.phone || c.email ? (
-                      <Recall key={c.phone + "|" + c.email} call={c} />
+                      <Recall
+                        key={
+                          c.phone +
+                          "|" +
+                          c.email +
+                          "|" +
+                          c.phase +
+                          "|" +
+                          c.booking_id
+                        }
+                        call={c}
+                      />
                     ) : (
                       <button onClick={() => go("Customer memory")}>
                         Look up contact
@@ -739,38 +830,79 @@ export default function Desk({
           {tab === "Bookings" && (
             <section className="panel">
               <h2>Linked bookings</h2>
-              <Bookings items={data.bookings} />
+              {linkedList(data.bookings)}
             </section>
           )}
           {tab === "Performance" && (
             <section className="panel">
               <h2>Outcomes</h2>
               {[
+                "live",
                 "missed",
                 "review",
                 "callback",
                 "manager",
                 "pending",
+                "booked",
                 "resolved",
                 "quote",
-              ].map((k) => (
-                <article key={k} className="line">
-                  <b>{k}</b>
-                  {calls.filter((c) => c.phase === k).length}
-                </article>
-              ))}
-              <p>Open quote value · {money(m.quotes)}</p>
-              <p>
-                Confirmed bookings per 100 conversations ·{" "}
-                {calls.length
-                  ? ((m.confirmed * 100) / calls.length).toFixed(1)
-                  : "—"}
-              </p>
-              {owner && (
+              ].map((k) => {
+                const group = calls.filter((r) => r.phase === k);
+                return (
+                  <details key={k}>
+                    <summary>
+                      {k === "live" ? "Live or interrupted" : k} ·{" "}
+                      {group.length}
+                    </summary>
+                    {list(group)}
+                  </details>
+                );
+              })}
+              <details>
+                <summary>Open quote value · {money(m.quotes)}</summary>
+                {list(
+                  calls.filter(
+                    (r) =>
+                      r.phase === "quote" &&
+                      !r.booking_id &&
+                      r.task.state !== "done",
+                  ),
+                )}
+              </details>
+              <details>
+                <summary>
+                  Confirmed bookings per 100 conversations ·{" "}
+                  {calls.length
+                    ? ((m.confirmed * 100) / calls.length).toFixed(1)
+                    : "—"}
+                </summary>
                 <p>
-                  Flagged in recent reviews ·{" "}
-                  {data.actions.filter((a) => a.action === "flag").length}
+                  {confirmed.length} confirmed bookings divided by{" "}
+                  {calls.length} conversations, multiplied by 100.
                 </p>
+                {linkedList(confirmed)}
+                <h3>All conversations</h3>
+                {list(calls)}
+              </details>
+              {owner && (
+                <details>
+                  <summary>Flagged in recent reviews · {flags.length}</summary>
+                  {flags.length ? (
+                    flags.map((a, i) => (
+                      <article key={i}>
+                        {a.actor} · {date(a.created)}
+                        <p>{a.detail}</p>
+                        {calls.some((r) => r.id === a.session_id) && (
+                          <button onClick={() => openCall(a.session_id)}>
+                            Open conversation
+                          </button>
+                        )}
+                      </article>
+                    ))
+                  ) : (
+                    <p>No flagged conversations.</p>
+                  )}
+                </details>
               )}
             </section>
           )}

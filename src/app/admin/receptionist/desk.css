@@ -123,7 +123,7 @@
   background: #c7f5de;
 }
 .desk .panel,
-.desk .stats > div {
+.desk .stats > button {
   border: 1px solid var(--border);
   border-radius: 20px;
   background: white;
@@ -139,17 +139,17 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   margin-top: 18px;
 }
-.desk .stats > div {
+.desk .stats > button {
   padding: 14px 20px;
   border-top: 4px solid #2ac89d;
 }
-.desk .stats > div:nth-child(2) {
+.desk .stats > button:nth-child(2) {
   border-top-color: #f6bf44;
 }
-.desk .stats > div:nth-child(3) {
+.desk .stats > button:nth-child(3) {
   border-top-color: #ef80b8;
 }
-.desk .stats > div:nth-child(4) {
+.desk .stats > button:nth-child(4) {
   border-top-color: #5085ec;
 }
 .desk .stats strong {
@@ -230,7 +230,7 @@
     grid-template-columns: 1fr 1fr;
     gap: 9px;
   }
-  .desk .stats > div {
+  .desk .stats > button {
     padding: 10px;
   }
   .desk .conversation-list > .panel:first-child {
@@ -265,4 +265,15 @@
 }
 .desk .customer-editor select {
   width: 100%;
+}
+
+.desk .stats > button {
+  display: block;
+  text-align: left;
+}
+.desk .stats > button[aria-expanded="true"] {
+  background: #e8efff;
+}
+.desk .stats > button:hover {
+  box-shadow: 0 3px 12px #16356326;
 }

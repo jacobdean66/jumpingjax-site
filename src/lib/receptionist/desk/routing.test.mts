@@ -218,3 +218,31 @@ test("expired guidance can be replaced even when there has been no caller speech
   t = 31000;
   assert.ok(r.guidance(scope, "verify").accepted);
 });
+test("actual signed website receipt fields link rentals and parties through hangup", async () => {
+  for (const [id, status, kind, phase] of [
+    ["123", "pending", "rental", "pending"],
+    ["3d62c7e5-218b-4a80-bd41-b23064008226", "confirmed", "facility", "booked"],
+  ]) {
+    let last;
+    const d = createDesk({
+      origin: "https://example.com",
+      key: "ab".repeat(32),
+      callingNumber: () => null,
+      send: async (_: URL, req: { body: string }) => {
+        last = JSON.parse(req.body).event;
+        return Response.json({ accepted: true });
+      },
+    });
+    await d.start(scope);
+    await d.receipt(scope, {
+      stage: "submitted_pending_confirmation",
+      websiteBookingId: id,
+      websiteStatus: status,
+    });
+    await d.turn(scope, "website-party-form");
+    await d.end(scope);
+    assert.equal(last.kind, kind);
+    assert.equal(last.booking_id, id);
+    assert.equal(last.phase, phase);
+  }
+});

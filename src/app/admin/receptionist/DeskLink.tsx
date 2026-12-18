@@ -2,7 +2,11 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 export default function DeskLink() {
-  const [status, set] = useState("Open inbox");
+  const [status, set] = useState<{
+    live: number;
+    open: number;
+    limited: boolean;
+  }>();
   useEffect(() => {
     let stopped = false;
     async function refresh() {
@@ -13,16 +17,9 @@ export default function DeskLink() {
         });
         if (!res.ok) throw Error();
         const d = await res.json();
-        if (!stopped)
-          set(
-            d.live +
-              " live · " +
-              d.open +
-              " follow-ups" +
-              (d.limited ? " (latest 500)" : ""),
-          );
+        if (!stopped) set(d);
       } catch {
-        if (!stopped) set("Counts unavailable");
+        if (!stopped) set(undefined);
       }
     }
     void refresh();
@@ -33,12 +30,19 @@ export default function DeskLink() {
     };
   }, []);
   return (
-    <Link
-      className="my-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-5 py-4 font-bold text-blue-950"
-      href="/admin/receptionist"
-    >
-      <span>Receptionist</span>
-      <span>{status} ↗</span>
-    </Link>
+    <div className="my-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-5 py-4 font-bold text-blue-950">
+      <Link href="/admin/receptionist">Receptionist ↗</Link>
+      {status ? (
+        <span>
+          <Link href="/admin/receptionist#live">{status.live} live</Link> ·{" "}
+          <Link href="/admin/receptionist#follow-ups">
+            {status.open} follow-ups
+          </Link>
+          {status.limited ? " (latest 500)" : ""}
+        </span>
+      ) : (
+        <Link href="/admin/receptionist">Open inbox</Link>
+      )}
+    </div>
   );
 }
