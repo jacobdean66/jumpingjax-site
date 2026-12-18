@@ -1,29 +1,160 @@
-export type AiAdMemory = {
-  id?: string;
-  role: "user" | "assistant";
-  prompt?: string;
-  content: string;
-  image_url?: string;
-  video_url?: string;
-  model?: string;
-  duration?: number;
-  rating?: "like" | "dislike" | null;
-  created_at?: string;
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { bucket } from "@/lib/social-posts/marketing-library";
+
+const formats: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
 };
-
-const DEFAULT_AI_VIDEO_APP_URL = "https://ai-video-app-orcin.vercel.app";
-
-export async function loadAiAdMemory(limit = 30): Promise<AiAdMemory[]> {
-  const baseUrl =
-    process.env.AI_VIDEO_APP_URL?.trim() || DEFAULT_AI_VIDEO_APP_URL;
-  const url = `${baseUrl.replace(/\/+$/, "")}/api/memory?limit=${limit}`;
-
-  try {
-    const response = await fetch(url, { cache: "no-store" });
-    if (!response.ok) return [];
-    const data = (await response.json()) as { memory?: AiAdMemory[] };
-    return data.memory ?? [];
-  } catch {
-    return [];
+async function original(value: string) {
+  const inline = /^data:(image\/(?:png|jpeg|webp));base64,/i.exec(value);
+  if (inline)
+    return {
+      type: inline[1].toLowerCase(),
+      bytes: Buffer.from(value.slice(inline[0].length), "base64"),
+    };
+  const url = new URL(value);
+  if (
+    url.protocol !== "https:" ||
+    url.port ||
+    url.username ||
+    url.password ||
+    !(
+      url.hostname === "pweglvzxrwbbvuddtozh.supabase.co" ||
+      url.hostname === "replicate.delivery" ||
+      url.hostname.endsWith(".replicate.delivery")
+    )
+  )
+    return null;
+  const r = await fetch(url, {
+    signal: AbortSignal.timeout(14000),
+    redirect: "error",
+    cache: "no-store",
+  });
+  if (!r.ok || !r.body) return null;
+  const type = r.headers.get("content-type")?.split(";")[0] || "";
+  if (!Object.hasOwn(formats, type)) return null;
+  const reader = r.body.getReader(),
+    chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    total += chunk.value.byteLength;
+    if (total > 52428800) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(chunk.value);
   }
+  return { type, bytes: Buffer.concat(chunks) };
+}
+// The source is frozen. A page can safely be replayed after a disconnect.
+export async function recoverAd(
+  source: "references" | "memory",
+  offset: number,
+) {
+  const key = process.env.JJX_MARKETING_BRIDGE;
+  if (!key) throw Error();
+  const r = await fetch(
+    "https://ai-video-app-orcin.vercel.app/api/archive?source=" +
+      source +
+      "&offset=" +
+      offset,
+    {
+      headers: { authorization: "Bearer " + key },
+      redirect: "error",
+      signal: AbortSignal.timeout(18000),
+      cache: "no-store",
+    },
+  );
+  if (!r.ok) throw Error();
+  const { row } = await r.json();
+  if (row === null)
+    return {
+      next: source === "memory" ? { source: "references", offset: 0 } : null,
+      missing: 0,
+    };
+  if (!row?.id || !/^[-\w]+$/.test(String(row.id))) throw Error();
+  const db = createServiceRoleClient();
+  const files =
+    source === "references"
+      ? [["reference", row.signed_url]]
+      : [
+          ["video", row.video_url],
+          ["image", row.image_url],
+        ].filter((pair) => pair[1]);
+  if (!files.length) files.push(["idea", null]);
+  let missing = 0;
+  for (const [slot, url] of files) {
+    const id = "legacy:" + source + ":" + row.id + ":" + slot;
+    const previous = await db
+      .from("marketing_library")
+      .select("storage_path")
+      .eq("id", id)
+      .maybeSingle();
+    if (previous.error) throw Error();
+    if (!previous.data?.storage_path) {
+      const file = url ? await original(url).catch(() => null) : null;
+      let storage_path = null,
+        kind = "concept";
+      if (file?.bytes.length && file.bytes.length <= 52428800) {
+        kind = file.type.split("/")[0];
+        storage_path =
+          "archive/" +
+          source +
+          "/" +
+          row.id +
+          "-" +
+          slot +
+          "." +
+          formats[file.type];
+        const saved = await db.storage
+          .from(bucket)
+          .upload(storage_path, file.bytes, {
+            contentType: file.type,
+            upsert: true,
+          });
+        if (saved.error) throw Error();
+      } else if (slot !== "idea") missing++;
+      const prompt = row.prompt || row.source_note || row.content || "";
+      const title =
+        String(row.name || prompt || "AI Ads").slice(0, 120) +
+        (kind === "concept" && slot !== "idea"
+          ? " (original unavailable)"
+          : "");
+      const saved = await db
+        .from("marketing_library")
+        .upsert({
+          id,
+          title,
+          kind,
+          storage_path,
+          prompt,
+          origin: "AI Ads",
+          created_at: row.created_at,
+          metadata: {
+            role: row.role,
+            model: row.model,
+            duration: row.duration,
+            content: row.content,
+            rating: row.rating,
+            original_path: row.storage_path,
+          },
+        });
+      if (saved.error) throw Error();
+    }
+    if (row.rating && slot === files[0][0]) {
+      const vote = await db
+        .from("marketing_feedback")
+        .upsert(
+          { id, vote: row.rating === "like" ? 1 : -1 },
+          { onConflict: "id", ignoreDuplicates: true },
+        );
+      if (vote.error) throw Error();
+    }
+  }
+  return { next: { source, offset: offset + 1 }, missing };
 }

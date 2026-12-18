@@ -43,8 +43,7 @@ export function adminNavigation(role: AdminRole): { primary: AdminNavItem[]; gro
   ];
   if (owner) groups.push(
     { label: "Marketing", items: [
-      { id: "social-posts", label: "Social Posts", href: "/admin/social-posts" },
-      { id: "ai-ads", label: "AI Ads", href: "/admin/ai-ads" },
+      { id: "social-posts", label: "Marketing Studio", href: "/admin/social-posts", description: "AI Ads and Social Posts" },
       { id: "campaigns", label: "Campaign Hub", href: "/admin/campaigns" },
       { id: "memberships", label: "Memberships", href: "/admin/memberships" },
       { id: "party-pitches", label: "Party Pitches", href: "/admin/party-pitches" },

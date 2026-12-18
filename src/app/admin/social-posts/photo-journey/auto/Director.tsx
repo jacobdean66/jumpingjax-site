@@ -1,4 +1,5 @@
 "use client";
+import {SaveMedia} from "../../marketing/SaveMedia";
 import Music from "../Music";
 import { flushSync } from "react-dom";
 import { useDraftCheckpoint, useOnRestore, useField } from "../draft";
@@ -811,6 +812,7 @@ export default function Director({
                   >
                     {r.video ? "Redo motion" : "Animate scene"} · ~$0.30
                   </button>
+                  {r.video&&<SaveMedia key={r.video.src} media={r.video.src} title={"Take "+(i+1)}/>}
                   {r.video && (
                     <a
                       className="ml-3 text-sm underline"
@@ -993,7 +995,8 @@ export default function Director({
             >
               Download MP4
             </a>
-            <SaveReel
+            <SaveMedia key={"private"+clip.url} media={clip.blob} title="Photo Journey reel"/>
+<SaveReel
               prefix="direct."
               key={clip.url}
               clip={clip}

@@ -1,3 +1,4 @@
+import Marketing from "./marketing/Marketing";
 import ModalWorkspace from "./ModalWorkspace";
 import WorkspaceNav from "./WorkspaceNav";
 import Panel from "./viral/Panel";
@@ -29,6 +30,10 @@ export default async function AdminSocialPostsPage({ searchParams }: Props) {
   const query = token ? `?token=${encodeURIComponent(token)}` : "";
   const owner=auth.role==="owner"&&!auth.identity.readOnly;
   const view=owner?resolved?.view:undefined;
+  if(owner&&!resolved?.message&&!resolved?.error&&(!view||["create","library","campaigns","calendar","performance","renders"].includes(view))){
+    const page=view||"create";
+    return <Marketing initial={page.charAt(0).toUpperCase()+page.slice(1)}/>;
+  }
   if(view==="viral")return <main className="sp-page"><section className="sp-container">
     <SocialPostsPageHeader title="Social Posts" />
     <WorkspaceNav view={view}/>

@@ -18,7 +18,7 @@ const GROUPS: NavGroup[] = [
   {
     label: "Create and Review",
     items: [
-      { href: "/admin/social-posts", label: "Social Post Drafts", exact: true },
+      { href: "/admin/social-posts", label: "Marketing Studio", exact: true },
       { href: "/admin/social-posts/working-context", label: "Working context" },
     ],
   },

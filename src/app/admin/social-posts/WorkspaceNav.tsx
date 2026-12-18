@@ -10,7 +10,7 @@ export default function WorkspaceNav({ view }: { view?: string }) {
       {(
         [
           ["drafts", "Drafts", Files],
-          ["studio","Studio",Sparkles],
+          ["studio","Marketing Studio",Sparkles],
           ["viral", "Viral intelligence", Radar],
           ["modal", "Modal video", Clapperboard],
         ] as const
@@ -23,7 +23,7 @@ export default function WorkspaceNav({ view }: { view?: string }) {
             prefetch={false}
             aria-current={selected ? "page" : undefined}
             href={
-              id==="studio"?"/admin/social-posts/studio":"/admin/social-posts" + (id === "drafts" ? "" : "?view=" + id)
+              id==="studio"?"/admin/social-posts":"/admin/social-posts?view=" + id
             }
             style={{
               background: selected ? "#67e8cb" : "transparent",

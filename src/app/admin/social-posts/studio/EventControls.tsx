@@ -33,8 +33,9 @@ export function EventControls({
   go,
   file,
   run,
-  notice,
+  notice,imports=false,incoming,onImported,
 }: {
+ imports?:boolean; incoming?:SavedClip;onImported?:()=>void;
   tab: string;
   products: Product[];
   project: Project;
@@ -51,7 +52,7 @@ export function EventControls({
     e = s.event!,
     n = d.shots.length;
   const [custom, name] = useState("");
-  const [manage, manageScenes] = useState(false);
+  const [manage, manageScenes] = useState(imports||!!incoming);
   const choices = products.filter(
     (x) =>
       x.slug !== p.slug &&
@@ -148,10 +149,12 @@ export function EventControls({
         patch({ shots: [next], index: 0, format: "Reel", approved: false });
         go("Render");
       } else append(next);
+      if (input===incoming) onImported?.();
     });
   }
   const manager = (
     <>
+    {incoming&&<button className="primary" disabled={n===10} onClick={()=>insert(incoming)}>Add {incoming.title}</button>}
       <div className="pair">
         <button
           disabled={n === 10}

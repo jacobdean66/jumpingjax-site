@@ -91,6 +91,9 @@ export async function POST(req: NextRequest, context: RouteContext) {
       );
     }
 
+    if (auth.role !== "owner" || auth.identity.readOnly || req.headers.get("sec-fetch-site")==="cross-site") {
+      return NextResponse.json({ok:false,error:"Owner login required."},{status:403});
+    }
     const schemaGuard = await socialPostAdminSchemaGuardResponse();
     if (schemaGuard) {
       return schemaGuard;

@@ -1,4 +1,5 @@
 "use client";
+import {SaveMedia} from "../marketing/SaveMedia";
 import { flushSync } from "react-dom";
 import Music from "./Music";
 import { useDraftCheckpoint, useOnRestore, useField } from "./draft";
@@ -560,7 +561,8 @@ export default function Journey({
                 <button disabled={!!busy} className={button} onClick={reset}>
                   Back to preview
                 </button>
-                <SaveReel
+                <SaveMedia key={"private"+clip.url} media={clip.blob} title="Photo Journey reel"/>
+<SaveReel
                   prefix={prefix}
                   key={clip.url}
                   clip={clip}
