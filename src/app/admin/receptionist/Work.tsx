@@ -1,5 +1,11 @@
 "use client";
-import { useState } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  useImperativeHandle,
+  type Ref,
+} from "react";
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import { post } from "./PhoneLink";
@@ -33,18 +39,59 @@ function jpeg(source: CanvasImageSource, w: number, h: number) {
   }
   throw Error();
 }
+export type LiveScreen = { frame: () => string; stop: () => void };
 export function Screen({
+  liveRef,
+  notify,
   screen,
   set,
   busy,
 }: {
+  liveRef: Ref<LiveScreen>;
+  notify: (live: boolean) => void;
   screen: string;
   set: (s: string) => void;
   busy: boolean;
 }) {
   const [error, tell] = useState(""),
     [loading, lock] = useState(false);
-  async function attach(file?: File) {
+  const video = useRef<HTMLVideoElement>(null),
+    source = useRef<MediaStream | null>(null),
+    version = useRef(0);
+  const [live, sharing] = useState(false);
+  function stop() {
+    version.current++;
+    const old = source.current;
+    source.current = null;
+    old?.getTracks().forEach((t) => t.stop());
+    if (video.current) video.current.srcObject = null;
+    sharing(false);
+    notify(false);
+    lock(false);
+  }
+  useEffect(
+    () => () => {
+      version.current++;
+      source.current?.getTracks().forEach((t) => t.stop());
+      notify(false);
+    },
+    [notify],
+  );
+  function frame() {
+    const el = video.current;
+    if (
+      !el ||
+      !source.current ||
+      source.current.getVideoTracks()[0]?.readyState !== "live" ||
+      el.readyState < 2
+    )
+      throw Error("Sharing ended. Select a screen again.");
+    return jpeg(el, el.videoWidth, el.videoHeight);
+  }
+  useImperativeHandle(liveRef, () => ({ frame, stop }));
+  async function attach(file?: File, continuous = false) {
+    stop();
+    const current = version.current;
     lock(true);
     tell("");
     set("");
@@ -63,28 +110,59 @@ export function Screen({
           video: true,
           audio: false,
         });
-        try {
-          const video = document.createElement("video");
-          video.srcObject = stream;
-          video.muted = true;
-          await video.play();
-          set(jpeg(video, video.videoWidth, video.videoHeight));
-        } finally {
+        if (current !== version.current) {
           stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        source.current = stream;
+        stream.getVideoTracks()[0].addEventListener(
+          "ended",
+          () => {
+            if (current === version.current) {
+              stop();
+              tell("Screen sharing ended.");
+            }
+          },
+          { once: true },
+        );
+        const el = video.current!;
+        el.srcObject = stream;
+        await el.play();
+        if (current !== version.current) return;
+        if (continuous) {
+          sharing(true);
+          notify(true);
+        } else {
+          set(frame());
+          stop();
         }
       }
     } catch {
-      tell("No image attached. Try a PNG or JPEG under 15 MB.");
+      if (current === version.current) {
+        stop();
+        tell(
+          "No image attached. Choose a window in a desktop browser or upload a PNG or JPEG under 15 MB.",
+        );
+      }
     } finally {
-      lock(false);
+      if (current === version.current) lock(false);
     }
   }
   return (
-    <details className="work-box">
-      <summary>Show Jax my screen {screen ? "· Attached" : ""}</summary>
+    <details
+      className="work-box"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) stop();
+      }}
+    >
+      <summary>
+        Show Jax my screen {live ? "· Live" : screen ? "· Attached" : ""}
+      </summary>
       <p>
-        Share one image with Sol when you send. Crop out private details first.
-        Screenshot replies stay on this page and are excluded from saved chats.
+        Share a window to send a fresh frame with each question. Only the local
+        preview is continuous. Hide private details first. Screenshot replies
+        stay on this page and are excluded from saved chats. For clicks and
+        edits, use Computer control.
       </p>
       <input
         aria-label="Screenshot"
@@ -104,6 +182,20 @@ export function Screen({
       >
         Capture one frame
       </button>
+      <button
+        type="button"
+        className={live ? "jax-stop" : ""}
+        disabled={loading || (!live && busy)}
+        onClick={() => (live ? stop() : void attach(undefined, true))}
+      >
+        {live ? "Stop sharing" : "Start live preview"}
+      </button>
+      <video
+        ref={video}
+        muted
+        playsInline
+        style={{ display: live ? "block" : "none" }}
+      />
       {screen && (
         <>
           <a href={screen} download="preview.jpg">

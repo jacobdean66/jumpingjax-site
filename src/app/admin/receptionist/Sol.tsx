@@ -1,12 +1,13 @@
 "use client";
-import { Screen, Notebook, Proposal } from "./Work";
+import { Computer } from "./Computer";
+import { Screen, type LiveScreen, Notebook, Proposal } from "./Work";
 import {
   chooseMode,
   repeatedCheck,
   type Tool,
   type Mode,
 } from "@/lib/receptionist/desk/work";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -149,12 +150,16 @@ function Rental({ item }: { item: Item }) {
   );
 }
 export function Sol({
+  active = true,
   owner,
   go,
 }: {
+  active?: boolean;
   owner: boolean;
   go: (tab: string) => void;
 }) {
+  const liveRef = useRef<LiveScreen>(null);
+  const [live, notify] = useState(false);
   const [screen, attach] = useState(""),
     [mode, choose] = useState<Mode | "auto">("auto");
   const run = (tool: Tool) => void ask(tool.prompt, tool);
@@ -192,6 +197,7 @@ export function Sol({
       }
       if (op === "history") {
         identify(id);
+        liveRef.current?.stop();
         attach("");
         choose("auto");
         restored(true);
@@ -228,7 +234,7 @@ export function Sol({
     tell("");
     try {
       const id = thread || crypto.randomUUID();
-      const visual = compose && !!screen;
+      const visual = compose && (live || !!screen);
       const result = await post({
         ...(owner
           ? {
@@ -239,7 +245,11 @@ export function Sol({
                     ? chooseMode(question)
                     : mode
                   : "ask",
-              screen: visual ? screen : undefined,
+              screen: visual
+                ? live
+                  ? liveRef.current!.frame()
+                  : screen
+                : undefined,
               tool,
             }
           : {}),
@@ -285,6 +295,7 @@ export function Sol({
               }
               onClick={() => {
                 set([]);
+                liveRef.current?.stop();
                 attach("");
                 choose("auto");
                 identify("");
@@ -319,7 +330,18 @@ export function Sol({
           {owner && (
             <>
               <Notebook run={run} busy={busy} />
-              <Screen screen={screen} set={attach} busy={busy} />
+              {active && (
+                <>
+                  <Computer />
+                  <Screen
+                    liveRef={liveRef}
+                    notify={notify}
+                    screen={screen}
+                    set={attach}
+                    busy={busy}
+                  />
+                </>
+              )}
               <label className="line">
                 Task
                 <select
@@ -359,9 +381,11 @@ export function Sol({
             />
             <div className="line">
               <small>
-                {screen
-                  ? "One screenshot attached · unsaved turn"
-                  : "Jax saves up to 500 messages per login."}
+                {live
+                  ? "Live preview · Send shares a fresh frame"
+                  : screen
+                    ? "One screenshot attached · unsaved turn"
+                    : "Jax saves up to 500 messages per login."}
               </small>
               <button className="primary" disabled={busy || !q.trim()}>
                 <Send size={16} />

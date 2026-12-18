@@ -381,7 +381,7 @@ export default function Desk({
           </button>
         ))}
       </nav>
-      <div hidden={tab !== "Ask Jax"}><Sol owner={owner} go={go} /></div>
+      <div hidden={tab !== "Ask Jax"}><Sol active={tab==="Ask Jax"} owner={owner} go={go} /></div>
       {error && (
         <div className="warn" role="alert">
           {error} <button onClick={refresh}>Retry</button>

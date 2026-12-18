@@ -24,3 +24,14 @@ test("visual questions use a single image and skip saved chat",async()=>{
  },{record(){throw Error("saved")}});
  await ask(JSON.stringify({context:{},question:"What?",screen:"data:image/jpeg;base64,/9j/AAAA",thread:"1".repeat(36)}),(s,d)=>{assert.equal(s,200);assert.equal(d.saved,false)},"a");
 });
+test("computer assistance returns a proposal without a write tool or saved chat",async()=>{
+ const step={index:1,value:""};
+ const ask=createSol("test-key",async(url,init)=>{
+ const body=JSON.parse(init.body);
+ assert.equal(body.tools,undefined);
+ assert.equal(body.store,false);
+ assert.ok(body.text.format.strict);
+ return Response.json({status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({answer:"Open the form",draft:step})}]}]})
+ },{record(){throw Error("saved")}});
+ await ask(JSON.stringify({mode:"assist",context:{controls:[[1,"click","Add"]]},question:"Open the form"}),(s,d)=>{assert.equal(s,200);assert.equal(d.saved,false);assert.deepEqual(d.draft,step)},"a");
+});
