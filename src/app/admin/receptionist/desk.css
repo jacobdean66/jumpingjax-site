@@ -336,3 +336,9 @@
     flex: 1;
   }
 }
+.desk .jax-work {margin-top:16px;scroll-margin-top:16px}
+.desk .jax-work iframe{width:100%;height:65vh;border:1px solid var(--border);border-radius:14px;margin-top:12px}
+.desk .jax-work :is(input,select),.desk .sol-grid select{max-width:100%;min-height:44px}
+.desk .jax-work button{min-height:44px}
+.desk .jax-work form.line input{flex:1 1 125px;width:10rem}
+.desk .jax-work [aria-label="Permanent Agent browser controls"] {background:#143979;color:white;padding:16px}

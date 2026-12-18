@@ -181,7 +181,7 @@ export default function Desk({
   staff: string;
 }) {
   const [data, set] = useState<Data>(),
-    [tab, show] = useState("Ask Sol"),
+    [tab, show] = useState("Ask Jax"),
     [query, search] = useState(""),
     [now, tick] = useState(0),
     [picked, pick] = useState(""),
@@ -361,7 +361,7 @@ export default function Desk({
       </header>
       <nav>
         {[
-          "Ask Sol",
+          "Ask Jax",
           "Overview",
           "Live calls",
           "Conversations",
@@ -381,7 +381,7 @@ export default function Desk({
           </button>
         ))}
       </nav>
-      <div hidden={tab !== "Ask Sol"}><Sol owner={owner} go={go} /></div>
+      <div hidden={tab !== "Ask Jax"}><Sol owner={owner} go={go} /></div>
       {error && (
         <div className="warn" role="alert">
           {error} <button onClick={refresh}>Retry</button>

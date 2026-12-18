@@ -1,3 +1,4 @@
+import {jax,localPhone} from './jax.mjs';
 import {createSol} from './sol.mjs';
 import {createServer} from 'node:http';
 import {createHash,timingSafeEqual} from 'node:crypto';
@@ -12,11 +13,11 @@ const paths=new Map([
 const draftPath='/webhook/jjx-social-draft-model-v1';
 const draftUpstream='http://127.0.0.1:5678/webhook/JjxSocialDraftV1/authenticated%2520draft%2520webhook/jjx-social-draft-model-v1';
 const digest=s=>createHash('sha256').update(s).digest();
-export function createGateway({token,upstream='http://127.0.0.1:4330',fetchImpl=fetch,maxConcurrent=6,draftToken,solKey}) {
+export function createGateway({token,upstream='http://127.0.0.1:4330',fetchImpl=fetch,maxConcurrent=6,draftToken,solKey,desk}) {
  if(!/^[A-Za-z0-9_-]{43,128}$/.test(token))throw Error('Invalid gateway credential');
  if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(upstream))throw Error('Loopback upstream required');
  if(draftToken&&!/^[A-Za-z0-9._~-]{32,256}$/.test(draftToken))throw Error('Invalid draft gateway credential');
- const sol=createSol(solKey,fetchImpl);
+ const sol=createSol(solKey,fetchImpl,desk);
  const expected=digest('Bearer '+token);
  const draftExpected=draftToken?digest('Bearer '+draftToken):null;
  let active=0,draftActive=false;
@@ -69,7 +70,7 @@ export function createGateway({token,upstream='http://127.0.0.1:4330',fetchImpl=
    const body=Buffer.concat(chunks);
    if(req.method==='GET'&&size)return reply(400,{error:'GET body rejected.'});
    if(req.method==='POST'&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))return reply(415,{error:'JSON required.'});
-   if(req.url==='/api/internal/jumping-jax/sol')return await sol(body,reply);
+   if(req.url==='/api/internal/jumping-jax/sol')return await sol(body,reply,owner);
    const response=await fetchImpl(upstream+req.url,{method:req.method,headers:{Authorization:'Bearer '+token,'X-Jumping-Jax-Owner':owner,'Content-Type':'application/json'},...(req.method==='POST'?{body}:{}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
    if(!/application\/json/i.test(response.headers.get('content-type')??''))return reply(502,{error:'Upstream response unavailable.'});
    const reader=response.body.getReader();let length=0,parts=[];
@@ -89,7 +90,9 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const draftToken=existsSync(draftFile)?readFileSync(draftFile,'utf8').trim():undefined;
  const solFile=process.env.CREDENTIALS_DIRECTORY+'/sol-key';
  const solKey=existsSync(solFile)?readFileSync(solFile,'utf8').trim():undefined;
- const server=createGateway({token,draftToken,solKey});server.requestTimeout=12000;server.headersTimeout=10000;
+ const desk=process.env.STATE_DIRECTORY?jax({file:process.env.STATE_DIRECTORY+"/chat.db",key:solKey}):null;
+ if(desk&&process.env.RUNTIME_DIRECTORY)localPhone(desk,process.env.RUNTIME_DIRECTORY+"/phone.sock");
+ const server=createGateway({token,draftToken,solKey,desk});server.requestTimeout=12000;server.headersTimeout=10000;
  server.listen(4380,'127.0.0.1',()=>console.log('Scoped Permanent Agent gateway ready on loopback 4380.'));
  process.on('SIGTERM',()=>server.close(()=>process.exit(0)));
 }

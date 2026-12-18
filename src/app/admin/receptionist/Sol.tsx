@@ -10,16 +10,7 @@ import {
 } from "lucide-react";
 import { listed, type Item, type Reply } from "@/lib/receptionist/desk/sol";
 
-async function post(body: unknown) {
-  const r = await fetch("/api/admin/receptionist/sol", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const value = await r.json();
-  if (!r.ok) throw Error(value.error || "Request failed.");
-  return value;
-}
+import { post, PhoneLink } from "./PhoneLink";
 function Rental({ item }: { item: Item }) {
   const [row, set] = useState(item),
     [price, edit] = useState(String(item.starting_price ?? "")),
@@ -136,18 +127,63 @@ export function Sol({
     [busy, lock] = useState(false),
     [error, tell] = useState(""),
     [turns, set] = useState<(Reply & { q: string })[]>([]);
+  const [thread, identify] = useState(""),
+    [chats, store] = useState<{ thread: string; q: string }[]>([]),
+    [loaded, restored] = useState(false);
+  async function memory(op: "threads" | "history" | "forget", id = thread) {
+    if (busy) return;
+    if (op === "forget" && !confirm("Delete this saved chat?")) return;
+    lock(true);
+    tell("");
+    try {
+      const r = await post({ action: "memory", op, thread: id });
+      if (op === "threads") {
+        store(r.threads);
+        tell(r.threads.length ? "Choose a saved chat." : "No saved chats yet.");
+      }
+      if (op === "history") {
+        identify(id);
+        restored(true);
+        type("");
+        set(
+          r.turns.map((t: { q: string; answer: string }) => ({
+            ...t,
+            model: "Saved answer",
+            evidence: {},
+          })),
+        );
+      }
+      if (op === "forget") {
+        identify("");
+        set([]);
+        store([]);
+        restored(false);
+        tell("Chat deleted.");
+      }
+    } catch (e) {
+      tell((e as Error).message);
+    } finally {
+      lock(false);
+    }
+  }
   async function ask(question: string) {
     if (!question.trim() || busy) return;
     lock(true);
     tell("");
     try {
+      const id = thread || crypto.randomUUID();
       const result = await post({
+        thread: id,
         action: "ask",
         question,
         history: turns
           .slice(-3)
           .map((t) => ({ q: t.q, a: t.answer.slice(0, 600) })),
       });
+      if (result.saved) {
+        identify(id);
+        restored(false);
+      } else tell("This answer was not saved.");
       set((old) => [...old, { ...result, q: question }]);
       type("");
     } catch (e) {
@@ -157,191 +193,248 @@ export function Sol({
     }
   }
   return (
-    <div className="sol-grid">
-      <section className="panel">
-        <div className="line">
-          <h2>Ask Sol</h2>
-          <button
-            disabled={busy || (!turns.length && !q)}
-            onClick={() => {
-              set([]);
-              type("");
-              tell("");
-            }}
-          >
-            New conversation
-          </button>
-        </div>
-        <p>
-          Ask about the desk{owner ? ", inventory or website" : ""}. Leave out
-          names, contact details and payment information.
-        </p>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void ask(q);
-          }}
-        >
-          <textarea
-            aria-label="Ask Sol"
-            rows={3}
-            maxLength={1800}
-            placeholder={
-              owner
-                ? "Why is this rental still showing? Paste its URL or name."
-                : "How do I schedule a callback?"
-            }
-            value={q}
-            disabled={busy}
-            onChange={(e) => type(e.target.value)}
-          />
+    <>
+      {" "}
+      <div className="sol-grid">
+        <section className="panel">
           <div className="line">
-            <small>Chat stays in this page until you leave.</small>
-            <button className="primary" disabled={busy || !q.trim()}>
-              <Send size={16} />
-              {busy ? "Checking…" : "Send"}
+            <h2>Ask Jax</h2>
+            <button
+              disabled={busy || (!turns.length && !q)}
+              onClick={() => {
+                set([]);
+                identify("");
+                restored(false);
+                store([]);
+                type("");
+                tell("");
+              }}
+            >
+              New conversation
             </button>
           </div>
-        </form>
-        {error && <p role="alert">{error}</p>}
-        <div aria-live="polite">
-          {turns
-            .map(({ q, answer, model, evidence: e }, i) => (
-              <article className="sol-turn" key={i}>
-                <strong>{q}</strong>
-                <p style={{ whiteSpace: "pre-wrap" }}>{answer}</p>
-                <small>
-                  {model || "Direct checks"} ·{" "}
-                  {e.calls
-                    ? e.calls.live +
-                      " live · " +
-                      e.calls.open +
-                      " follow-ups" +
-                      (e.calls.limited ? " (latest 500)" : "")
-                    : "Call counts unavailable"}
-                </small>
-                {owner && (
-                  <small>
-                    {e.inventory
-                      ? e.inventory.approved +
-                        " approved · " +
-                        e.inventory.total +
-                        " inventory records"
-                      : "Inventory unavailable"}
-                  </small>
-                )}
-                {e.publicRentals?.map((r) => (
-                  <p key={r.slug}>
-                    {r.title} ·{" "}
-                    {r.price == null ? "Price unavailable" : "$" + r.price}
-                  </p>
-                ))}
-                {e.source && (
-                  <details>
-                    <summary>GitHub · {e.source.path} (excerpt)</summary>
-                    <pre style={{ whiteSpace: "pre-wrap" }}>
-                      {e.source.excerpt}
-                    </pre>
-                  </details>
-                )}
-                {e.handbook?.map((row, index) => (
-                  <details key={index}>
-                    <summary>Handbook · {row.topic}</summary>
-                    <p>{row.body}</p>
-                  </details>
-                ))}
-                {e.weekend && (
-                  <details>
-                    <summary>
-                      Slide holds · {e.weekend.saturday} – {e.weekend.sunday}
-                    </summary>
-                    {e.weekend.status !== "observed" ? (
-                      <p>Booking holds unavailable.</p>
-                    ) : (
-                      <>
-                        <p>
-                          Check availability before confirming a rental. These
-                          are existing booking holds only.
-                        </p>
-                        {e.weekend.items?.map((item, i) => (
-                          <p key={i}>
-                            {item.title} · Sat{" "}
-                            {item.blockedSaturday ? "held" : "no hold"} · Sun{" "}
-                            {item.blockedSunday ? "held" : "no hold"}
-                          </p>
-                        ))}
-                      </>
-                    )}
-                  </details>
-                )}
-                {e.page && <small>{e.page}</small>}
-                {e.vercel && (
-                  <div className="sol-item">
-                    <strong>Website checks</strong>
-                    <p>GitHub · {e.github || "Unavailable"}</p>
-                    <p>Vercel · {e.vercel}</p>
-                    <p>
-                      Supabase ·{" "}
-                      {Object.entries(e.supabase ?? {})
-                        .map(
-                          ([k, v]) =>
-                            k.replaceAll("_", " ") + " " + (v ?? "unavailable"),
-                        )
-                        .join(" · ")}
-                    </p>
-                  </div>
-                )}
-                {i === turns.length - 1 &&
-                  e.inventory?.matches.map((item) => (
-                    <Rental key={item.id} item={item} />
-                  ))}
-              </article>
-            ))
-            .reverse()}
-        </div>
-      </section>
-      <aside className="panel">
-        <h2>Quick checks</h2>
-        <button
-          disabled={busy}
-          onClick={() =>
-            ask("How many calls are live and how many follow-ups are open?")
-          }
-        >
-          <MessagesSquare size={18} />
-          Check call queue
-        </button>
-        {owner && (
-          <>
-            <button
-              disabled={busy}
-              onClick={() =>
-                ask(
-                  "Check GitHub, Vercel and Supabase. Compare main with the deployed revision.",
-                )
+          <p>
+            Ask about the desk{owner ? ", inventory or website" : ""}. Leave out
+            names, contact details and payment information.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void ask(q);
+            }}
+          >
+            <textarea
+              aria-label="Ask Jax"
+              rows={3}
+              maxLength={1800}
+              placeholder={
+                owner
+                  ? "Why is this rental still showing? Paste its URL or name."
+                  : "How do I schedule a callback?"
               }
+              value={q}
+              disabled={busy}
+              onChange={(e) => type(e.target.value)}
+            />
+            <div className="line">
+              <small>Jax saves up to 500 messages per login.</small>
+              <button className="primary" disabled={busy || !q.trim()}>
+                <Send size={16} />
+                {busy ? "Checking…" : "Send"}
+              </button>
+            </div>
+          </form>
+          <div className="line">
+            <button disabled={busy} onClick={() => memory("threads")}>
+              Saved chats
+            </button>
+            {thread && (
+              <button disabled={busy} onClick={() => memory("forget")}>
+                Delete chat
+              </button>
+            )}
+          </div>
+          {chats.length > 0 && (
+            <select
+              aria-label="Saved chat"
+              disabled={busy}
+              value={thread}
+              onChange={(e) => {
+                if (e.target.value) void memory("history", e.target.value);
+              }}
             >
-              <Activity size={18} />
-              Check website
-            </button>
-            <Link href="/admin/inventory">
-              <PackageSearch size={18} />
-              Inventory
-            </Link>
-            <button onClick={() => go("Knowledge")}>
-              Receptionist knowledge
-            </button>
-            <Link href="/admin/agents#supervisor">
-              Projects &amp; saved chats <ArrowUpRight size={16} />
-            </Link>
-            <Link href="/admin/agents#agent-controls">
-              Specialists &amp; reviews <ArrowUpRight size={16} />
-            </Link>
-          </>
-        )}
-        <button onClick={() => go("Follow-ups")}>Review follow-ups</button>
-        <button onClick={() => go("Performance")}>Call performance</button>
-      </aside>
-    </div>
+              <option value="">Choose a conversation</option>
+              {chats.map((c) => (
+                <option key={c.thread} value={c.thread}>
+                  {c.q.slice(0, 80)}
+                </option>
+              ))}
+            </select>
+          )}
+          {loaded && (
+            <p>
+              Saved replies may be out of date. Ask again for current checks.
+            </p>
+          )}
+          {error && <p role="status">{error}</p>}
+          <div aria-live="polite">
+            {turns
+              .map(({ q, answer, model, evidence: e }, i) => (
+                <article className="sol-turn" key={i}>
+                  <strong>{q}</strong>
+                  <p style={{ whiteSpace: "pre-wrap" }}>{answer}</p>
+                  {model !== "Saved answer" && (
+                    <>
+                      <small>
+                        {model || "Direct checks"} ·{" "}
+                        {e.calls
+                          ? e.calls.live +
+                            " live · " +
+                            e.calls.open +
+                            " follow-ups" +
+                            (e.calls.limited ? " (latest 500)" : "")
+                          : "Call counts unavailable"}
+                      </small>
+                      {owner && (
+                        <small>
+                          {e.inventory
+                            ? e.inventory.approved +
+                              " approved · " +
+                              e.inventory.total +
+                              " inventory records"
+                            : "Inventory unavailable"}
+                        </small>
+                      )}
+                      {e.publicRentals?.map((r) => (
+                        <p key={r.slug}>
+                          {r.title} ·{" "}
+                          {r.price == null
+                            ? "Price unavailable"
+                            : "$" + r.price}
+                        </p>
+                      ))}
+                      {e.source && (
+                        <details>
+                          <summary>GitHub · {e.source.path} (excerpt)</summary>
+                          <pre style={{ whiteSpace: "pre-wrap" }}>
+                            {e.source.excerpt}
+                          </pre>
+                        </details>
+                      )}
+                    </>
+                  )}
+                  {e.handbook?.map((row, index) => (
+                    <details key={index}>
+                      <summary>Handbook · {row.topic}</summary>
+                      <p>{row.body}</p>
+                    </details>
+                  ))}
+                  {e.weekend && (
+                    <details>
+                      <summary>
+                        Slide holds · {e.weekend.saturday} – {e.weekend.sunday}
+                      </summary>
+                      {e.weekend.status !== "observed" ? (
+                        <p>Booking holds unavailable.</p>
+                      ) : (
+                        <>
+                          <p>
+                            Check availability before confirming a rental. These
+                            are existing booking holds only.
+                          </p>
+                          {e.weekend.items?.map((item, i) => (
+                            <p key={i}>
+                              {item.title} · Sat{" "}
+                              {item.blockedSaturday ? "held" : "no hold"} · Sun{" "}
+                              {item.blockedSunday ? "held" : "no hold"}
+                            </p>
+                          ))}
+                        </>
+                      )}
+                    </details>
+                  )}
+                  {e.page && <small>{e.page}</small>}
+                  {e.vercel && (
+                    <div className="sol-item">
+                      <strong>Website checks</strong>
+                      <p>GitHub · {e.github || "Unavailable"}</p>
+                      <p>Vercel · {e.vercel}</p>
+                      <p>
+                        Supabase ·{" "}
+                        {Object.entries(e.supabase ?? {})
+                          .map(
+                            ([k, v]) =>
+                              k.replaceAll("_", " ") +
+                              " " +
+                              (v ?? "unavailable"),
+                          )
+                          .join(" · ")}
+                      </p>
+                    </div>
+                  )}
+                  {i === turns.length - 1 &&
+                    e.inventory?.matches.map((item) => (
+                      <Rental key={item.id} item={item} />
+                    ))}
+                </article>
+              ))
+              .reverse()}
+          </div>
+        </section>
+        <aside className="panel">
+          <h2>Quick checks</h2>
+          <button
+            disabled={busy}
+            onClick={() =>
+              ask("How many calls are live and how many follow-ups are open?")
+            }
+          >
+            <MessagesSquare size={18} />
+            Check call queue
+          </button>
+          {owner && (
+            <>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  ask(
+                    "Check GitHub, Vercel and Supabase. Compare main with the deployed revision.",
+                  )
+                }
+              >
+                <Activity size={18} />
+                Check website
+              </button>
+              <Link href="/admin/inventory">
+                <PackageSearch size={18} />
+                Inventory
+              </Link>
+              <button onClick={() => go("Knowledge")}>
+                Receptionist knowledge
+              </button>
+              <Link href="/admin/agents#supervisor">
+                Projects &amp; earlier chats <ArrowUpRight size={16} />
+              </Link>
+              <Link href="/admin/agents#agent-controls">
+                Specialists &amp; reviews <ArrowUpRight size={16} />
+              </Link>
+            </>
+          )}
+          <button onClick={() => go("Follow-ups")}>Review follow-ups</button>
+          <button onClick={() => go("Performance")}>Call performance</button>
+        </aside>
+      </div>
+      {owner && (
+        <PhoneLink
+          onCommand={() => go("Ask Jax")}
+          onWebsite={() => {
+            go("Ask Jax");
+            void ask(
+              "Check GitHub, Vercel and Supabase. Compare main with the deployed revision.",
+            );
+          }}
+        />
+      )}
+    </>
   );
 }

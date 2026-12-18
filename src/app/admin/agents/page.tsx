@@ -65,7 +65,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
         <AdminNav token="" role={auth.role} active="agents" compact />
       </AdminHeader>
       <p className="mt-4 max-w-3xl text-sm font-semibold text-slate-600">
-        <a href="/admin/receptionist" className="underline">Ask Sol or open the receptionist</a> · Owner tools and saved conversations
+        <a href="/admin/receptionist" className="underline">Ask Jax or open the receptionist</a> · Owner tools and saved conversations
       </p>
       <AgentWorkspace initialConversation={Boolean(initialContextId || initialRecipient)} supervisor={<>
         {permanentAgentConfigured() ? <>

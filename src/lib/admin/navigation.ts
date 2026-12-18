@@ -69,7 +69,7 @@ export function adminNavigation(role: AdminRole): { primary: AdminNavItem[]; gro
     primary: [
       { id: "home", label: "Front Desk", href: "/admin" },
       ...FRONT_DESK_TASKS,
-      { id: "agents", label: "Agent & Receptionist", href: "/admin/receptionist", description: "Ask Sol, permanent agent, live calls and follow-ups" },
+      { id: "agents", label: "Agent & Receptionist", href: "/admin/receptionist", description: "Ask Jax, Sol, permanent agent, live calls and follow-ups" },
     ],
     groups,
   };

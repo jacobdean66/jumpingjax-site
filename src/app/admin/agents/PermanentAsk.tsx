@@ -100,7 +100,7 @@ export function PermanentAsk(){
     {notice&&<p role="status" className="mt-3 rounded bg-slate-100 p-2 text-sm">{notice}</p>}
     {view==="ask"?<>
       <div className="mt-3 flex flex-wrap gap-2">
-        <a className={button} href="/admin/receptionist">Ask Sol</a>
+        <a className={button} href="/admin/receptionist">Ask Jax</a>
         {threads.length>0&&<select aria-label="Saved conversations" className={field+" w-auto max-w-full"} value={thread} disabled={busy} onChange={e=>void open(e.target.value)}>
           <option value="">Saved conversations</option>{threads.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
         </select>}

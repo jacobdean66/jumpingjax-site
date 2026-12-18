@@ -34,12 +34,31 @@ const question = z
         s,
       ),
   );
-const input = z.discriminatedUnion("action", [
+const input = z.union([
   z.object({
     action: z.literal("ask"),
     question,
+    thread: z.string().uuid().optional(),
     history: z.array(z.object({ q: question, a: z.string().max(600) })).max(3),
   }),
+  z.object({ action: z.literal("memory"), op: z.literal("threads") }),
+  z.object({
+    action: z.literal("memory"),
+    op: z.enum(["history", "forget"]),
+    thread: z.string().uuid(),
+  }),
+  z.object({
+    action: z.literal("desktop"),
+    op: z.literal("pair"),
+    device: z.string().uuid(),
+    code: z.string().regex(/^\d{6}$/),
+  }),
+  z.object({
+    action: z.literal("desktop"),
+    op: z.enum(["poll", "disconnect"]),
+    device: z.string().uuid(),
+  }),
+  z.object({ action: z.literal("parties") }),
   z.object({
     action: z.literal("change"),
     id: z.string().min(1).max(150),
@@ -287,6 +306,66 @@ export async function POST(req: Request) {
       503,
     );
   }
+  if ((v.action === "desktop" || v.action === "parties") && !owner)
+    return privateJson({ error: "Owner required." }, 403);
+  if (v.action === "parties") {
+    try {
+      const { loadPartyTaskBookings } = await import("@/lib/admin/operations");
+      const { facilityAdminDay } =
+        await import("@/lib/admin/facility-admin-date");
+      const rows = await loadPartyTaskBookings({
+        status: "all",
+        view: "upcoming",
+        today: facilityAdminDay(),
+        search: "",
+      });
+      return privateJson({
+        parties: rows
+          .filter(
+            (r) => !["cancelled", "canceled", "rejected"].includes(r.status),
+          )
+          .map((r) => ({
+            id: r.id,
+            label: [
+              r.readableDate || r.startTime,
+              r.readableTime,
+              r.childName || r.customerName,
+            ].join(" · "),
+          })),
+      });
+    } catch {
+      return privateJson({ error: "Party list unavailable." }, 503);
+    }
+  }
+  const actor = permanentAgentOwnerScope(
+    "jax:" + auth.role + ":" + auth.identity.id,
+  );
+  if (v.action === "desktop" || v.action === "memory") {
+    const connection = getPermanentAgentConnection();
+    if (connection)
+      try {
+        const res = await fetch(
+          new URL("/api/internal/jumping-jax/sol", connection.origin),
+          {
+            method: "POST",
+            body: JSON.stringify(v),
+            headers: {
+              Authorization: "Bearer " + connection.token,
+              "Content-Type": "application/json",
+              "X-Jumping-Jax-Owner": actor,
+            },
+            cache: "no-store",
+            redirect: "error",
+            signal: AbortSignal.timeout(6000),
+          },
+        );
+        if (res.ok) return privateJson(await res.json());
+      } catch {}
+    return privateJson(
+      { error: "Jax is unavailable. Reconnect and try again." },
+      503,
+    );
+  }
   const evidence = await inspect(v.question, owner).catch(
     () => ({}) as Evidence,
   );
@@ -345,7 +424,12 @@ export async function POST(req: Request) {
       })),
     },
   };
-  const payload = { question: v.question, context, history: v.history };
+  const payload = {
+    question: v.question,
+    context,
+    history: v.history,
+    thread: v.thread,
+  };
   while (
     Buffer.byteLength(JSON.stringify(payload)) > 13500 &&
     payload.history.length
@@ -363,7 +447,7 @@ export async function POST(req: Request) {
       new URL("/api/internal/jumping-jax/sol", upstream.origin),
       {
         method: "POST",
-        headers,
+        headers: { ...headers, "X-Jumping-Jax-Owner": actor },
         body: JSON.stringify(payload),
         cache: "no-store",
         redirect: "error",
@@ -375,8 +459,8 @@ export async function POST(req: Request) {
         "Sol is busy. Review the direct checks or try again later.",
       );
     if (r.ok) {
-      const { answer, model } = await r.json();
-      if (answer) return privateJson({ answer, model, evidence });
+      const { answer, model, saved } = await r.json();
+      if (answer) return privateJson({ answer, model, evidence, saved });
     }
   } catch {}
   return fallback(
