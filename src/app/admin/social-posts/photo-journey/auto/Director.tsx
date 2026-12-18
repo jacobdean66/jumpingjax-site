@@ -1,4 +1,5 @@
 "use client";
+import Music from "../Music";
 import { useOnRestore, useField } from "../draft";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, ArrowDown, Plus, Trash2 } from "lucide-react";
@@ -12,6 +13,7 @@ import {
 import { plan, storySchema, type Story } from "@/lib/social-posts/auto-journey";
 import { prepare, type Shot } from "../engine";
 import { pollJob, loadClip, animateScene, generateScene } from "../cinematic";
+import { renderBatch } from "../queue";
 import { SaveReel } from "../Journey";
 
 const field =
@@ -47,6 +49,7 @@ export default function Director({
       "Live action",
     ),
     [ending, setEnding] = useField("direct.ending", "");
+  const [loadingMusic, setLoadingMusic] = useState(false);
   const [title, setTitle] = useField("direct.title", ""),
     [endText, setEndText] = useField("direct.endText", ""),
     [music, setMusic] = useField<File | null>("direct.music", null);
@@ -95,7 +98,7 @@ export default function Director({
   const valid =
     storySchema.safeParse(project).success &&
     files.every((f) => f && f.size <= 16000000);
-  const missing = rows.filter((r) => !r.frame).length;
+  const missing = rows.filter((r) => !r.frame && !r.video).length;
   const unfilmed = rows.filter((r) => !r.video).length;
   const keys = rows.map((r, i) => {
     const step = timeline.steps[i];
@@ -158,18 +161,82 @@ export default function Director({
       setBusy("");
     }
   }
+  const [recent, setRecent] = useState<{
+    key: string;
+    takes: { created: string; job: string }[];
+  } | null>(null);
+  async function recover(row: Scene, source?: File | string) {
+    if (busy || controller.current) return;
+    if (
+      source &&
+      row.video &&
+      !window.confirm("Replace this scene’s current clip?")
+    )
+      return;
+    const job = new AbortController();
+    controller.current = job;
+    setError("");
+    setBusy("Checking recent clips…");
+    try {
+      if (!source) {
+        const res = await fetch("/api/social-posts/photo-journey/transition", {
+          method: "POST",
+          headers: { "x-journey-scene": "recent" },
+          signal: job.signal,
+        });
+        if (!res.ok)
+          throw Error(
+            "Couldn’t check recent clips. Try again or import the downloaded MP4.",
+          );
+        setRecent({ key: row.key, takes: (await res.json()).takes });
+        return;
+      }
+      setBusy("Recovering clip…");
+      const blob =
+        typeof source === "string"
+          ? await pollJob(
+              source,
+              "action",
+              () => setBusy("Recovering clip…"),
+              job.signal,
+            )
+          : source;
+      if (blob.size > 50000000) throw Error("Choose an MP4 under 50 MB.");
+      const { Input, BlobSource, MP4 } = await import("mediabunny");
+      const input = new Input({ source: new BlobSource(blob), formats: [MP4] });
+      try {
+        const track = await input.getPrimaryVideoTrack();
+        if (!track || !((await track.computeDuration()) > 0))
+          throw Error("Choose an MP4 with a video track.");
+      } finally {
+        input.dispose();
+      }
+      job.signal.throwIfAborted();
+      const video = await loadClip(blob);
+      release(row);
+      pool.current.add(video.src);
+      update(row.key, { video, motionKey: keys[rows.indexOf(row)].motion });
+      setRecent(null);
+    } catch (e) {
+      if (!job.signal.aborted)
+        setError(e instanceof Error ? e.message : "Unable to recover clip.");
+    } finally {
+      controller.current = null;
+      setBusy("");
+    }
+  }
   type Pending = { job: string; kind: "frame" | "motion"; index: number };
-  const [pending, setPending] = useField<Pending | null>(
+  const [pending, setPending] = useField<Pending | Pending[] | null>(
     "direct.pending",
     null,
   );
   async function run(
     kind: "frame" | "motion" | "export",
     indices: number[],
-    resume?: string,
+    resumeJobs?: Pending[],
   ) {
     if (controller.current || busy) return;
-    if (!resume && kind !== "export") {
+    if (!resumeJobs && kind !== "export") {
       if (!valid) {
         setError("Complete the portraits, ages and destination first.");
         return;
@@ -186,7 +253,7 @@ export default function Director({
               : " five-second action clip(s)") +
             " for about $" +
             cost +
-            "? Selected images and directions go to Replicate. Confirm rights and consent for everyone shown, including guardians for minors. Redoing a scene replaces its previous version.",
+            "? Up to two scenes start at once. Stopping cannot cancel charges for submitted scenes. Selected images and directions go to Replicate. Confirm rights and consent for everyone shown, including guardians for minors. Redoing a scene replaces its previous version.",
         )
       )
         return;
@@ -197,16 +264,15 @@ export default function Director({
     setBusy("Preparing…");
     setError("");
     try {
-      const { videoCodec, encode } = await import("./encode");
-      await videoCodec();
       if (kind === "export") {
+        setBusy("Exporting…");
+        const { exportScenes } = await import("./export-scenes");
         const videos = rows.map((row) => {
           if (!row.video) throw Error("Finish all clips first.");
           return row.video;
         });
-        const blob = await encode(
+        const blob = await exportScenes(
           canvas.current!,
-          [],
           duration,
           signal,
           (n) => setBusy("Exporting " + n + "%"),
@@ -222,20 +288,41 @@ export default function Director({
         return;
       }
       const refs: Shot[] = [];
-      if (!resume && kind === "frame")
+      if (!resumeJobs && kind === "frame")
         for (const file of files) {
           signal.throwIfAborted();
           refs.push(await prepare(file!, false));
         }
-      for (const i of indices) {
+      const active = new Map<number, string>();
+      let completed = 0;
+      const report = () =>
+        setBusy(
+          completed +
+            "/" +
+            indices.length +
+            " complete · " +
+            [...active.values()].join(" · "),
+        );
+      await renderBatch(indices, signal, async (i) => {
+        const resume = resumeJobs?.find((p) => p.index === i)?.job;
+        if (resumeJobs && !resume) throw Error("Missing render reference.");
+        const remember = (job: string) =>
+          setPending((previous) => [
+            ...(previous ? [previous].flat() : []).filter((p) => p.index !== i),
+            { job, index: i, kind },
+          ]);
         signal.throwIfAborted();
         const row = rows[i];
         const label =
           "Scene " +
           (i + 1) +
           (kind === "frame" ? " · Opening image" : " · Action clip");
-        const status = (s: string) => setBusy(label + " · " + s);
-        setBusy(label);
+        const status = (s: string) => {
+          active.set(i, "Scene " + (i + 1) + " · " + s);
+          report();
+        };
+        active.set(i, label);
+        report();
         if (kind === "frame") {
           const file = resume
             ? new File(
@@ -249,7 +336,7 @@ export default function Director({
                 i,
                 status,
                 signal,
-                (job) => setPending({ job, index: i, kind }),
+                remember,
               );
           const frame = await prepare(file, false);
           release(row);
@@ -263,15 +350,25 @@ export default function Director({
           if (!row.frame) throw Error("Choose an opening image first.");
           const video = resume
             ? await loadClip(await pollJob(resume, "action", status, signal))
-            : await animateScene(row.frame, project, i, status, signal, (job) =>
-                setPending({ job, index: i, kind }),
+            : await animateScene(
+                row.frame,
+                project,
+                i,
+                status,
+                signal,
+                remember,
               );
           release(row);
           pool.current.add(video.src);
           update(row.key, { video, motionKey: keys[i].motion });
         }
-        setPending(null);
-      }
+        completed++;
+        active.delete(i);
+        report();
+        setPending((previous) =>
+          previous ? [previous].flat().filter((p) => p.index !== i) : null,
+        );
+      });
     } catch (e) {
       if (!signal.aborted) setPending(null);
       setError(
@@ -282,7 +379,7 @@ export default function Director({
             : "Generation interrupted.") +
           (kind === "export"
             ? " Your clips are still here."
-            : " Completed work stays here. Check Replicate before paying for another attempt."),
+            : " Completed work stays here. Use Recover clip on the affected scene before paying again."),
       );
     } finally {
       controller.current = null;
@@ -290,25 +387,31 @@ export default function Director({
     }
   }
   useOnRestore(() => {
-    if (pending) void run(pending.kind, [pending.index], pending.job);
+    const jobs = pending ? [pending].flat() : [];
+    if (jobs.length)
+      void run(
+        jobs[0].kind,
+        jobs.map((j) => j.index),
+        jobs,
+      );
   });
   const status = (
     <>
       {busy && (
         <div
           role="status"
-          className="fixed bottom-4 left-1/2 z-50 w-80 max-w-full -translate-x-1/2 rounded-xl bg-slate-800 p-4 shadow-xl space-y-2"
+          className="pointer-events-none fixed bottom-2 left-1/2 z-50 flex w-[94vw] max-w-lg -translate-x-1/2 items-center justify-between gap-2 rounded-xl bg-slate-800 p-2 text-sm shadow-xl"
         >
           <p>{busy}</p>
           {busy !== "Saving" && busy !== "Preparing image" && (
             <button
-              className={btn}
+              className={btn + " pointer-events-auto shrink-0"}
               onClick={() => {
                 setPending(null);
                 controller.current?.abort();
               }}
             >
-              Stop remaining work
+              Stop queue
             </button>
           )}
         </div>
@@ -527,19 +630,62 @@ export default function Director({
                   />
                 </label>
               </div>
-              {r.frame && (
+              <div className="flex flex-wrap gap-2">
+                <button className={btn} onClick={() => recover(r)}>
+                  Recover clip · Free
+                </button>
+                <label
+                  className={btn + " relative cursor-pointer overflow-hidden"}
+                >
+                  Import MP4
+                  <input
+                    type="file"
+                    aria-label={"Import MP4 for scene " + (i + 1)}
+                    accept="video/mp4,.mp4"
+                    className="absolute inset-0 w-full opacity-0"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void recover(r, file);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </div>
+              {recent?.key === r.key && (
+                <div className="grid gap-2 text-sm" role="status">
+                  <p>
+                    {recent.takes.length
+                      ? "Select a recent Photo Journey clip for this scene. Check the preview before exporting."
+                      : "No recent clips available. If you saved a video, use Import MP4."}
+                  </p>
+                  {recent.takes.map((take) => (
+                    <button
+                      key={take.job}
+                      className={btn}
+                      onClick={() => recover(r, take.job)}
+                    >
+                      Use clip from {new Date(take.created).toLocaleString()}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {(r.frame || r.video) && (
                 <>
                   <div className="flex gap-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      className="w-2/5 rounded-xl object-contain"
-                      src={r.frame.thumb}
-                      alt={"Scene " + (i + 1) + " opening"}
-                    />
+                    {r.frame && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        className="w-2/5 rounded-xl object-contain"
+                        src={r.frame.thumb}
+                        alt={"Scene " + (i + 1) + " opening"}
+                      />
+                    )}
                     {r.video && (
                       <video
                         controls
                         playsInline
+                        preload="none"
+                        poster={r.frame?.thumb}
                         src={r.video.src}
                         className="w-1/2 rounded-xl"
                       />
@@ -550,6 +696,7 @@ export default function Director({
                       Your image sets the cast, age and location for this shot.
                     </p>
                   ) : (
+                    r.frame &&
                     r.frameKey !== keys[i].frame && (
                       <p className="text-amber-300">
                         Setup changed. Redo the image to apply it or keep this
@@ -564,7 +711,7 @@ export default function Director({
                     </p>
                   )}
                   <button
-                    disabled={!valid}
+                    disabled={!valid || !r.frame}
                     className={primary}
                     onClick={() => run("motion", [i])}
                   >
@@ -613,9 +760,10 @@ export default function Director({
           {rows.length} scenes · {duration} seconds · 720 × 1280
         </p>
         <p className="text-sm">
-          Review opening images before paying for motion. AI takes are five
-          seconds each. Playback adjusts their speed. Changes to timing, titles
-          and music are free.
+          If a render stopped, choose Recover clip on that scene first. Review
+          opening images before paying for motion. AI takes are five seconds
+          each. Playback adjusts their speed. Changes to timing, titles and
+          music are free.
         </p>
         {!valid && (
           <p className="text-amber-200">
@@ -629,7 +777,7 @@ export default function Director({
             onClick={() =>
               run(
                 "frame",
-                rows.flatMap((r, i) => (r.frame ? [] : [i])),
+                rows.flatMap((r, i) => (r.frame || r.video ? [] : [i])),
               )
             }
           >
@@ -656,7 +804,7 @@ export default function Director({
           needs your confirmation. Nothing posts automatically.
         </p>
         <fieldset
-          disabled={!!busy}
+          disabled={busy.startsWith("Exporting") || busy === "Saving"}
           className="min-w-0 space-y-3"
           onChange={() => setClip(null)}
         >
@@ -678,40 +826,18 @@ export default function Director({
               onChange={(e) => setEndText(e.target.value)}
             />
           </label>
-          <label className="block">
-            Music (optional, loops to fit)
-            <input
-              type="file"
-              className={field}
-              accept="audio/*"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f && f.size > 16000000) {
-                  setMusic(null);
-                  e.target.value = "";
-                  setError("Choose music under 16 MB.");
-                } else setMusic(f ?? null);
-              }}
-            />
-            {music && (
-              <span className="block break-all">
-                {music.name}{" "}
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => {
-                    setMusic(null);
-                    setClip(null);
-                  }}
-                >
-                  Remove music
-                </button>
-              </span>
-            )}
-          </label>
+          <Music
+            file={music}
+            loading={loadingMusic}
+            setLoading={setLoadingMusic}
+            change={(file) => {
+              setMusic(file);
+              setClip(null);
+            }}
+          />
           <button
             className={primary}
-            disabled={!!unfilmed}
+            disabled={loadingMusic || !!unfilmed || !!busy}
             onClick={() => run("export", [])}
           >
             Make MP4
@@ -719,7 +845,7 @@ export default function Director({
         </fieldset>
         {status}
         <canvas
-          hidden={!busy.startsWith("Exporting")}
+          hidden
           ref={canvas}
           width="720"
           height="1280"

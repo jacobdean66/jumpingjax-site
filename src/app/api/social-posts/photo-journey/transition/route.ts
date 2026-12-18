@@ -68,12 +68,48 @@ export async function POST(req: Request) {
       .update("journey:" + model + ":" + id)
       .digest("hex");
   const job = req.headers.get("x-journey-job");
+  const recent = req.headers.get("x-journey-scene") === "recent";
   const limited = await socialPostAdminRateLimitResponse(req, {
     route: "/api/social-posts/photo-journey/transition",
-    category: job ? "polling" : "generation",
+    category: job || recent ? "polling" : "generation",
   });
   if (limited) return limited;
   try {
+    if (recent) {
+      // Only offer completed Photo Journey action shots. Never return account
+      // history, raw prompts, provider URLs or images to the client.
+      const res = await fetch("https://api.replicate.com/v1/predictions", {
+        headers,
+        cache: "no-store",
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return fail("Could not check recent renders.", 502);
+      const { results } = await res.json();
+      const takes = [];
+      for (const row of results) {
+        if (
+          row.model !== videoModel ||
+          row.status !== "succeeded" ||
+          typeof row.output !== "string" ||
+          typeof row.input?.prompt !== "string" ||
+          !row.input.prompt.startsWith(
+            "Animate the supplied opening frame as a continuous shot. Start the action immediately.",
+          ) ||
+          !/^[a-z0-9]{8,64}$/i.test(row.id) ||
+          !Number.isFinite(Date.parse(row.created_at))
+        )
+          continue;
+        takes.push({
+          job: row.id + "." + sign(row.id),
+          created: row.created_at,
+        });
+        if (takes.length === 10) break;
+      }
+      return Response.json(
+        { takes },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
     if (job) {
       const [id, mac] = job.split(".");
       if (!/^[a-z0-9]{8,64}$/i.test(id) || mac !== sign(id))

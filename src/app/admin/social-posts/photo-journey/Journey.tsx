@@ -1,4 +1,5 @@
 "use client";
+import Music from "./Music";
 import { useOnRestore, useField } from "./draft";
 import { useEffect, useRef, useState } from "react";
 import Album from "./Album";
@@ -25,6 +26,7 @@ export default function Journey({
     [title, setTitle] = useField(prefix + "title", ""),
     [brand, setBrand] = useField(prefix + "brand", !initial),
     [seconds, setSeconds] = useField(prefix + "seconds", initial?.seconds ?? 3);
+  const [loadingMusic, setLoadingMusic] = useState(false);
   const [music, setMusic] = useField<File | null>(prefix + "music", null),
     [position, setPosition] = useState(0);
   const [gpu, setGpu] = useState(false),
@@ -418,38 +420,15 @@ export default function Journey({
               ))}
             </select>
           </label>
-          <label className="block">
-            Music · optional, loops to fit
-            <input
-              className={input}
-              type="file"
-              accept="audio/*"
-              onChange={(e) => {
-                reset();
-                const f = e.target.files?.[0];
-                if (f && f.size > 16000000) {
-                  e.target.value = "";
-                  setError("Choose music under 16 MB.");
-                  setMusic(null);
-                } else setMusic(f ?? null);
-              }}
-            />
-            {music && (
-              <span className="block break-all">
-                {music.name}{" "}
-                <button
-                  type="button"
-                  className="underline"
-                  onClick={() => {
-                    setMusic(null);
-                    setClip(null);
-                  }}
-                >
-                  Remove music
-                </button>
-              </span>
-            )}
-          </label>
+          <Music
+            file={music}
+            loading={loadingMusic}
+            setLoading={setLoadingMusic}
+            change={(file) => {
+              setMusic(file);
+              setClip(null);
+            }}
+          />
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
@@ -521,7 +500,7 @@ export default function Journey({
             ) : (
               <button
                 className={primary}
-                disabled={!!busy || !pairs}
+                disabled={loadingMusic || !!busy || !pairs}
                 onClick={render}
               >
                 Make MP4

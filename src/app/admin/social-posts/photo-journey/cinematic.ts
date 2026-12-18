@@ -47,35 +47,19 @@ export async function animateScene(
 }
 export const videoFiles = new WeakMap<HTMLVideoElement, Blob>();
 export async function loadClip(blob: Blob) {
-  const src = URL.createObjectURL(blob);
+  // A detached player may never decode a first frame on mobile. The bytes
+  // are the take. Previews and export can decode them independently.
+  if (!blob.size)
+    throw Error(
+      "The video file is empty. Recover this take before rendering again.",
+    );
   const video = document.createElement("video");
   video.muted = true;
   video.playsInline = true;
-  video.preload = "auto";
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(Error("Video loading timed out.")),
-        20000,
-      );
-      video.onloadeddata = () => {
-        clearTimeout(timer);
-        resolve();
-      };
-      video.onerror = () => {
-        clearTimeout(timer);
-        reject(Error("Cannot play this transition on this device."));
-      };
-      video.src = src;
-    });
-    if (!Number.isFinite(video.duration) || video.duration < 1)
-      throw Error("Invalid transition length.");
-    videoFiles.set(video, blob);
-    return video;
-  } catch (error) {
-    URL.revokeObjectURL(src);
-    throw error;
-  }
+  video.preload = "none";
+  videoFiles.set(video, blob);
+  video.src = URL.createObjectURL(blob);
+  return video;
 }
 export async function generateScene(
   refs: Shot[],

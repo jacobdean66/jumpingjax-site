@@ -204,6 +204,7 @@ export function painter(target: HTMLCanvasElement) {
     if (active) {
       active.pause();
       active.onseeked = null;
+      active.onloadeddata = null;
       active = undefined;
     }
   }
@@ -226,6 +227,18 @@ export function painter(target: HTMLCanvasElement) {
       if (active !== video) stop();
       if (!overlayOnly) {
         if (video) {
+          if (video.readyState < 2 || !Number.isFinite(video.duration)) {
+            if (active !== video) {
+              active = video;
+              video.preload = "auto";
+              video.load();
+            }
+            video.onloadeddata = () => {
+              if (active === video) this.draw(shots, position, title, brand);
+            };
+            ctx.drawImage(a.image, 0, 0);
+            return;
+          }
           const time = (position - index) * video.duration;
           active = video;
           video.pause();
