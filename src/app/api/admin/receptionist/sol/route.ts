@@ -15,6 +15,7 @@ import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { live, waiting, type Call } from "@/lib/receptionist/desk/model";
 import {
   relevantHandbook,
+  siteDeployment,
   matchItems,
   listed,
   type Item,
@@ -164,9 +165,7 @@ async function inspect(q: string, owner: boolean) {
           const sha = process.env.VERCEL_GIT_COMMIT_SHA;
           if (!sha || !/^\w{40}$/.test(sha)) return;
           const r = await github("/commits/" + sha + "/status");
-          const check = r.statuses.find((s: { context: string }) =>
-            /^Vercel\b/i.test(s.context),
-          );
+          const check = siteDeployment(r.statuses);
           if (check)
             e.vercel +=
               " · GitHub reports " + check.context + " " + check.state;

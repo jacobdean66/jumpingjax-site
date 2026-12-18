@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { listed, matchItems, relevantHandbook } from "./sol";
+import { siteDeployment, listed, matchItems, relevantHandbook } from "./sol";
 const slide = {
   id: "a",
   slug: "blue-slide",
@@ -45,4 +45,11 @@ test("published handbook lookup excludes integration records and unrelated topic
   assert.deepEqual(relevantHandbook("What is our deposit policy?", rows), [
     { topic: "Deposits", body: "Check the booking." },
   ]);
+});
+
+test("website deployment excludes other Vercel projects sharing the same commit", () => {
+  const unrelated = { context: "Vercel – invitations", state: "success" };
+  const website = { context: "Vercel – jumpingjax-site", state: "pending" };
+  assert.equal(siteDeployment([unrelated, website]), website);
+  assert.equal(siteDeployment([unrelated]), undefined);
 });

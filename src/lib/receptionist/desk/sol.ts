@@ -99,3 +99,7 @@ export function relevantHandbook(
     .slice(0, 3)
     .map(({ row }) => ({ topic: row.topic, body: row.body.slice(0, 600) }));
 }
+
+export function siteDeployment(statuses: { context: string; state: string }[]) {
+  return statuses.find(({ context }) => /^Vercel [–-] jumpingjax-site$/i.test(context));
+}
