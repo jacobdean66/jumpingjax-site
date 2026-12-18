@@ -8,7 +8,6 @@ import { facilityDepositStatus, formatCents, remainingBookingBalanceCents, sumBo
 import { AdminAuthError, AdminHeader, AdminNav, AdminShell, StatusBadge } from "../_components";
 import { BookingPaymentButton } from "../BookingPaymentButton";
 import { correctionRequestSchema } from "@/lib/facility-parties/invitations/correction";
-import { AdminMotionToggle } from "../AdminExperience";
 import { InvitationPicker } from "./InvitationPicker";
 
 export type PartyTaskParams = { q?: string; view?: string; correction?: string; page?: string };
@@ -26,9 +25,8 @@ export async function PartyTaskPage({ task, searchParams }: { task: "deposits" |
     .catch(() => ({ bookings: [], error: true }));
   if (task === "invitations") {
     return <AdminShell>
-      <header className="-mt-5 flex flex-wrap items-center justify-between gap-2">
+      <header className="-mt-5">
         <h1 className="text-2xl font-black">Invitations</h1>
-        <AdminMotionToggle />
       </header>
       <div className="max-[360px]:[&_.admin-nav-mobile-row>a]:px-1.5 max-[360px]:[&_.admin-nav-mobile-menu>summary]:px-1.5">
         <AdminNav role={auth.role} token="" active={task} />

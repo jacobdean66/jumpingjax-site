@@ -3,7 +3,6 @@ import Link from "next/link";
 import { BrainCircuit, CalendarClock, CreditCard, Mail, Megaphone, ReceiptText, TicketCheck, Truck } from "lucide-react";
 import type { AdminRole } from "@/lib/admin/delivery-auth";
 import { AdminNavigation } from "./AdminNavigation";
-import { AdminMotionToggle } from "./AdminExperience";
 import "./admin-home-theme.css";
 import "./front-desk.css";
 
@@ -26,7 +25,6 @@ export function FrontDeskDashboard({ role, name }: { role: AdminRole; name: stri
         </Link>
         <h1><Link className="desk-sol" href="/admin/receptionist" prefetch={false}>Agent &amp; Receptionist</Link></h1>
         <p className="ah-lede hidden truncate text-xs font-semibold lg:block">{name} · {role === "owner" ? "Owner" : "Front desk"}</p>
-        <AdminMotionToggle />
         <AdminNavigation role={role} variant="home"><DeskLink /></AdminNavigation>
       </div>
     </header>

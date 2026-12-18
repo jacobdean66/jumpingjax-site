@@ -6,7 +6,6 @@ import { QualityGate } from "@/components/facility-parties/QualityGate";
 import { DashboardAccess } from "@/app/facility-parties/guest-list/DashboardAccess";
 import "./invitations.css";
 import { CalendarDays } from "lucide-react";
-import { AdminMotionToggle } from "@/app/admin/AdminExperience";
 import { invitationRevision } from "@/lib/facility-parties/invitations/admin-save";
 import type { InvitationDetails } from "@/lib/facility-parties/invitations/details";
 import Link from "next/link";
@@ -226,7 +225,6 @@ export default async function FacilityInvitationsPage({
   </div>;
   const menu = <details className="mx-auto mt-5 max-w-3xl text-sm print:hidden">
     <summary className="cursor-pointer py-3 font-bold text-slate-700">Dashboard menu</summary>
-    <AdminMotionToggle />
     <AdminNav token="" role={auth.role} active="facility" />
   </details>;
   if (needsNewPicture || invitationNeedsArtworkConfirmation(agentResult.snapshot)) return <AdminShell>{editor}{menu}</AdminShell>;

@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { AdminRole } from "@/lib/admin/delivery-auth";
 import { AdminTokenGate } from "./AdminTokenGate";
 import { AdminNavigation } from "./AdminNavigation";
-import { AdminMotionToggle } from "./AdminExperience";
 
 export function AdminShell({
   children,
@@ -62,7 +61,7 @@ export function AdminHeader({
           {title}
         </h1>
       </div>
-      <div className="flex flex-wrap items-center gap-3"><AdminMotionToggle />{children}</div>
+      {children ? <div className="flex flex-wrap items-center gap-3">{children}</div> : null}
     </div>
   );
 }
