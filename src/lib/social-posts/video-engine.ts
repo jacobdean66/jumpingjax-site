@@ -6,7 +6,17 @@ import {
 
 export const SOCIAL_VIDEO_PROVIDER = "ai-video-app";
 
+// This module runs only in owner-authorized server routes. Never forward a worker
+// credential to a custom provider URL or to a redirect.
+function workerHeaders(baseUrl: string): Record<string,string> {
+  const credential=process.env.JJX_MARKETING_BRIDGE;
+  if (baseUrl !== "https://ai-video-app-orcin.vercel.app") return {};
+  if (!credential && process.env.VERCEL_ENV === "production") throw Error("Video worker authentication is unavailable.");
+  return credential ? {authorization:"Bearer "+credential} : {};
+}
+
 export type VideoEngineStartInput = {
+  duration?: 5 | 10;
   qualityMode?: "draft" | "high";
   prompt: string;
   sourceImageUrl: string | null;
@@ -63,12 +73,13 @@ export async function startVideoGeneration(
   const baseUrl = aiVideoAppUrl();
   const response = await fetch(`${baseUrl}/api/generate`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...workerHeaders(baseUrl) },
+    redirect: "error",
     body: JSON.stringify({
       prompt,
       imageUrl: sourceImageUrl,
       referenceSummary: "Social post draft generated from the Jumping Jax admin.",
-      duration: 10,
+      duration: input.duration ?? 10,
       qualityMode: input.qualityMode ?? "draft",
     }),
   });
@@ -97,7 +108,7 @@ export async function getVideoGenerationStatus(
   const baseUrl = aiVideoAppUrl();
   const response = await fetch(
     `${baseUrl}/api/status?jobId=${encodeURIComponent(cleaned)}`,
-    { cache: "no-store" },
+    { cache: "no-store", headers: workerHeaders(baseUrl), redirect: "error" },
   );
   const data = (await response.json()) as GenerateStatusResponse;
 

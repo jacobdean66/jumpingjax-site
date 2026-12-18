@@ -54,3 +54,20 @@ test("animate the approved still, reject unrelated images and retrieve the clip"
   const started = await startVideoGeneration({ prompt: draft.motion, sourceImageUrl: asset.url, qualityMode: "high" });
   assert.equal((await getVideoGenerationStatus(started.jobId)).videoUrl, "https://example.org/clip.mp4");
 });
+
+test("the private video worker receives only server credentials and a supported duration", async t=>{
+ const old = process.env.JJX_MARKETING_BRIDGE, url = process.env.AI_VIDEO_APP_URL;
+ process.env.JJX_MARKETING_BRIDGE="synthetic";
+ delete process.env.AI_VIDEO_APP_URL;
+ t.after(()=>{if(old===undefined)delete process.env.JJX_MARKETING_BRIDGE;else process.env.JJX_MARKETING_BRIDGE=old;if(url!==undefined)process.env.AI_VIDEO_APP_URL=url;else delete process.env.AI_VIDEO_APP_URL});
+ t.mock.method(globalThis,"fetch",async (address:string,init:RequestInit)=>{
+  assert.equal(new Headers(init.headers).get("authorization"), address.startsWith("https://ai-video-app-orcin.vercel.app/")?"Bearer synthetic":null);
+  assert.equal(init.redirect,"error");
+  if(init.body)assert.equal(JSON.parse(String(init.body)).duration,5);
+  return Response.json({jobId:"test",status:"processing"});
+ });
+ await startVideoGeneration({sourceImageUrl:"https://example.com/image.jpg",prompt:"A party",duration:5});
+ await getVideoGenerationStatus("test");
+ process.env.AI_VIDEO_APP_URL="https://example.com";
+ await getVideoGenerationStatus("test");
+});
