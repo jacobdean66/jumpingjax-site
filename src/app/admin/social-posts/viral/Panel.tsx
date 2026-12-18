@@ -1,5 +1,12 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  PostChoice,
+  PostActions,
+  PostAnalysis,
+  CopyLink,
+  type Post,
+} from "./PostAnalysis";
+import { useContext, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   Radar,
   Users,
@@ -15,7 +22,7 @@ import {
 import { profileLink } from "@/lib/viral/profiles";
 import Weekly from "./Weekly";
 import Tracker from "./Tracker";
-import type { Business } from "@/lib/viral/market";
+import { businessProfiles, type Business } from "@/lib/viral/market";
 import s from "./Panel.module.css";
 import Trending from "./Trending";
 import { HistoryNav, useSuggestions } from "../marketing/SuggestionHistory";
@@ -268,6 +275,16 @@ function Opportunity({
   run: (action: string, payload: Fields) => void;
 }) {
   const { item, score, draft, id } = e;
+  const choice = useContext(PostChoice);
+  const post =
+    choice && item.competitor && secure(item.url)
+      ? {
+          account: item.competitor,
+          url: item.url,
+          title: item.description || item.title,
+          published: item.published,
+        }
+      : null;
   const matched = (draft?.occasion as { photo?: string } | undefined)?.photo;
   const [picked, choose] = useState("");
   const photo = matched || picked;
@@ -282,14 +299,30 @@ function Opportunity({
       : undefined;
   const [play, setPlay] = useState(false);
   return (
-    <article className={s.card}>
+    <article
+      className={s.card}
+      data-picked={post && choice?.post?.url === post.url}
+      onClickCapture={() => {
+        if (post) choice?.select(post);
+      }}
+    >
       <div className={s.line}>
         <div>
           <small>
             {item.platform} {item.competitor}{" "}
             {item.published && " · " + date(item.published)}
           </small>
-          <h3>{item.title}</h3>
+          {post ? (
+            <button
+              type="button"
+              aria-pressed={choice?.post?.url === post.url}
+              onClick={() => choice?.select(post)}
+            >
+              {item.title}
+            </button>
+          ) : (
+            <h3>{item.title}</h3>
+          )}
         </div>
         <div className={s.score}>
           <b>{score.total}</b> Viral Score
@@ -343,6 +376,7 @@ function Opportunity({
         )}
         <small>Collected {date(e.created)}</small>
       </div>
+      {post && <PostActions post={post} />}
       {item.eventAt && <p>Event · {date(item.eventAt)}</p>}
       <p>{item.description}</p>
       {item.analysis && <Values value={item.analysis} />}
@@ -603,8 +637,14 @@ function CompetitorPosts({
       });
     return () => controller.abort();
   }, [account, data, retry]);
+  const choice = useContext(PostChoice);
+  const businesses = businessProfiles(data.directory);
+  const names = new Map(
+    businesses.flatMap((b) => b.urls.map((url) => [url, b.name] as const)),
+  );
   const choices = [
     ...new Set([
+      ...names.keys(),
       ...accounts,
       ...Object.keys(feed?.scans || {}),
       ...data.history.flatMap((e) =>
@@ -661,20 +701,16 @@ function CompetitorPosts({
           <option value="">All competitors</option>
           {choices.map((c) => (
             <option key={c} value={c}>
+              {names.has(c) ? names.get(c) + " · " : ""}
               {c.replace(/^https?:\/\/(www\.)?/, "")}
             </option>
           ))}
         </select>
       </label>
-      {!account && choices.length > 0 && (
-        <div className={s.grid}>
-          {choices.map((c) => (
-            <button key={c} onClick={() => pick(c)}>
-              View {c.replace(/^https?:\/\/(www\.)?/, "")}
-            </button>
-          ))}
-        </div>
-      )}
+      <small>
+        Browse every linked profile. The five-account limit applies only to
+        daily scans.
+      </small>
       {profile && (
         <>
           <div className={s.line}>
@@ -705,54 +741,23 @@ function CompetitorPosts({
                     src={profile.frame}
                   />
                   <small>
-                    If the preview is unavailable, open the profile directly.
-                    Only scanned or manually saved posts can be analyzed here.
+                    Inside Facebook or Instagram, use Share → Copy link on the
+                    post. Then paste it into Post analysis.
                   </small>
+                  <button type="button" onClick={() => choice?.analyze()}>
+                    Use a link from this preview
+                  </button>
                 </>
               )}
-              <details>
-                <summary>Save a post link for analysis</summary>
-                <form
-                  onSubmit={(ev) => {
-                    const values = form(ev);
-                    run("saveCompetitorPost", {
-                      ...values,
-                      published: values.published
-                        ? new Date(values.published).toISOString()
-                        : null,
-                      competitor: account,
-                    });
-                  }}
-                >
-                  <label>
-                    Post link
-                    <input
-                      name="url"
-                      required
-                      type="url"
-                      placeholder={profile.url + "/…"}
-                    />
-                  </label>
-                  <label>
-                    Publication date and time (your local time, optional)
-                    <input type="datetime-local" name="published" />
-                  </label>
-                  <label>
-                    Caption or notes
-                    <textarea
-                      name="description"
-                      rows={3}
-                      maxLength={2000}
-                      required
-                    />
-                  </label>
-                  <button>Save and analyze</button>
-                </form>
-              </details>
             </>
           )}
         </>
       )}
+      <Weekly
+        account={account}
+        pick={pick}
+        version={data.versions[0].id + data.history.length}
+      />
       {error && (
         <p role="alert">Couldn’t load saved posts. Refresh to try again.</p>
       )}
@@ -800,9 +805,25 @@ export default function Panel({ sources }: Library) {
   function revisit(index: number) {
     void run("revisit", { id: searches.entries[index] }, index);
   }
+  const [post, choosePost] = useState<Post>();
+  const [postUrl, editPostUrl] = useState("");
+  function selectPost(value?: Post) {
+    choosePost(value);
+    editPostUrl(value?.url || "");
+  }
+  const analysis = useRef<HTMLDetailsElement>(null);
+  function analyze(post?: Post) {
+    selectPost(post);
+    if (analysis.current) analysis.current.open = true;
+    requestAnimationFrame(() =>
+      analysis.current?.scrollIntoView({ block: "start" }),
+    );
+  }
   const [account, pickAccount] = useState("");
   const feedAnchor = useRef<HTMLDivElement>(null);
   function showAccount(value: string) {
+    selectPost(undefined);
+    if (analysis.current) analysis.current.open = false;
     pickAccount(value);
     requestAnimationFrame(() =>
       feedAnchor.current?.scrollIntoView({ block: "start" }),
@@ -1099,13 +1120,43 @@ export default function Panel({ sources }: Library) {
               className={s.stack}
               style={{ scrollMarginTop: "5rem" }}
             >
-              <Weekly
-                account={account}
-                pick={showAccount}
-                version={data.versions[0].id + data.history.length}
-              />
-              <details className={s.card} key={account} open={!!account}>
-                <summary>Profile previews & saved posts</summary>
+              <PostChoice.Provider
+                value={{ post, select: selectPost, analyze }}
+              >
+                <details
+                  ref={analysis}
+                  className={s.card}
+                  style={{ scrollMarginTop: "5rem" }}
+                >
+                  <summary>
+                    Post analysis{post ? " · " + post.title.slice(0, 55) : ""}
+                  </summary>
+                  <PostAnalysis
+                    key={JSON.stringify([account, post?.account, post?.url])}
+                    account={account}
+                    url={postUrl}
+                    set={editPostUrl}
+                    run={run}
+                  />
+                </details>
+                {post && postUrl === post.url && (
+                  <div className={s.selection} key={post.url}>
+                    <small>{post.title}</small>
+                    <div className={s.line}>
+                      <CopyLink url={post.url} />
+                      <button type="button" onClick={() => analyze(post)}>
+                        Post analysis
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Clear selected post"
+                        onClick={() => selectPost(undefined)}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  </div>
+                )}
                 <CompetitorPosts
                   key={account}
                   account={account}
@@ -1115,7 +1166,7 @@ export default function Panel({ sources }: Library) {
                   sources={sources}
                   data={data}
                 />
-              </details>
+              </PostChoice.Provider>
             </div>
           )}
           {tab === 1 && (

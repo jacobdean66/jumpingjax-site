@@ -6,9 +6,9 @@ import {
   loadMetaAccessTokenForPublicationTarget,
 } from "../social-posts/oauth/social-oauth-token-loader";
 import { list, read, rows, tenant } from "./store";
-import { directory } from "./market";
+import { businessProfiles } from "./market";
 import { identify } from "./sources";
-import extras from "./extra-profiles.json";
+
 import { recent, uploads, week, type Activity, type Snapshot } from "./week";
 
 const fingerprint = "competitor-week-v1";
@@ -182,15 +182,7 @@ async function collect(
 
 export async function weeklyActivity(refresh = false) {
   const [latest] = await list("settings");
-  const profiles = directory(latest?.directory)
-    .filter((b) => !b.hidden)
-    .map((b) => {
-      const other = (extras as Record<string, string[]>)[b.id] || [];
-      const primary = b.social;
-      const urls = [...new Set([primary, ...other].filter(Boolean))];
-      return { name: b.name, urls };
-    })
-    .filter((b) => b.urls.length);
+  const profiles = businessProfiles(latest?.directory);
   const accounts = [
     ...new Set([
       ...profiles.flatMap((b) => b.urls),

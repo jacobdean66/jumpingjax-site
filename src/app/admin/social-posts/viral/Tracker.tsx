@@ -116,7 +116,9 @@ export default function Tracker({
           .includes(search.trim().toLowerCase()) &&
         (view !== "Starred" || b.pinned) &&
         (view !== "Priced" || b.price.includes("$")) &&
-        (view !== "Social" || b.social) &&
+        (view !== "Social" ||
+          b.social ||
+          (extras as Record<string, string[]>)[b.id]?.length) &&
         (view !== "Daily" || accounts.slice(0, 5).includes(b.social)),
     )
     .sort(
@@ -300,13 +302,11 @@ export default function Tracker({
                 )}
               </div>
               {!b.social && source && !b.hidden && (
-                <button onClick={() => viewWeek(source)}>Last 7 days</button>
+                <button onClick={() => viewWeek(source)}>View posts</button>
               )}
               {b.social && !b.hidden && (
                 <div className={s.pair}>
-                  <button onClick={() => viewWeek(b.social)}>
-                    Last 7 days
-                  </button>
+                  <button onClick={() => viewWeek(b.social)}>View posts</button>
                   <button
                     aria-pressed={daily}
                     disabled={!daily && accounts.length >= 5}

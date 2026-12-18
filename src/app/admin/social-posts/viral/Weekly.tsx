@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { PostChoice, PostActions } from "./PostAnalysis";
+import { useContext, useEffect, useState } from "react";
 import { profileLink } from "@/lib/viral/profiles";
 import type { Snapshot } from "@/lib/viral/week";
 import s from "./Panel.module.css";
@@ -20,11 +21,12 @@ export default function Weekly({
   pick: (v: string) => void;
   version: string;
 }) {
+  const choice = useContext(PostChoice);
   const [report, set] = useState<Report>();
   const [refresh, check] = useState(0);
   const [busy, loading] = useState(true);
   const [failed, fail] = useState(false);
-  const [limit, more] = useState(5);
+  const [limit, more] = useState(12);
   useEffect(() => {
     const controller = new AbortController();
     const signal = AbortSignal.any([
@@ -89,7 +91,7 @@ export default function Weekly({
             aria-label="Weekly activity by business"
             value={selected?.urls[0] || account}
             onChange={(e) => {
-              more(5);
+              more(12);
               pick(e.target.value);
             }}
           >
@@ -121,7 +123,12 @@ export default function Weekly({
             </p>
           </div>
           {posts.slice(0, limit).map((p) => (
-            <div className={s.weekPost} key={p.url}>
+            <div
+              className={s.weekPost}
+              key={p.url}
+              data-picked={choice?.post?.url === p.url}
+              onClickCapture={() => choice?.select(p)}
+            >
               <div>
                 <strong>{owner(p.account)?.name || p.account}</strong>
                 <p>
@@ -130,7 +137,13 @@ export default function Weekly({
                   </small>
                 </p>
               </div>
-              <p>{p.title}</p>
+              <button
+                type="button"
+                aria-pressed={choice?.post?.url === p.url}
+                onClick={() => choice?.select(p)}
+              >
+                {p.title || "Select post"}
+              </button>
               <div className={s.line}>
                 <small>
                   {(["views", "likes", "comments"] as const)
@@ -145,10 +158,11 @@ export default function Weekly({
                   Open post ↗
                 </a>
               </div>
+              <PostActions post={p} />
             </div>
           ))}
           {posts.length > limit && (
-            <button onClick={() => more(limit + 5)}>Show more posts</button>
+            <button onClick={() => more(limit + 12)}>Show more posts</button>
           )}
           {!posts.length && (
             <p>No dated posts found in accessible sources this week.</p>
