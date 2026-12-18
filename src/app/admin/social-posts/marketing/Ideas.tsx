@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, createContext, useContext } from "react";
 import { createPortal } from "react-dom";
 import { five, type Kind, type Context } from "@/lib/social-posts/idea-deck";
+import { HistoryNav, useSuggestions } from "./SuggestionHistory";
 import "./ideas.css";
 export const IdeaContext = createContext<Context>({});
 type Choice = ReturnType<typeof five>[number];
@@ -38,15 +39,29 @@ export default function Ideas({
   button?: string;
 }) {
   const inherited = useContext(IdeaContext);
-  const c = { ...inherited, ...context };
+  const source = { ...inherited, ...context };
+  // Replay the original inputs, even when the owner has changed the theme.
+  const trail = useSuggestions<{ context: Context; seed: number }>(
+    "picker." + [kind, label, button].join("."),
+  );
+
   const [rows, set] = useState<Choice[]>([]),
     [picked, pick] = useState<string[]>([]),
-    [turn, update] = useState(0);
+    [index, update] = useState(0);
+  const c = trail.entries[index]?.context || source;
   const box = useRef<HTMLDialogElement>(null),
     list = useRef<HTMLDivElement>(null);
   function refresh() {
-    set(five(kind, c, advance(kind)));
-    update((x) => x + 1);
+    const seed = advance(kind);
+    update(trail.append({ context: source, seed }));
+    set(five(kind, source, seed));
+    list.current?.scrollTo(0, 0);
+  }
+  function revisit(i: number) {
+    const original = trail.entries[i];
+    if (!original) return;
+    update(i);
+    set(five(kind, original.context, original.seed));
     list.current?.scrollTo(0, 0);
   }
   useEffect(() => {
@@ -111,9 +126,14 @@ export default function Ideas({
                 ↻ Refresh 5
               </button>
             </section>
+            <HistoryNav
+              index={index}
+              count={trail.entries.length}
+              onMove={revisit}
+            />
             <div ref={list} className="jjx-options">
               <p role="status">
-                Set {turn} ·{" "}
+                Set {index + 1} ·{" "}
                 {multi
                   ? "Pick one or mix several. Refresh keeps your picks."
                   : "Choose a suggestion to use it."}

@@ -1,0 +1,46 @@
+body .jjx-history[role="group"] {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 44px minmax(0, 1fr) 44px auto;
+  align-items: center;
+  gap: 4px;
+  color: #d5e8fb;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+body .jjx-history[role="group"] button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  width: auto;
+  min-height: 44px;
+  padding: 5px 7px;
+  font-size: 13px;
+  font-weight: 650;
+  border-radius: 12px;
+  background: #122f47;
+  color: #8ef7e4;
+  border: 1px solid #395c77;
+  cursor: pointer;
+}
+body .jjx-history[role="group"] button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+body .jjx-history[role="group"] button:focus-visible {
+  outline: 2px solid #ffdc72;
+}
+.jjx-history span {
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 385px) {
+  body .jjx-history[role="group"] button {
+    padding-inline: 4px;
+  }
+  .jjx-history button:is(:first-child, :last-child) svg {
+    display: none;
+  }
+}

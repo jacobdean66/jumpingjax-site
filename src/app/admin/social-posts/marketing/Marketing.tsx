@@ -1,4 +1,5 @@
 "use client";
+import { HistoryNav, useSuggestions } from "./SuggestionHistory";
 import Themes from "./Themes";
 import Ideas, { IdeaContext, advance } from "./Ideas";
 import { five } from "@/lib/social-posts/idea-deck";
@@ -193,7 +194,7 @@ export default function Marketing({ initial }: { initial: string }) {
     [seconds, time] = useState(5),
     [image, still] = useState(false),
     [at, seek] = useState(100),
-    [ideaIndex, next] = useState(0);
+    [ideaIndex, next] = useState<number | null>(null);
   const [stats, edit] = useState<Feedback>(emptyFeedback),
     [month, pickMonth] = useState(""),
     [date, pickDay] = useState("");
@@ -268,7 +269,27 @@ export default function Marketing({ initial }: { initial: string }) {
         .includes(q.toLowerCase().trim()),
   );
   const suggested = rankedBriefs(desk.items, desk.feedback, desk.posts);
-  const current = suggested[ideaIndex % suggested.length];
+  type Brief = (typeof briefs)[number];
+  const featured = useSuggestions<Brief>("featured");
+  const position = ideaIndex ?? Math.max(0, featured.entries.length - 1);
+  const current = featured.entries[position] || suggested[0];
+  function remember(...ideas: Brief[]) {
+    next(
+      featured.append(
+        ...(featured.entries.length ? ideas : [current, ...ideas]),
+      ),
+    );
+  }
+  function another() {
+    const last = featured.entries.at(-1) || current;
+    const start = suggested.findIndex((b) => b.name === last.name);
+    const fresh = suggested[(start + 1) % suggested.length];
+    remember(
+      fresh.name === current.name
+        ? suggested[(start + 2) % suggested.length]
+        : fresh,
+    );
+  }
   const recent = desk.posts.filter((p) => p.campaign_id === campaign);
   const timeline = desk.posts
     .filter((p) => p.scheduled_for || p.posted_at)
@@ -325,7 +346,8 @@ export default function Marketing({ initial }: { initial: string }) {
     write(b.text);
     choose(b.campaign);
     still(false);
-    next((ideaIndex + 1) % briefs.length);
+    if (b !== current) remember(b);
+    else another();
     const picture = images.find(
       (x) =>
         (x.id === "room" && b.campaign === "birthday-parties") ||
@@ -403,7 +425,7 @@ export default function Marketing({ initial }: { initial: string }) {
     write(row.direction);
   }
   function surprise() {
-    const b = current;
+    const b = suggested[featured.entries.length % suggested.length];
     const scene = five(
       "Scene",
       {
@@ -722,9 +744,7 @@ export default function Marketing({ initial }: { initial: string }) {
               </div>
               <div className="line">
                 <h2>For Jumping Jax</h2>
-                <button onClick={() => next((ideaIndex + 1) % briefs.length)}>
-                  Another idea
-                </button>
+                <button onClick={another}>Another idea</button>
               </div>
               <Ideas
                 kind="Scene"
@@ -740,6 +760,12 @@ export default function Marketing({ initial }: { initial: string }) {
                 scene={(row) =>
                   idea({ ...current, name: row.title, text: row.direction })
                 }
+              />
+              <HistoryNav
+                index={position}
+                count={featured.entries.length}
+                onMove={next}
+                label="Featured idea history"
               />
               <button className="row" onClick={() => idea(current)}>
                 <span>

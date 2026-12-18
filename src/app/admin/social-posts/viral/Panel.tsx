@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import s from "./Panel.module.css";
+import { HistoryNav, useSuggestions } from "../marketing/SuggestionHistory";
 
 type Fields = Record<string, unknown>;
 type SettingsData = Record<string, string | number | string[]> & {
@@ -68,6 +69,7 @@ type Data = {
   }[];
   usage: number;
   matched?: string[];
+  searchId?: string;
 };
 const tabs = [
   ["Discover", Radar],
@@ -460,6 +462,7 @@ function Opportunity({
             </select>
             {photo && (
               <>
+                {/* eslint-disable-next-line @next/next/no-img-element -- Show the exact selected source without fetching a resized copy. */}
                 <img
                   src={photo}
                   alt="Selected Studio source"
@@ -519,8 +522,33 @@ async function request(action: string, payload: Fields) {
     );
   return body as Data & { job?: string };
 }
+async function waitForReviews(
+  state: Data & { job?: string },
+  setBusy: (message: string) => void,
+  onJob: (id: string) => void,
+) {
+  const started = Date.now();
+  while (state.job) {
+    const id = state.job;
+    onJob(id);
+    const seconds = Math.round((Date.now() - started) / 1000);
+    if (seconds > 420)
+      throw new Error(
+        "Review is taking longer than expected. Retry to check the same job.",
+      );
+    setBusy("Waiting for independent reviews · " + seconds + "s");
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    state = await request("poll", { id });
+  }
+  return state;
+}
 export default function Panel({ sources }: Library) {
   const [data, setData] = useState<Data>();
+  const searches = useSuggestions<string>("research");
+  const [searchAt, setSearchAt] = useState<number | null>(null);
+  function revisit(index: number) {
+    void run("revisit", { id: searches.entries[index] }, index);
+  }
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("Loading research…");
   const [error, setError] = useState("");
@@ -546,13 +574,18 @@ export default function Panel({ sources }: Library) {
     setMessage("");
     setError("");
   }
-  async function run(action: string, payload: Fields = {}) {
+  async function run(
+    action: string,
+    payload: Fields = {},
+    historyIndex?: number,
+  ) {
     if (active.current) return;
     active.current = true;
-    retry.current = () => void run(action, payload);
+    retry.current = () => void run(action, payload, historyIndex);
     setError("");
     setMessage("");
-    if (action !== "load") anchor.current?.scrollIntoView({ block: "start" });
+    if (action !== "load" && action !== "revisit")
+      anchor.current?.scrollIntoView({ block: "start" });
     setBusy(
       action === "search"
         ? "Searching sources…"
@@ -574,20 +607,13 @@ export default function Panel({ sources }: Library) {
           },
         };
       }
-      let state = await request(action, payload);
-      const started = Date.now();
-      while (state.job) {
-        const id = state.job;
-        retry.current = () => void run("poll", { id });
-        const seconds = Math.round((Date.now() - started) / 1000);
-        if (seconds > 420)
-          throw new Error(
-            "Review is taking longer than expected. Retry to check the same job.",
-          );
-        setBusy("Waiting for independent reviews · " + seconds + "s");
-        await new Promise((resolve) => setTimeout(resolve, 3000));
-        state = await request("poll", { id });
-      }
+      const state = await waitForReviews(
+        await request(action, payload),
+        setBusy,
+        (id) => {
+          retry.current = () => void run("poll", { id });
+        },
+      );
       if (!Array.isArray(state.history))
         throw new Error("Incomplete workspace response.");
       setData(state);
@@ -596,10 +622,17 @@ export default function Panel({ sources }: Library) {
         setSelected(state.history[0]?.id || "");
         setMessage("Game matched to the seasonal calendar and rental catalog.");
       }
-      if (action === "search") {
+      if (action === "search" || action === "revisit") {
+        if (action === "search" && state.searchId)
+          setSearchAt(searches.append(state.searchId));
+        else if (historyIndex != null) setSearchAt(historyIndex);
         navigate(0);
         setFilter("Matches");
-        setMessage("Search complete. Check source coverage below.");
+        setMessage(
+          action === "revisit"
+            ? "Showing saved matches."
+            : "Search complete. Check source coverage below.",
+        );
       }
       if (action === "video") {
         setSelected(
@@ -931,6 +964,20 @@ export default function Panel({ sources }: Library) {
               </div>
             </div>
           )}
+          {tab === 0 &&
+            searches.entries.length > 0 &&
+            (filter === "Matches" && data.matched && !selected ? (
+              <HistoryNav
+                index={searchAt ?? 0}
+                count={searches.entries.length}
+                onMove={revisit}
+                label="Viral search history"
+              />
+            ) : (
+              <button type="button" onClick={() => revisit(0)}>
+                Earlier searches · {searches.entries.length}
+              </button>
+            ))}
           {tab <= 2 && (
             <>
               {selected && (

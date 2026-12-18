@@ -1,4 +1,5 @@
 "use client";
+import {SuggestionOwner} from "../../marketing/SuggestionHistory";
 import Ideas from "../../marketing/Ideas";
 import {
   useOnRestore,
@@ -249,7 +250,7 @@ type Result = { shots: Shot[]; seconds: number; clip: Blob | null };
 export default function AutoJourney({ owner }: { owner: string }) {
   return (
     <LatestJourney key={owner} owner={owner}>
-      <Editor />
+      <SuggestionOwner scope={owner+":photo"}><Editor /></SuggestionOwner>
     </LatestJourney>
   );
 }

@@ -175,3 +175,16 @@ dialog.jjx-themes[open] {
     grid-template-rows: repeat(2, 1fr);
   }
 }
+
+.jjx-themes .theme-pages button {
+  padding-inline: 10px;
+}
+@media (max-width: 370px) {
+  .jjx-themes .theme-pages button {
+    padding-inline: 8px;
+    gap: 3px;
+  }
+  .jjx-themes .theme-pages span {
+    font-size: 13px;
+  }
+}

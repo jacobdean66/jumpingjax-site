@@ -6,6 +6,7 @@ import { rentalDetailPath } from "@/data/rentals";
 import { facilityPhoto } from "@/lib/social-posts/play-scene";
 
 import { getCanonicalSiteUrl } from "@/lib/site-url";
+import {SuggestionOwner} from "../marketing/SuggestionHistory";
 import Studio from "./Studio";
 export const dynamic = "force-dynamic";
 export default async function StudioPage({
@@ -37,7 +38,7 @@ export default async function StudioPage({
     }));
   products.sort((a, b) => a.title.localeCompare(b.title));
   return (
-    <Studio
+    <SuggestionOwner scope={auth.identity.id+(params.event==="1"?":event":":studio")}><Studio
       key={params.event === "1" ? "events" : "standard"}
       events={params.event === "1"}
       incoming={incoming}
@@ -59,6 +60,6 @@ export default async function StudioPage({
         },
         ...products,
       ]}
-    />
+    /></SuggestionOwner>
   );
 }

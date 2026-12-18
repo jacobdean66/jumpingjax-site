@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Check, X } from "lucide-react";
 import { worlds } from "@/lib/social-posts/creative";
+import { useSuggestions } from "./SuggestionHistory";
 import "./themes.css";
 
 const size = 4;
@@ -22,6 +23,7 @@ export default function Themes({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [page, setPage] = useState(0);
+  const history = useSuggestions<number>("themes");
   const [picked, pick] = useState<string[]>([]);
   const names = picked.join(" + ");
   const merged = Array.from(
@@ -48,6 +50,7 @@ export default function Themes({
     } catch {
       /* Still browsable with private storage disabled. */
     }
+    if (!history.entries.length) history.append(start);
     pick([]);
     go(start);
     ref.current?.showModal();
@@ -133,6 +136,14 @@ export default function Themes({
                 })}
             </div>
             <div className="theme-pages">
+              <button
+                type="button"
+                disabled={page === history.entries[0]}
+                title="First themes shown in this tab"
+                onClick={() => go(history.entries[0] ?? 0)}
+              >
+                First
+              </button>
               <button type="button" onClick={() => go(page - 1)}>
                 <ArrowLeft size={17} />
                 Back

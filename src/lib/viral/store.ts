@@ -116,7 +116,8 @@ export async function search(s: Data, q: Data) {
   const prev = await read("search")
     .eq("fingerprint", fingerprint)
     .maybeSingle();
-  if (prev.data?.state === "done") return prev.data.payload;
+  if (prev.data?.state === "done")
+    return { ...prev.data.payload, searchId: prev.data.id };
   const run = await add("search", { query }, fingerprint, "running");
   if (
     prev.data?.state === "running" &&
@@ -168,7 +169,7 @@ export async function search(s: Data, q: Data) {
       .eq("tenant", tenant())
       .eq("id", run.id)
       .throwOnError();
-    return payload;
+    return { ...payload, searchId: run.id };
   } catch (e) {
     await rows()
       .update({ state: "failed" })
@@ -204,7 +205,13 @@ export async function handle({ action, id, ...body }: Data) {
       restored: id,
     });
   else if (action === "search") report = await search(s, body.query || {});
-  else if (action === "video") {
+  else if (action === "revisit") {
+    // Only read an existing search in this owner realm. Never rerun discovery.
+    const previous = await get("search", id);
+    if (previous.state !== "done" || !Array.isArray(previous.payload.ids))
+      throw Error("Entry unavailable.");
+    report = { ...previous.payload, searchId: previous.id };
+  } else if (action === "video") {
     const raw = body.item;
     const item = {
       url: "",
@@ -289,6 +296,22 @@ export async function handle({ action, id, ...body }: Data) {
     const row = await get("result", id);
     history.unshift({ ...row.payload, id, created: row.created });
   }
+  if (report?.ids?.length) {
+    // A group can predate the normal 100-item feed.
+    const missing = report.ids.filter(
+      (key: string) => !history.some((item) => item.id === key),
+    );
+    if (missing.length) {
+      const older = await read("result").in("id", missing).throwOnError();
+      history.push(
+        ...older.data.map((row) => ({
+          ...row.payload,
+          id: row.id,
+          created: row.created,
+        })),
+      );
+    }
+  }
   const linked = history.flatMap((r) => (r.postId ? [r.postId] : []));
   if (linked.length) {
     const { data } = await db()
@@ -304,8 +327,10 @@ export async function handle({ action, id, ...body }: Data) {
   }
   const current = versions[0].settings;
   const priority = report?.ids ?? (id ? [id] : []);
+  const order = new Map<string, number>();
+  priority.forEach((key: string, index: number) => order.set(key, index));
   history.sort(
-    (a, b) => Number(priority.includes(b.id)) - Number(priority.includes(a.id)),
+    (a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size),
   );
   const insights = [
     ...competitors(
@@ -332,5 +357,6 @@ export async function handle({ action, id, ...body }: Data) {
       brief: r.payload.previous.draft?.title,
     })),
     matched: report?.ids,
+    searchId: report?.searchId,
   };
 }

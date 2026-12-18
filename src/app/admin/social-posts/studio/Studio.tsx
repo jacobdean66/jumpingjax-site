@@ -1,4 +1,5 @@
 "use client";
+import {HistoryNav,useSuggestions} from "../marketing/SuggestionHistory";
 import Themes from "../marketing/Themes";
 import {IdeaContext} from "../marketing/Ideas";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -142,7 +143,8 @@ export default function Studio({
     [q, search] = useState("");
   const [view, viewAs] = useState("Copy"),
     [approved, consent] = useState(false),
-    [suggestions, show] = useState<Idea[]>([]),
+    [suggestions, displayIdeas] = useState<Idea[]>([]),
+    [batch, chooseBatch]=useState(0),
     [ideaAt, select] = useState(0);
   const [photo, photoIs] = useState<Blob>(),
     [quality, qualityIs] = useState(""),
@@ -166,6 +168,24 @@ export default function Studio({
   const duration = d.shots.reduce((a, b) => a + b.seconds, 0);
   const stats = metric(d, p);
   const activeIdea = suggestions[ideaAt];
+  // Retain the output, including any paid analysis, without saving a photo or
+  // invoking the provider again. Only offer plans for this rental and angle.
+  const trail=useSuggestions<{slug:string;angle:number;ideas:Idea[]}>("plans");
+  const batches=trail.entries.filter(x=>x.slug===p.slug&&x.angle===d.angle);
+  function show(ideas:Idea[],product=p,angle=d.angle){
+    if(ideas.length){
+      chooseBatch(trail.entries.filter(x=>x.slug===product.slug&&x.angle===angle).length);
+      trail.append({slug:product.slug,angle,ideas});
+    }
+    displayIdeas(ideas);
+  }
+  function revisit(index:number){
+    const previous=batches[index];
+    if(!previous)return;
+    chooseBatch(index);
+    displayIdeas(previous.ideas);
+    select(0);
+  }
   const art = tab === "Direct" && toolPage === "Art";
   const risk = !!(
     d.warning ||
@@ -444,7 +464,7 @@ export default function Studio({
       next.features,
     );
     set({ ...next, goal, world, variant, mode });
-    show(list);
+    show(list,product,next.angle);
     select(0);
   }
   function accept(idea: Idea) {
@@ -852,7 +872,7 @@ export default function Studio({
       goal: result.goal,
       world: worlds.findIndex((w) => w[0] === result.idea.theme),
     });
-    show([result.idea]);
+    show([result.idea],item,initial.angle);
     select(0);
     tell(result.idea.name + " · " + item.title);
   }
@@ -1458,6 +1478,7 @@ export default function Studio({
                   {!d.approved && (
                     <small>Approve rights in Photo for AI tools.</small>
                   )}
+                  {activeIdea?<HistoryNav label="Studio idea history" index={batch} count={batches.length} onMove={revisit}/>:batches.length>0&&<button type="button" onClick={()=>revisit(0)}>Earlier ideas · {batches.length} {batches.length===1?"set":"sets"}</button>}
                   {suggestions.length===5&&<details><summary>See all {suggestions.length} ideas</summary>
                    {suggestions.map((opt,j)=><button type="button" key={j} aria-pressed={ideaAt===j} onClick={()=>select(j)}>{j+1}. {opt.hook} · {opt.beats[1].action}</button>)}
                    <button type="button" onClick={()=>recommend(d.variant+1)}>Refresh 5 · free</button></details>}
@@ -2339,6 +2360,7 @@ export default function Studio({
                         )
                       ) {
                         const next = fresh(p);
+                        trail.clear();
                         set(next);
                         void persist(next);
                         show([]);
