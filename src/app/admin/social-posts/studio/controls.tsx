@@ -96,7 +96,14 @@ export function BlobView({
     const src = URL.createObjectURL(file);
     const el = ref.current?.firstElementChild;
     if (el) el.setAttribute("src", src);
-    return () => URL.revokeObjectURL(src);
+    return () => {
+      if (el instanceof HTMLMediaElement) {
+        el.pause();
+        el.removeAttribute("src");
+        el.load();
+      }
+      URL.revokeObjectURL(src);
+    };
   }, [file, type]);
   return (
     <span ref={ref} className="blob">

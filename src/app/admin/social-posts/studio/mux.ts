@@ -20,6 +20,7 @@ export type Movie = {
   backdrop: string;
   bg?: Blob;
   audio?: Float32Array;
+  highQuality?: boolean;
 };
 export async function render(
   data: Movie,
@@ -29,7 +30,9 @@ export async function render(
   const { shots, photo, bg, backdrop, audio } = data;
   const fps = 24,
     total = shots.reduce((n, s) => n + s.seconds * fps, 0);
-  const bitrate = Math.floor(Math.min(3400000, (23300000 * fps) / total));
+  const bitrate = data.highQuality
+    ? 4200000
+    : Math.floor(Math.min(3400000, (23300000 * fps) / total));
   const canvas = surface(),
     c = ctx(canvas),
     target = new BufferTarget();

@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function StudioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ item?: string }>;
+  searchParams: Promise<{ item?: string; event?: string }>;
 }) {
   const auth = await verifyAdminOwnerAccess();
   if (!auth.ok || auth.identity.readOnly)
@@ -35,6 +35,21 @@ export default async function StudioPage({
   products.sort((a, b) => a.title.localeCompare(b.title));
   return (
     <Studio
+      key={params.event === "1" ? "events" : "standard"}
+      events={params.event === "1"}
+      clips={
+        params.event === "1"
+          ? posts
+              .flatMap((x) =>
+                x.media_type === "video" &&
+                x.media_url &&
+                /^(https:\/\/|\/[^/])/.test(x.media_url)
+                  ? [{ title: x.title || "Saved video", url: x.media_url }]
+                  : [],
+              )
+              .slice(0, 60)
+          : []
+      }
       owner={auth.identity.id}
       initial={params.item}
       recent={posts.slice(0, 30).map((p) => p.title ?? "")}

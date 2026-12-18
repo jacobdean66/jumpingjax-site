@@ -1,3 +1,4 @@
+import type { EventScene } from "@/lib/social-posts/event-scene";
 import {
   type Product,
   type Learning,
@@ -10,6 +11,11 @@ import {
 export type Point = [number, number];
 export type Mark = { op: string; size: number; points: Point[] };
 export type Shot = Beat & {
+  event?: EventScene;
+  venuePhoto?: File;
+  unit?: string;
+  imported?: string;
+
   material: string;
   marks: Mark[];
   x: number;
@@ -32,6 +38,7 @@ export type Pending = {
   signature: string;
 };
 export type Project = {
+  highQuality?: boolean;
   slug: string;
   angle: number;
   custom: Record<string, Angle[]>;
@@ -141,6 +148,7 @@ export function brief(d: Project, p: Product, s: Shot) {
     seconds,
   } = s;
   return {
+    event: s.event,
     product: p.title.slice(0, 160),
     category: p.category,
     features: d.features,

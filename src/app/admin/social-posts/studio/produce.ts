@@ -129,6 +129,7 @@ export async function compose(
   signal.throwIfAborted();
   const data: Movie = {
     shots: d.shots,
+    highQuality: d.highQuality,
     photo,
     bg: d.bg,
     backdrop: d.backdrop,

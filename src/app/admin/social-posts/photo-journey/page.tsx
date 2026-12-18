@@ -13,6 +13,12 @@ export default async function PhotoJourneyPage() {
         <Link className="inline-block py-3" href="/admin/social-posts">
           ← Social Posts
         </Link>
+        <Link
+          className="block rounded-xl border border-teal-700 p-3 font-bold text-teal-200"
+          href="/admin/social-posts/studio?event=1"
+        >
+          Event Journey · combine five-second scenes →
+        </Link>
         <AutoJourney owner={auth.identity.id} />
       </section>
     </main>

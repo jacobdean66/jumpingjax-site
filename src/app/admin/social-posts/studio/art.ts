@@ -532,7 +532,10 @@ export function draw(
     c.scale(z, z);
     c.translate(-W / 2, -H / 2);
   }
-  c.drawImage(video || p.out, 0, 0, W, H);
+  if (video && s.imported) {
+    const frame = video as HTMLCanvasElement;
+    fit(c, frame, frame.width, frame.height);
+  } else c.drawImage(video || p.out, 0, 0, W, H);
   if (!video) {
     person(c, s, t);
     fx(c, s, t);

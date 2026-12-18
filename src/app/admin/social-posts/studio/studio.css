@@ -414,3 +414,30 @@
     }
   }
 }
+.social-posts-theme .jjxStudio {
+  & .sceneRail {
+    display: grid;
+    gap: 4px;
+  }
+  & .venue img {
+    max-height: 86px;
+    border-radius: 10px;
+  }
+  & .rail:has(.sceneRail) {
+    gap: 2px;
+  }
+  & .sceneRail .pair button {
+    min-height: 36px;
+  }
+  & aside:has(.sceneRail) .stage {
+    height: calc(100% - 150px);
+  }
+  @media (max-width: 740px) {
+    & aside:has(.sceneRail) .stage {
+      height: 100%;
+    }
+    & .zoom .sceneRail {
+      display: none;
+    }
+  }
+}

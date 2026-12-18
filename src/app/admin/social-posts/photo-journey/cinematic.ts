@@ -149,11 +149,12 @@ async function predict(
   return pollJob(result.job, headers["x-journey-scene"], onStatus, signal);
 }
 
-export function generateStudioTake(image:Blob,brief:import("@/lib/social-posts/creative").Brief,still:boolean,onStatus:(message:string)=>void,signal:AbortSignal,checkpoint:Checkpoint){
+export function generateStudioTake(image:Blob,brief:import("@/lib/social-posts/creative").Brief,still:boolean,onStatus:(message:string)=>void,signal:AbortSignal,checkpoint:Checkpoint,references:Blob[]=[]){
  const form=new FormData();
  form.append("start",image,"shot.jpg");
  form.append("requestId","journey-"+crypto.randomUUID());
  form.append("consent",still?"approve-paid-story":"approve-paid-action");
  form.append("studio",JSON.stringify(brief));
+ for(const ref of references)form.append("reference",ref,"reference.jpg");
  return predict(form,still,onStatus,signal,undefined,checkpoint);
 }

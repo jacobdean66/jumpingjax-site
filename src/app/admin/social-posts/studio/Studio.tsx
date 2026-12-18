@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { EventControls, type SavedClip } from "./EventControls";
+import { startEvent, readyShot, eventReferences } from "./event";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -100,24 +102,34 @@ export default function Studio({
   owner,
   recent,
   initial,
+  events = false,
+  clips = [],
 }: {
+  events?: boolean;
+  clips?: SavedClip[];
   products: Product[];
   owner: string;
   recent: string[];
   initial?: string;
 }) {
+  const first =
+    products.find((x) => x.slug === initial || x.title === initial) ??
+    (events
+      ? products.find(
+          (x) =>
+            x.category === "bounce-houses" && !/tiger belly/i.test(x.title),
+        )
+      : undefined) ??
+    products[0];
   const [work, set] = useState<Project>(() =>
-    fresh(
-      products.find((p) => p.slug === initial || p.title === initial) ??
-        products[0],
-    ),
+    events ? startEvent(fresh(first), first) : fresh(first),
   );
   const [zoom, enlarge] = useState(false);
   const [ready, init] = useState(false),
     [saveStatus, saving] = useState("Opening…"),
     [notice, tell] = useState(""),
     [busy, status] = useState("");
-  const [tab, go] = useState("Photo"),
+  const [tab, go] = useState(events ? "Place" : "Photo"),
     [toolPage, section] = useState("People"),
     [tool, chooseTool] = useState("Effect"),
     [size, resize] = useState(85),
@@ -136,11 +148,14 @@ export default function Studio({
     panel = useRef<HTMLDivElement>(null),
     started = useRef(false);
   const d = work,
-    p = products.find((r) => r.slug === d.slug) ?? products[0],
+    p =
+      products.find((r) => r.slug === (d.shots[d.index].unit ?? d.slug)) ??
+      products[0],
     i = d.index,
     s = d.shots[i];
   const custom = d.custom[p.slug] ?? [];
   const angle = custom[d.angle - 1];
+  const eventPhoto = events ? s.source : undefined;
   const url = d.selected || p.url;
   const locked = !!busy || !!d.pending;
   const duration = d.shots.reduce((a, b) => a + b.seconds, 0);
@@ -155,7 +170,7 @@ export default function Studio({
   const message = useCallback((text: string) => tell(text), []);
   useEffect(() => {
     let alive = true;
-    openProject(owner)
+    openProject(events ? owner + "-event-journey" : owner)
       .then(async (store) => {
         if (!alive) {
           store.close();
@@ -164,10 +179,10 @@ export default function Studio({
         db.current = store;
         const saved = await store.read();
         if (!alive) return;
-        if (saved && products.some((x) => x.slug === saved.slug)) {
+        if (saved && (events || products.some((x) => x.slug === saved.slug))) {
           set(saved);
           if (saved.pending) {
-            go("Direct");
+            go(events ? "Render" : "Direct");
             section("Render");
           } else if (saved.renders.length) {
             go("Finish");
@@ -189,7 +204,7 @@ export default function Studio({
       db.current?.close();
       db.current = null;
     };
-  }, [owner, products]);
+  }, [owner, products, events]);
   const persist = useCallback(async (next: Project) => {
     if (!db.current) return;
     saving("Saving…");
@@ -228,7 +243,15 @@ export default function Studio({
     async function get() {
       photoIs(undefined);
       qualityIs("");
-      const blob = angle?.file ?? (await load(url, signal));
+      // Imported MP4s have no rental photo. Supply a neutral canvas to the compositor.
+      async function placeholder(){
+        const c=surface(2,2);
+        ctx(c).fillRect(0,0,2,2);
+        return jpeg(c);
+      }
+      const blob = s.imported
+        ? await placeholder()
+        : (eventPhoto ?? angle?.file ?? (await load(url, signal)));
       const im = await createImageBitmap(blob);
       if (!signal.aborted) {
         photoIs(blob);
@@ -244,13 +267,13 @@ export default function Studio({
       if (!signal.aborted) tell(asMessage(e));
     });
     return () => abort.abort();
-  }, [angle?.file, url, ready]);
+  }, [angle?.file, eventPhoto, s.imported, url, ready]);
   useEffect(() => {
     const abort = new AbortController();
     queueMicrotask(() => {
       if (!abort.signal.aborted) loadAngles([]);
     });
-    if (ready && p.slug !== "facility")
+    if (ready && !events && p.slug !== "facility")
       fetch(
         api +
           "?category=" +
@@ -270,7 +293,7 @@ export default function Studio({
         })
         .catch(() => {});
     return () => abort.abort();
-  }, [ready, p]);
+  }, [ready, p, events]);
   useEffect(() => {
     panel.current?.scrollTo(0, 0);
   }, [tab, toolPage, view, ideaAt]);
@@ -543,6 +566,10 @@ export default function Studio({
       try {
         if (resume) blob = await pollJob(resume.id, phase, status, signal);
         else {
+          const references =
+            still && events
+              ? await eventReferences(part, products, load, signal)
+              : [];
           const base = await plate(
             still
               ? (part.source ?? photo!)
@@ -563,6 +590,7 @@ export default function Studio({
             status,
             signal,
             save,
+            references,
           );
         }
       } catch (e) {
@@ -595,7 +623,7 @@ export default function Studio({
           : "Clip ready. Play this take before exporting.",
       );
     },
-    [d, i, p, persist, photo, stats.spend],
+    [d, i, p, persist, photo, stats.spend, events, products],
   );
   useEffect(() => {
     if (ready && d.pending && !started.current && !task.current) {
@@ -606,13 +634,18 @@ export default function Studio({
   }, [ready, d.pending, take]);
   function paid(still: boolean) {
     if (!d.approved || locked) return;
+    if (events && !still && !readyShot(d, products, s, true)) return;
     if (
       !confirm(
         "Approve one " +
           (still
             ? "opening image (~$0.04)"
             : "five-second action clip (~$0.30)") +
-          " via Replicate? This sends the shot and directions, replacing the current take if successful. Confirm consent for all people including guardians for minors, usage rights and equipment limits.",
+          " via Replicate? This sends the shot and directions" +
+          (events && still
+            ? ", including selected rental and venue reference photos"
+            : "") +
+          ", replacing the current take if successful. Confirm consent for all people including guardians for minors, usage rights and equipment limits.",
       )
     )
       return;
@@ -620,7 +653,7 @@ export default function Studio({
     run("Submitting shot", (signal) => take(signal, still));
   }
   function exportAd() {
-    if (!photo || locked) return;
+    if (!photo || locked || (events && !exportReady)) return;
     if (
       d.format === "Reel" &&
       d.shots.some(
@@ -652,7 +685,15 @@ export default function Studio({
       const form = new FormData();
       form.set("mode", d.format.toLowerCase());
       form.set("consent", "yes");
-      form.set("title", (d.idea.theme + " · " + p.title).slice(0, 155));
+      form.set(
+        "title",
+        events
+          ? "Event Journey · " +
+              (d.format === "Photo"
+                ? s.event?.venue
+                : d.shots.length + " scenes")
+          : (d.idea.theme + " · " + p.title).slice(0, 155),
+      );
       form.set("goal", d.goal);
       form.set("caption", d.caption);
       form.set(
@@ -665,7 +706,15 @@ export default function Studio({
               b.reaction,
               b.camera,
               b.equipment,
-              b.environment,
+              b.event
+                ? [
+                    b.event.venue,
+                    b.event.weather,
+                    b.event.notes,
+                    b.event.crowd,
+                    ...b.event.extras.map((a) => a.name),
+                  ].join(" ")
+                : b.environment,
               b.text,
             ].join(" · "),
           )
@@ -711,6 +760,22 @@ export default function Studio({
       ))}
     </div>
   );
+  const missing = d.shots.flatMap((x, j) =>
+    readyShot(d, products, x) ? [] : [j + 1],
+  );
+  const exportReady =
+    !events ||
+    (d.format === "Photo" ? readyShot(d, products, s, true) : !missing.length);
+  const badUnit =
+    events &&
+    !s.imported &&
+    (!products.some((x) => x.slug === s.unit) ||
+      (!s.source && /tiger belly|4-in-1/i.test(p.title)));
+  const incomplete =
+    events &&
+    s.event?.venue === "Custom location" &&
+    !s.event.notes.trim() &&
+    !s.venuePhoto;
   const rights = (
     <label className="check">
       <input
@@ -719,11 +784,16 @@ export default function Studio({
         disabled={
           !photo ||
           !!d.warning ||
-          (!angle && !d.selected && /tiger belly|4-in-1/i.test(p.title))
+          (!events &&
+            !angle &&
+            !d.selected &&
+            /tiger belly|4-in-1/i.test(p.title))
         }
         onChange={(e) => angleInfo({ approved: e.target.checked })}
       />
-      Clean original, usage rights and consent for everyone shown, including
+      {events
+        ? "Rights to all scene photos and clips, and consent for everyone shown, including"
+        : "Clean original, usage rights and consent for everyone shown, including"}{" "}
       guardians for minors
     </label>
   );
@@ -846,25 +916,25 @@ export default function Studio({
         <Link aria-label="Social Posts" href="/admin/social-posts">
           <ArrowLeft />
         </Link>
-        <h1>Creative Studio</h1>
+        <h1>{events ? "Event Journey" : "Creative Studio"}</h1>
         <small>{saveStatus}</small>
       </header>
       <nav>
-        {tabs.map((t, j) => {
-          const Icon = [
-            ImageIcon,
-            Lightbulb,
-            Clapperboard,
-            SlidersHorizontal,
-            Star,
-          ][j];
-          return (
-            <button key={t} aria-pressed={tab === t} onClick={() => goto(t)}>
-              <Icon size={18} />
-              {t}
-            </button>
-          );
-        })}
+        {(events ? ["Place", "Extras", "Crowd", "Render", "Finish"] : tabs).map(
+          (t, j) => {
+            const Icon = events
+              ? [ImageIcon, SlidersHorizontal, Star, Camera, Clapperboard][j]
+              : [ImageIcon, Lightbulb, Clapperboard, SlidersHorizontal, Star][
+                  j
+                ];
+            return (
+              <button key={t} aria-pressed={tab === t} onClick={() => goto(t)}>
+                <Icon size={18} />
+                {t}
+              </button>
+            );
+          },
+        )}
       </nav>
       {(busy || notice || d.pending) && (
         <div className="banner" role="status">
@@ -933,33 +1003,78 @@ export default function Studio({
               aria-label={zoom ? "Shrink preview" : "Expand preview"}
               onClick={() => enlarge(!zoom)}
             >
-              <strong>{p.title}</strong>
+              <strong>{s.imported || p.title}</strong>
               {zoom ? <X size={15} /> : <ArrowUpRight size={15} />}
             </button>
-            <div className="shots">
-              {d.shots.map((x, j) => (
-                <button
+            {events ? (
+              <div className="sceneRail">
+                <select
+                  aria-label="Current scene"
+                  value={i}
                   disabled={locked}
-                  key={j}
-                  aria-pressed={i === j}
-                  onClick={() =>
-                    patch({ index: j }, d.format === "Photo" && i !== j)
-                  }
+                  onChange={(ev) => {
+                    patch({ index: +ev.target.value }, d.format === "Photo");
+                    tell("");
+                  }}
                 >
-                  {j + 1} {x.name}
-                  <small>
-                    {x.clip ? "AI · " : ""}
-                    {x.seconds}s
-                  </small>
-                </button>
-              ))}
-            </div>
+                  {d.shots.map((x, j) => (
+                    <option key={j} value={j}>
+                      {j + 1} · {x.imported || x.event?.venue}{" "}
+                      {readyShot(d, products, x) ? "✓" : ""}
+                    </option>
+                  ))}
+                </select>
+                <div className="pair">
+                  <button
+                    aria-label="Previous scene"
+                    disabled={locked || i === 0}
+                    onClick={() =>
+                      patch({ index: i - 1 }, d.format === "Photo")
+                    }
+                  >
+                    ←
+                  </button>
+                  <button
+                    aria-label="Next scene"
+                    disabled={locked || i === d.shots.length - 1}
+                    onClick={() =>
+                      patch({ index: i + 1 }, d.format === "Photo")
+                    }
+                  >
+                    →
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="shots">
+                {d.shots.map((x, j) => (
+                  <button
+                    disabled={locked}
+                    key={j}
+                    aria-pressed={i === j}
+                    onClick={() =>
+                      patch({ index: j }, d.format === "Photo" && i !== j)
+                    }
+                  >
+                    {j + 1} {x.name}
+                    <small>
+                      {x.clip ? "AI · " : ""}
+                      {x.seconds}s
+                    </small>
+                  </button>
+                ))}
+              </div>
+            )}{" "}
             <small>
               {s.clip && !art
-                ? "AI clip"
+                ? s.imported
+                  ? "Imported"
+                  : "AI clip"
                 : s.still
                   ? "AI still + effects"
-                  : "Local preview"}{" "}
+                  : events
+                    ? "Reference"
+                    : "Local preview"}{" "}
               · {duration}s total
             </small>
           </div>
@@ -970,6 +1085,112 @@ export default function Studio({
             groups(["Copy", "Sound", "Export"], view, viewAs)}
           <div className="pane" ref={panel}>
             <fieldset disabled={locked}>
+              {events && tab !== "Finish" && (
+                <>
+                  <EventControls
+                    key={i}
+                    tab={tab}
+                    products={products}
+                    project={d}
+                    p={p}
+                    clips={clips}
+                    patch={patch}
+                    go={goto}
+                    file={file}
+                    run={run}
+                    notice={message}
+                  />
+                  {tab === "Render" && !s.imported && (
+                    <>
+                      {badUnit && (
+                        <p className="warn">
+                          Choose an available rental and a clean photo in Place
+                          before rendering.
+                        </p>
+                      )}
+                      {incomplete && (
+                        <p className="warn">
+                          Describe the custom venue or upload its photo in
+                          Place.
+                        </p>
+                      )}
+                      {stale && (
+                        <p className="warn">
+                          Settings changed. Make a new still before animation.
+                        </p>
+                      )}
+                      {!d.approved && rights}
+                      <button
+                        className="primary"
+                        disabled={
+                          !photo || !d.approved || badUnit || incomplete
+                        }
+                        onClick={() => paid(true)}
+                      >
+                        Stage event photo · ~$0.04
+                      </button>
+                      <button
+                        disabled={
+                          !photo ||
+                          !d.approved ||
+                          !readyShot(d, products, s, true)
+                        }
+                        onClick={() => paid(false)}
+                      >
+                        Animate 5 seconds · ~$0.30
+                      </button>
+                      <small>
+                        Review the staged photo for believable scale, safe play
+                        and correct equipment before animation. AI may change
+                        details and counts.
+                      </small>
+                      {blob && (
+                        <button
+                          onClick={() =>
+                            download(
+                              blob,
+                              "event-" + (i + 1) + (s.clip ? ".mp4" : ".jpg"),
+                            )
+                          }
+                        >
+                          Download {s.clip ? "clip" : "still"}
+                        </button>
+                      )}
+                      {s.clip && (
+                        <button
+                          onClick={() => {
+                            if (
+                              confirm(
+                                "Discard this clip and keep its opening photo?",
+                              )
+                            )
+                              change({ clip: undefined, clipKey: undefined });
+                          }}
+                        >
+                          Remove clip
+                        </button>
+                      )}
+                      <div className="pair">
+                        <button onClick={() => goto("Place")}>
+                          Manage scenes
+                        </button>
+                        <button
+                          onClick={() => {
+                            viewAs("Export");
+                            goto("Finish");
+                          }}
+                        >
+                          Finish reel →
+                        </button>
+                      </div>
+                      <details>
+                        <summary>Review AI directions</summary>
+                        <p>{direction(brief(d, p, s), !!s.still)}</p>
+                      </details>
+                    </>
+                  )}
+                </>
+              )}
               {tab === "Photo" && (
                 <>
                   {wanted && wanted !== p && (
@@ -1081,6 +1302,14 @@ export default function Studio({
                   >
                     Explore ideas <ArrowRight />
                   </button>
+                  <Link
+                    href={
+                      "/admin/social-posts/studio?event=1&item=" +
+                      encodeURIComponent(p.slug)
+                    }
+                  >
+                    Stage a real-world event →
+                  </Link>
                   <details>
                     <summary>Photo notes &amp; limits</summary>
                     <p>
@@ -1732,7 +1961,13 @@ export default function Studio({
                         <Field
                           key={j}
                           label={
-                            ["Opening hook", "Action text", "Call to action"][j]
+                            events
+                              ? "Scene " + (j + 1) + " text"
+                              : [
+                                  "Opening hook",
+                                  "Action text",
+                                  "Call to action",
+                                ][j]
                           }
                           value={b.text}
                           max={100}
@@ -1856,7 +2091,9 @@ export default function Studio({
                   {view === "Export" && (
                     <>
                       {groups(
-                        ["Reel", "Photo", "Carousel"],
+                        events
+                          ? ["Reel", "Photo"]
+                          : ["Reel", "Photo", "Carousel"],
                         d.format,
                         (format) => {
                           if (format !== d.format) patch({ format });
@@ -1871,19 +2108,46 @@ export default function Studio({
                             : "All three shots in order"}
                       </small>
                       {!d.approved && rights}
-                      {d.shots.some(
-                        (b) =>
-                          (b.clipKey || b.stillKey) &&
-                          (b.clipKey || b.stillKey) !== signature(d, p, b),
-                      ) && (
+                      {events && d.format === "Reel" && (
+                        <Select
+                          label="Video quality"
+                          list={[
+                            "High · larger download",
+                            "Compact · draft size",
+                          ]}
+                          value={
+                            d.highQuality
+                              ? "High · larger download"
+                              : "Compact · draft size"
+                          }
+                          change={(v) =>
+                            patch({ highQuality: v.startsWith("High") })
+                          }
+                        />
+                      )}
+                      {events && !exportReady && (
                         <p className="warn">
-                          Earlier AI takes are still active. Review changed
-                          shots before export.
+                          {d.format === "Photo"
+                            ? "Select a staged photo to export."
+                            : "Still need current clips for scenes " +
+                              missing.join(", ") +
+                              ". Render each one or import an MP4."}
                         </p>
                       )}
+                      {!events &&
+                        d.shots.some(
+                          (b) =>
+                            (b.clipKey || b.stillKey) &&
+                            (b.clipKey || b.stillKey) !== signature(d, p, b),
+                        ) && (
+                          <p className="warn">
+                            Earlier AI takes are still active. Review changed
+                            shots before export.
+                          </p>
+                        )}
                       <button
                         className="primary"
-                        disabled={!photo || !d.approved}
+                        disabled={!photo || !d.approved || !exportReady}
                         onClick={exportAd}
                       >
                         Make {d.format} · free
@@ -1898,8 +2162,10 @@ export default function Studio({
                           ) : d.renders.reduce((a, f) => a + f.size, 0) >
                             4000000 ? (
                             <p>
-                              Over 4 MB. Download here or shorten the reel for
-                              draft storage.
+                              Over 4 MB. Download here
+                              {events && d.highQuality
+                                ? " or choose Compact and export again."
+                                : " or shorten the reel for draft storage."}
                             </p>
                           ) : (
                             <>

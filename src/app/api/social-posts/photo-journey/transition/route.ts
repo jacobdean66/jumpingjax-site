@@ -27,7 +27,7 @@ const standardPrompt =
   "Create one continuous cinematic transition from the exact first photograph to the exact final photograph. Preserve identity, facial features, clothing and natural proportions. Use subtle natural movement and soft changing light as time passes. Keep the subject centered. No cuts, added people, lettering or logos.";
 const fail = (error: string, status = 400) =>
   Response.json({ error }, { status });
-async function frame(file: FormDataEntryValue | null) {
+async function frame(file: FormDataEntryValue | null, reference=false) {
   if (
     !(file instanceof File) ||
     file.type !== "image/jpeg" ||
@@ -35,10 +35,10 @@ async function frame(file: FormDataEntryValue | null) {
   )
     return null;
   const image = sharp(Buffer.from(await file.arrayBuffer()), {
-    limitInputPixels: 1000000,
+    limitInputPixels: reference ? 1440000 : 1000000,
   });
   const meta = await image.metadata();
-  if (meta.format !== "jpeg" || meta.width !== 720 || meta.height !== 1280)
+  if (meta.format !== "jpeg" || (!reference && (meta.width !== 720 || meta.height !== 1280)))
     return null;
   const data = await image.jpeg({ quality: 86 }).toBuffer();
   return "data:image/jpeg;base64," + data.toString("base64");
@@ -210,8 +210,14 @@ export async function POST(req: Request) {
       if(!parsed.success)return fail("Review the shot details.");
       const image=await frame(form.get("start"));
       if(!image)return fail("Missing studio frame.");
+      const event=parsed.data.event;
+      const refs=form.getAll("reference");
+      const expected=event&&still?Number(!!event.locationRef)+Number(event.extras.some(x=>x.reference)):0;
+      if(refs.length!==expected)return fail("Review event reference photos.");
+      const references=await Promise.all(refs.map(ref=>frame(ref,true)));
+      if(references.some(ref=>!ref))return fail("Invalid event reference.");
       prompt=direction(parsed.data,!still);
-      input=still?{image_input:[image],prompt,aspect_ratio:"9:16",output_format:"jpg"}:{image,prompt,duration:5,resolution:"720p",camera_fixed:parsed.data.beat.camera==="Locked"};
+      input=still?{image_input:[image,...references],prompt,aspect_ratio:"9:16",output_format:"jpg"}:{image,prompt,duration:5,resolution:"720p",camera_fixed:parsed.data.beat.camera==="Locked"};
     } else if (still) {
       const parsed = storySchema.safeParse(
         JSON.parse(String(form.get("story"))),
@@ -226,7 +232,7 @@ export async function POST(req: Request) {
       const refs = form.getAll("reference");
       if (refs.length !== plan(parsed.data).steps[index].people)
         return fail("Missing portrait reference.");
-      const image_input = await Promise.all(refs.map(frame));
+      const image_input = await Promise.all(refs.map(ref=>frame(ref)));
       if (image_input.some((x) => !x)) return fail("Invalid portrait.");
       prompt = scenePrompt(parsed.data, index);
       input = {

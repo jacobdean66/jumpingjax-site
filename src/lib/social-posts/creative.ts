@@ -1,3 +1,4 @@
+import { eventSchema, eventDirection } from "./event-scene";
 import { z } from "zod";
 
 export type Product = {
@@ -435,6 +436,7 @@ export const beatSchema = z.object({
 });
 export type Beat = z.infer<typeof beatSchema>;
 export const briefSchema = z.object({
+  event: eventSchema.optional(),
   product: z.string().max(160),
   category: z.string().max(55),
   features: z.string().max(400),
@@ -445,6 +447,15 @@ export const briefSchema = z.object({
 });
 export type Brief = z.infer<typeof briefSchema>;
 export function direction(b: Brief, motion: boolean) {
+  if (b.event)
+    return eventDirection(
+      b.event,
+      b.product,
+      b.beat,
+      motion,
+      b.adultOK,
+      b.features,
+    );
   const s = b.beat,
     empty = s.cast === "Nobody";
   return [
