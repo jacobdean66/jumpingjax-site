@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect,useRef,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState} from "react";
 
 type Source={title:string;reference:string;checked:number|null;category?:string};
 type Answer={text:string;kind:string;sources:Source[];draft?:{name:string;instructions:string}};
@@ -32,13 +32,10 @@ export function PermanentAsk(){
   const [view,setView]=useState("ask");
   const [thread,setThread]=useState("");
   const [turns,setTurns]=useState<Turn[]>([]);
-  const [question,setQuestion]=useState("");
-  const [reference,setReference]=useState<{name:string;text:string}|null>(null);
   const [edit,setEdit]=useState<Entry|null>(null);
   const [draft,setDraft]=useState<{id:string;name:string;instructions:string}|null>(null);
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
-  const request=useRef<{thread:string;turnId:string;question:string;reference:string}|null>(null);
   const lock=useRef(false);
 
   async function refresh(){
@@ -64,29 +61,11 @@ export function PermanentAsk(){
   },[]);
   async function open(id:string){
     setNotice("");
-    request.current=null;
     if(!id){setThread("");setTurns([]);localStorage.removeItem("jax-ask-thread");return;}
     try{
       const result=await post(api,{action:"thread",id});
       setThread(id);setTurns(result.turns);localStorage.setItem("jax-ask-thread",id);
     }catch(error){setNotice(String(error));}
-  }
-  async function send(event:FormEvent){
-    event.preventDefault();
-    if(lock.current||!question.trim())return;
-    lock.current=true;setBusy(true);setNotice("");
-    const q=question.trim(), ref=reference?.text??"";
-    const saved=request.current;
-    const pending=saved?.question===q&&saved.reference===ref?saved:{thread:thread||crypto.randomUUID(),turnId:crypto.randomUUID(),question:q,reference:ref};
-    request.current=pending;
-    try{
-      const value=await post(api,{action:"ask",id:pending.thread,question:q,turnId:pending.turnId,reference:ref});
-      setThread(pending.thread);localStorage.setItem("jax-ask-thread",pending.thread);
-      setTurns(old=>[...old.filter(x=>x.id!==pending.turnId),{id:pending.turnId,question:q,answer:value.answer}]);
-      setQuestion("");setReference(null);request.current=null;void refresh().catch(()=>{});
-      if(value.answer.draft)setDraft({id:pending.turnId,...value.answer.draft});
-    }catch(error){setNotice(error instanceof Error?error.message:"Send failed. Retry the same question.");}
-    finally{lock.current=false;setBusy(false);}
   }
   async function change(entry:Entry,operation:string){
     try{
@@ -110,9 +89,9 @@ export function PermanentAsk(){
 
   return <section className="mt-4 min-w-0 rounded-2xl border border-slate-200 bg-white p-4 text-slate-950">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="text-xl font-semibold">Ask the Permanent Agent</h2>
+      <h2 className="text-xl font-semibold">Project archive</h2>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Permanent Agent views">
-        <button className={button} type="button" onClick={()=>setView("ask")} aria-pressed={view==="ask"}>Ask</button>
+        <button className={button} type="button" onClick={()=>setView("ask")} aria-pressed={view==="ask"}>Saved chats</button>
         <button className={button} type="button" onClick={()=>setView("knowledge")} aria-pressed={view==="knowledge"}>Knowledge</button>
         {findings.length>0&&<button className={button} type="button" onClick={()=>setView("findings")} aria-pressed={view==="findings"}>Needs attention ({findings.length})</button>}
         <a className={button} href="#jax-project-workspace">Projects</a>
@@ -120,20 +99,8 @@ export function PermanentAsk(){
     </div>
     {notice&&<p role="status" className="mt-3 rounded bg-slate-100 p-2 text-sm">{notice}</p>}
     {view==="ask"?<>
-      <form className="mt-3 space-y-2" onSubmit={send}>
-        <textarea aria-label="Ask a question" className={field} rows={3} maxLength={1700} placeholder="Ask a question or describe an idea" value={question} onChange={e=>setQuestion(e.target.value)}/>
-        <div className="flex flex-wrap items-center gap-2">
-          <button className={primary} disabled={busy||!question.trim()}>Send</button>
-          <label className="max-w-full break-words text-sm">Optional text reference<input type="file" className="block max-w-full text-xs" accept=".txt,.md" onChange={async e=>{
-            const file=e.target.files?.[0];setReference(null);
-            if(file&&file.size<=600&&/\.(txt|md)$/i.test(file.name))setReference({name:file.name,text:await file.text()});
-            else if(file)setNotice("Use a text reference under 600 bytes.");
-          }}/></label>
-          {reference&&<span className="break-all text-xs">{reference.name} · search context only</span>}
-        </div>
-      </form>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button type="button" className={button} onClick={()=>void open("")} disabled={busy}>New conversation</button>
+        <a className={button} href="/admin/receptionist">Ask Sol</a>
         {threads.length>0&&<select aria-label="Saved conversations" className={field+" w-auto max-w-full"} value={thread} disabled={busy} onChange={e=>void open(e.target.value)}>
           <option value="">Saved conversations</option>{threads.map(item=><option key={item.id} value={item.id}>{item.title}</option>)}
         </select>}

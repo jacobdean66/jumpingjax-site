@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 const tabs = [
-  { id: "supervisor", label: "Permanent agent" },
+  { id: "supervisor", label: "Projects & history" },
   { id: "tech-search", label: "Tech Search" },
   { id: "code-repairs", label: "Code repairs" },
   { id: "agent-controls", label: "Agents & activity" },

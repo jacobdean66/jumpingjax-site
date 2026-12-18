@@ -277,3 +277,62 @@
 .desk .stats > button:hover {
   box-shadow: 0 3px 12px #16356326;
 }
+.desk .sol-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 30%);
+  gap: 16px;
+  align-items: start;
+  margin-top: 12px;
+}
+.desk .sol-grid aside > * + * {
+  margin-top: 10px;
+  width: 100%;
+  min-height: 44px;
+}
+.desk .sol-grid .line,
+.desk nav {
+  flex-wrap: wrap;
+}
+.desk .sol-grid textarea {
+  width: 100%;
+  margin: 8px 0;
+  font-size: 16px;
+}
+.desk .sol-item,
+.desk .sol-turn {
+  border-top: 1px solid var(--border);
+  margin-top: 16px;
+  padding-top: 16px;
+}
+.desk .sol-item .line {
+  margin: 12px 0;
+}
+.desk .sol-item input {
+  width: 100%;
+}
+.desk .sol-item label {
+  min-width: 0;
+  flex: 1 1 130px;
+}
+.desk .sol-grid button,
+.desk nav button {
+  min-height: 44px;
+}
+.desk .sol-grid button:focus-visible,
+.desk nav button:focus-visible {
+  outline: 3px solid #1748bc;
+  outline-offset: -3px;
+}
+@media (max-width: 760px) {
+  .desk .sol-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .desk nav button {
+    flex: auto;
+    padding: 8px;
+    font-size: 13px;
+  }
+  .desk .sol-grid .line small {
+    flex: 1;
+  }
+}

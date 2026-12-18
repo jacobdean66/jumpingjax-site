@@ -1,0 +1,330 @@
+import { z } from "zod";
+import { revalidatePath } from "next/cache";
+import { verifyAdminAccess } from "@/lib/admin/session";
+import { adminSearchEntries } from "@/lib/admin/navigation";
+import {
+  getPermanentAgentConnection,
+  permanentAgentOwnerScope,
+} from "@/lib/agent-manager/permanent-agent-connection";
+import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { live, waiting, type Call } from "@/lib/receptionist/desk/model";
+import {
+  matchItems,
+  listed,
+  type Item,
+  type Evidence,
+} from "@/lib/receptionist/desk/sol";
+
+export const maxDuration = 45;
+const question = z
+  .string()
+  .trim()
+  .min(1)
+  .max(1800)
+  .refine(
+    (s) =>
+      !/(?:\d[ -]?){13,}|[\w.+-]+@[\w.-]+\.\w+|\b(?:bearer |sk-|ghp_|password\s*[:=])|(?:\d[ ().-]?){10}\b/i.test(
+        s,
+      ),
+  );
+const input = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("ask"),
+    question,
+    history: z.array(z.object({ q: question, a: z.string().max(600) })).max(3),
+  }),
+  z.object({
+    action: z.literal("change"),
+    id: z.string().min(1).max(150),
+    revision: z.string().min(1).max(64),
+    change: z.union([
+      z.object({ public_visible: z.boolean() }).strict(),
+      z
+        .object({
+          starting_price: z.number().positive().max(99999).multipleOf(0.01),
+        })
+        .strict(),
+    ]),
+  }),
+]);
+const columns =
+  "id,slug,title,category_id,is_active,public_visible,starting_price,updated_at,source";
+const repo = "https://api.github.com/repos/jacobdean66/jumpingjax-site";
+async function github(path: string) {
+  const r = await fetch(repo + path, {
+    headers: { "User-Agent": "JumpingJax-Desk" },
+    next: { revalidate: 120 },
+    redirect: "error",
+    signal: AbortSignal.timeout(3500),
+  });
+  if (!r.ok) throw Error();
+  return r.json();
+}
+async function inspect(q: string, owner: boolean) {
+  const e: Evidence = {};
+  const db = createServiceRoleClient();
+  const calls = async () => {
+    const { data } = await db
+      .from("receptionist_sessions")
+      .select("phase,seen,task")
+      .order("started", { ascending: false })
+      .limit(501)
+      .throwOnError();
+    const rows = data.slice(0, 500) as Call[];
+    e.calls = {
+      live: rows.filter((c) => live(c, Date.now())).length,
+      open: rows.filter((c) => waiting(c, Date.now())).length,
+      limited: data.length > 500,
+    };
+  };
+  const inventory = async () => {
+    const { data, count } = await db
+      .from("rental_inventory_items")
+      .select(columns, { count: "exact" })
+      .order("title")
+      .range(0, 999)
+      .throwOnError();
+    if (count !== data.length) return;
+    const items = data as Item[];
+    if (!owner) {
+      e.publicRentals = matchItems(items.filter(listed), q).map((i) => ({
+        title: i.title,
+        slug: i.slug,
+        price: i.starting_price,
+      }));
+      return;
+    }
+    const matches = matchItems(items, q);
+    e.inventory = {
+      total: items.length,
+      approved: items.filter(listed).length,
+      matches,
+    };
+    const item = matches[0];
+    if (
+      item &&
+      /^[a-z0-9-]+$/.test(item.slug) &&
+      /^[a-z0-9-]+$/.test(item.category_id)
+    ) {
+      const path = "/rentals/" + item.category_id + "/" + item.slug;
+      const r = await fetch("https://jumpingjaxllc.com" + path, {
+        cache: "no-store",
+        redirect: "manual",
+        signal: AbortSignal.timeout(4000),
+      });
+      e.page = path + " returned HTTP " + r.status;
+      await r.body?.cancel();
+    }
+  };
+  const tasks = [calls(), inventory()];
+  if (owner) {
+    if (
+      /src\/|git|deploy|vercel|diagnos|website|source|code|connection|system|production|release|supabase|database/i.test(
+        q,
+      )
+    ) {
+      e.vercel = process.env.VERCEL_ENV
+        ? [
+            process.env.VERCEL_ENV,
+            process.env.VERCEL_URL,
+            process.env.VERCEL_GIT_COMMIT_SHA,
+          ].join(" ")
+        : "No Vercel runtime detected";
+      tasks.push(
+        github("/commits/main").then((r) => {
+          e.github = "main " + r.sha + " " + r.commit.message.slice(0, 200);
+        }),
+      );
+      tasks.push(
+        (async () => {
+          const sha = process.env.VERCEL_GIT_COMMIT_SHA;
+          if (!sha || !/^\w{40}$/.test(sha)) return;
+          const r = await github("/commits/" + sha + "/status");
+          const check = r.statuses.find((s: { context: string }) =>
+            /^Vercel\b/i.test(s.context),
+          );
+          if (check)
+            e.vercel +=
+              " · GitHub reports " + check.context + " " + check.state;
+        })(),
+      );
+      const path = q.match(
+        /\bsrc\/(?:[a-zA-Z0-9_()[\]-]+\/)*[a-zA-Z0-9_.-]+\.(?:tsx?|css)\b/,
+      )?.[0];
+      if (path && path.length < 240) {
+        tasks.push(
+          github(
+            "/contents/" +
+              path.split("/").map(encodeURIComponent).join("/") +
+              "?ref=main",
+          ).then((file) => {
+            if (
+              file.type === "file" &&
+              file.encoding === "base64" &&
+              file.size <= 150000
+            )
+              e.source = {
+                path,
+                excerpt: Buffer.from(file.content, "base64")
+                  .toString("utf8")
+                  .slice(0, 3200),
+              };
+          }),
+        );
+      }
+      e.supabase = {};
+      for (const table of [
+        "rental_inventory_items",
+        "receptionist_sessions",
+        "bookings",
+        "booking_invoices",
+        "waiver_submissions",
+        "facility_bookings",
+        "open_play_visits",
+        "social_posts",
+      ]) {
+        tasks.push(
+          (async () => {
+            const { count } = await db
+              .from(table)
+              .select("*", { head: true, count: "exact" });
+            e.supabase![table] = count;
+          })(),
+        );
+      }
+    }
+  }
+  await Promise.allSettled(tasks);
+  return e;
+}
+export async function POST(req: Request) {
+  const auth = await verifyAdminAccess();
+  if (!auth.ok || auth.identity.readOnly)
+    return privateJson({ error: "Staff sign-in required." }, 403);
+  const blocked = validateOwnerPost(req);
+  if (blocked) return blocked;
+  const parsed = input.safeParse(await req.json().catch(() => null));
+  if (!parsed.success)
+    return privateJson(
+      {
+        error:
+          "Check the request. Omit customer details, passwords and payment data.",
+      },
+      400,
+    );
+  const v = parsed.data,
+    owner = auth.role === "owner";
+  if (v.action === "change") {
+    if (!owner) return privateJson({ error: "Owner required." }, 403);
+    try {
+      const db = createServiceRoleClient();
+      const { data: item, error } = await db
+        .from("rental_inventory_items")
+        .update({
+          ...v.change,
+          source: "admin",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", v.id)
+        .eq("updated_at", v.revision)
+        .eq("is_active", true)
+        .neq("source", "admin-deleted")
+        .select(columns)
+        .maybeSingle();
+      if (error || !item)
+        return privateJson(
+          {
+            error:
+              "No confirmed update. Check Inventory for changes before retrying.",
+          },
+          409,
+        );
+      for (const path of [
+        "/admin/inventory",
+        "/rentals",
+        "/rentals/" + item.category_id,
+        "/rentals/" + item.category_id + "/" + item.slug,
+      ])
+        revalidatePath(path);
+      const { data } = await db
+        .from("rental_inventory_items")
+        .select(columns)
+        .eq("id", v.id)
+        .single();
+      if (data && Object.entries(v.change).every(([k, val]) => data[k as keyof typeof data] === val))
+        return privateJson({ item: data });
+    } catch {}
+    return privateJson(
+      { error: "Could not verify the save. Check Inventory before retrying." },
+      503,
+    );
+  }
+  const evidence = await inspect(v.question, owner).catch(
+    () => ({}) as Evidence,
+  );
+  const upstream = getPermanentAgentConnection();
+  const fallback = (answer: string) => privateJson({ answer, evidence });
+  if (!upstream)
+    return fallback("Sol is disconnected. Only direct checks are shown.");
+  const context = {
+    ...evidence,
+    role: auth.role,
+    tools: adminSearchEntries(auth.role)
+      .map((x) => x.item.label)
+      .slice(0, 60),
+    desk: [
+      "Live calls",
+      "Conversations",
+      "Follow-ups",
+      "Bookings",
+      "Customer memory",
+      "Performance",
+      ...(owner ? ["Knowledge", "Settings"] : []),
+    ],
+    inventory: evidence.inventory && {
+      ...evidence.inventory,
+      matches: evidence.inventory.matches.map((i) => ({
+        title: i.title,
+        slug: i.slug,
+        listed: listed(i),
+        deleted: i.source === "admin-deleted",
+        price: i.starting_price,
+      })),
+    },
+  };
+  const payload = { question: v.question, context, history: v.history };
+  while (
+    Buffer.byteLength(JSON.stringify(payload)) > 13500 &&
+    payload.history.length
+  )
+    payload.history.shift();
+  try {
+    const r = await fetch(
+      new URL("/api/internal/jumping-jax/sol", upstream.origin),
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + upstream.token,
+          "X-Jumping-Jax-Owner": permanentAgentOwnerScope(auth.identity.id),
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(27000),
+      },
+    );
+    if (r.status === 429)
+      return fallback(
+        "Sol is busy. Review the direct checks or try again later.",
+      );
+    if (r.ok) {
+      const { answer, model } = await r.json();
+      if (answer) return privateJson({ answer, model, evidence });
+    }
+  } catch {}
+  return fallback(
+    "Sol could not complete this answer. Only direct checks are shown.",
+  );
+}

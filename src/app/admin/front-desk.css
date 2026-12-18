@@ -107,3 +107,12 @@
 @container (max-width: 280px) {
   .desk-node { font-size: 10px; letter-spacing: -.025em; }
 }
+.desk-bar h1 {flex:1; text-align:center; min-width:0}
+.desk-bar .desk-sol {display:inline-flex;align-items:center;justify-content:center;min-height:44px;line-height:1.15;border-radius:14px;background:#143979;color:white;padding:6px clamp(6px,2vw,20px);font-size:clamp(12px,3vw,17px)}
+
+.desk-bar .admin-motion-toggle { order:-1; }
+.desk-bar .jax-brand { order:-2; }
+@media (max-width: 700px) {
+  .desk-bar .admin-motion-toggle {width:44px;min-height:44px;justify-content:center;gap:0;font-size:0;padding:0}
+  .desk-bar .admin-motion-toggle svg {display:block}
+}

@@ -24,7 +24,7 @@ export function FrontDeskDashboard({ role, name }: { role: AdminRole; name: stri
           <span className="jax-brand-mark" aria-hidden="true">J</span>
           <span className="hidden sm:inline">Jumping Jax</span>
         </Link>
-        <h1>Front Desk</h1>
+        <h1><Link className="desk-sol" href="/admin/receptionist" prefetch={false}>Agent &amp; Receptionist</Link></h1>
         <p className="ah-lede hidden truncate text-xs font-semibold lg:block">{name} · {role === "owner" ? "Owner" : "Front desk"}</p>
         <AdminMotionToggle />
         <AdminNavigation role={role} variant="home"><DeskLink /></AdminNavigation>

@@ -86,7 +86,7 @@ export function AdminNavigation({ role, variant = "standard", children }: { role
     {otherTools()}
     </div>}
     <nav aria-label={variant === "home" ? "Admin menu" : "Mobile admin navigation"} className={`admin-nav-mobile-row flex flex-wrap items-start gap-2 ${variant === "home" ? "" : "sm:hidden"}`}>
-      {variant !== "home" && primary.filter(item => item.id === "home" || item.id === "agents").map(renderLink)}
+      {variant !== "home" && primary.filter(item => item.id === "home" || (item.id === "agents" && pathname !== "/admin/receptionist")).map(renderLink)}
       <details className="admin-nav-mobile-menu">
         <summary className={`${linkClass(false)} cursor-pointer list-none`}>Menu ▾</summary>
         <div style={variant === "home" ? { background: "var(--ah-panel)" } : undefined} className={`${surface} admin-nav-mobile-panel`}>
@@ -97,6 +97,6 @@ export function AdminNavigation({ role, variant = "standard", children }: { role
         </div>
       </details>
     </nav>
-    {variant !== "home" && role === "owner" ? <PermanentAgentSummary variant={variant === "social" ? "standard" : variant} /> : null}
+    {variant !== "home" && role === "owner" && pathname !== "/admin/receptionist" ? <PermanentAgentSummary variant={variant === "social" ? "standard" : variant} /> : null}
   </div>;
 }

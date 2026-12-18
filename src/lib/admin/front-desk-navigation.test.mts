@@ -32,11 +32,11 @@ test("weekend scope includes foam rentals and excludes facility and cancelled bo
 
 test("front-desk tasks remain available without granting owner agent or security access", () => {
   const employee = adminNavigation("employee");
-  assert.deepEqual(employee.primary.map(item => item.id), ["home", "open-play", "deposits", "invitations", "weekend"]);
+  assert.deepEqual(employee.primary.map(item => item.id), ["home", "open-play", "deposits", "invitations", "weekend", "agents"]);
   const employeeHrefs = [...employee.primary, ...employee.groups.flatMap(group => group.items)].map(item => item.href);
   for (const ownerHref of ["/admin/agents#supervisor", "/admin/security", "/admin/staff", "/admin/site-settings", "/admin/ai-ads", "/admin/deliveries", "/admin/inventory", "/admin/reports/tax-export"]) assert.ok(!employeeHrefs.includes(ownerHref));
   assert.ok(employeeHrefs.includes("/admin/payments"));
-  assert.equal(adminNavigation("owner").primary.at(-1)?.label, "Permanent Agent");
+  for (const role of ["employee", "owner"] as const) assert.equal(adminNavigation(role).primary.at(-1)?.href, "/admin/receptionist");
 });
 
 test("dashboard page search finds task descriptions and respects employee access", () => {

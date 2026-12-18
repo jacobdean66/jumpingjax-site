@@ -30,7 +30,7 @@ export function PermanentAgentSummary({ variant = "standard" }: { variant?: "sta
   }, []);
   const surface = variant === "home" ? "ah-panel ah-focus-detail" : variant === "route" ? "rp-panel rp-task-meta" : "rounded-xl border border-slate-200 bg-white text-slate-700";
   return <aside aria-label="Permanent Agent status" className={`${surface} mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs`}>
-    <Link href="/admin/agents#supervisor" className="font-black underline underline-offset-2">Permanent Agent</Link>
+    <Link href="/admin/receptionist" className="font-black underline underline-offset-2">Permanent Agent</Link>
     {summary.checkedAt ? <>
       <Link href="/admin/agents#supervisor" className="font-semibold">{summary.critical ?? "Unknown"} critical · {summary.warnings ?? "Unknown"} {summary.warnings === 1 ? "warning" : "warnings"}</Link>
       {summary.approvals !== null ? <Link href="/admin/agents#agent-controls">{summary.approvals} awaiting review</Link> : null}

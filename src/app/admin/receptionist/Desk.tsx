@@ -1,4 +1,5 @@
 "use client";
+import { Sol } from "./Sol";
 import { modes, weekdays, guidance } from "@/lib/receptionist/desk/model";
 import Link from "next/link";
 import { ProfileEditor } from "../customers/Customers";
@@ -180,7 +181,7 @@ export default function Desk({
   staff: string;
 }) {
   const [data, set] = useState<Data>(),
-    [tab, show] = useState("Overview"),
+    [tab, show] = useState("Ask Sol"),
     [query, search] = useState(""),
     [now, tick] = useState(0),
     [picked, pick] = useState(""),
@@ -340,14 +341,14 @@ export default function Desk({
     <section className="desk">
       <header className="line">
         <div>
-          <Link href="/admin">Jumping Jax / Front desk</Link>
+
           <h1>
-            <Headphones /> Receptionist
+            <Headphones /> Agent &amp; Receptionist
           </h1>
         </div>
         <div className="line">
           <span className={data?.online ? "badge green" : "badge"}>
-            {data?.online ? "● Connected" : "○ Phone feed offline"}
+            {!data ? (error ? "Feed unavailable" : "Checking calls…") : data.online ? "● Connected" : "○ Phone feed offline"}
           </span>
           <button aria-label="Refresh" onClick={refresh}>
             <RefreshCw size={16} />
@@ -360,6 +361,7 @@ export default function Desk({
       </header>
       <nav>
         {[
+          "Ask Sol",
           "Overview",
           "Live calls",
           "Conversations",
@@ -379,6 +381,7 @@ export default function Desk({
           </button>
         ))}
       </nav>
+      <div hidden={tab !== "Ask Sol"}><Sol owner={owner} go={go} /></div>
       {error && (
         <div className="warn" role="alert">
           {error} <button onClick={refresh}>Retry</button>

@@ -15,7 +15,6 @@ export function adminNavigation(role: AdminRole): { primary: AdminNavItem[]; gro
   const owner = role === "owner";
   const groups: AdminNavGroup[] = [
     { label: "Operations", items: [
-      { id: "receptionist", label: "Receptionist", href: "/admin/receptionist", description: "Live calls, customer memory and follow-ups" },
       { id: "customers", label: "Customers", href: "/admin/customers", description: "Customer cards and contact preferences" },
       { id: "visits", label: "Bookings & Visits", href: "/admin/visits" },
       { id: "rentals", label: "Rentals", href: "/admin/rentals" },
@@ -71,7 +70,7 @@ export function adminNavigation(role: AdminRole): { primary: AdminNavItem[]; gro
     primary: [
       { id: "home", label: "Front Desk", href: "/admin" },
       ...FRONT_DESK_TASKS,
-      ...(owner ? [{ id: "agents", label: "Permanent Agent", href: "/admin/agents" }] : []),
+      { id: "agents", label: "Agent & Receptionist", href: "/admin/receptionist", description: "Ask Sol, permanent agent, live calls and follow-ups" },
     ],
     groups,
   };

@@ -31,7 +31,7 @@ export default function DeskLink() {
   }, []);
   return (
     <div className="my-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-blue-200 bg-blue-50 px-5 py-4 font-bold text-blue-950">
-      <Link href="/admin/receptionist">Receptionist ↗</Link>
+      <Link href="/admin/receptionist">Agent &amp; Receptionist ↗</Link>
       {status ? (
         <span>
           <Link href="/admin/receptionist#live">{status.live} live</Link> ·{" "}
