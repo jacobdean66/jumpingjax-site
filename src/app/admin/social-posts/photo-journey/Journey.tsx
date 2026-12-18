@@ -27,13 +27,10 @@ export default function Journey({
     [busy, setBusy] = useState(""),
     [error, setError] = useState("");
   const [clip, setClip] = useState<{ blob: Blob; url: string } | null>(() =>
-      initial?.clip
-        ? { blob: initial.clip, url: URL.createObjectURL(initial.clip) }
-        : null,
-    ),
-    [consent, setConsent] = useState(false),
-    [saved, setSaved] = useState("");
-  const [caption, setCaption] = useState("");
+    initial?.clip
+      ? { blob: initial.clip, url: URL.createObjectURL(initial.clip) }
+      : null,
+  );
   const canvas = useRef<HTMLCanvasElement>(null),
     preview = useRef<ReturnType<typeof painter> | null>(null),
     controller = useRef<AbortController | null>(null);
@@ -76,8 +73,7 @@ export default function Journey({
   }, [shots, pairs, position, title, brand]);
   function reset() {
     setClip(null);
-    setConsent(false);
-    setSaved("");
+
     setError("");
   }
   function edit(next: Shot[], index: number) {
@@ -192,34 +188,6 @@ export default function Journey({
     } finally {
       preview.current?.stop();
       controller.current = null;
-      setBusy("");
-    }
-  }
-  async function save() {
-    if (!clip || !consent || busy || saved) return;
-    setBusy("Saving");
-    setError("");
-    try {
-      const form = new FormData();
-      form.append("video", clip.blob, "journey.mp4");
-      form.append("title", title);
-      form.append("caption", caption);
-      form.append("consent", "yes");
-      const response = await fetch("/api/social-posts/photo-journey", {
-        method: "POST",
-        body: form,
-      });
-      const result = await response.json();
-      if (!response.ok || !result.id)
-        throw Error(result.error || "Draft could not be saved.");
-      setSaved(result.id);
-    } catch (e) {
-      setError(
-        e instanceof Error
-          ? e.message
-          : "Check the draft library before trying again.",
-      );
-    } finally {
       setBusy("");
     }
   }
@@ -514,6 +482,12 @@ export default function Journey({
                 {busy === "Recording" ? " · Keep this tab visible" : ""}
               </p>
             )}
+            {pairs > 0 && shots.slice(0, -1).some((s) => !s.cinematic) && (
+              <p className="text-amber-200">
+                Pairs without an AI clip use local effects and may dissolve. For
+                action shots, choose Direct scenes.
+              </p>
+            )}
             {busy === "Recording" ? (
               <button
                 className={button}
@@ -547,56 +521,108 @@ export default function Journey({
                 <button disabled={!!busy} className={button} onClick={reset}>
                   Back to preview
                 </button>
-                {saved ? (
-                  <Link
-                    className="block underline"
-                    href={"/admin/social-posts/" + saved}
-                  >
-                    Open saved draft →
-                  </Link>
-                ) : clip.blob.size > 3900000 ? (
-                  <p>
-                    Over the draft upload limit. Shorten the journey to save it
-                    here.
-                  </p>
-                ) : (
-                  <>
-                    <label className="block">
-                      Post caption
-                      <textarea
-                        className={input}
-                        disabled={!!busy}
-                        maxLength={2000}
-                        value={caption}
-                        onChange={(e) => setCaption(e.target.value)}
-                      />
-                    </label>
-                    <label className="block text-sm">
-                      <input
-                        type="checkbox"
-                        disabled={!!busy}
-                        checked={consent}
-                        onChange={(e) => setConsent(e.target.checked)}
-                      />{" "}
-                      I have permission for everyone shown, including guardian
-                      consent for minors, and rights to the music. Saving
-                      uploads this video to a public URL. It won’t post to
-                      social channels.
-                    </label>
-                    <button
-                      className={primary}
-                      disabled={!consent || !!busy}
-                      onClick={save}
-                    >
-                      Save reel draft
-                    </button>
-                  </>
-                )}
+                <SaveReel
+                  key={clip.url}
+                  clip={clip}
+                  title={title}
+                  busy={busy}
+                  setBusy={setBusy}
+                  setError={setError}
+                />
               </div>
             )}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+export function SaveReel({
+  clip,
+  title,
+  busy,
+  setBusy,
+  setError,
+}: {
+  clip: { blob: Blob; url: string };
+  title: string;
+  busy: string;
+  setBusy: (s: string) => void;
+  setError: (s: string) => void;
+}) {
+  const [consent, setConsent] = useState(false),
+    [saved, setSaved] = useState("");
+  const [caption, setCaption] = useState("");
+  async function save() {
+    if (!clip || !consent || busy || saved) return;
+    setBusy("Saving");
+    setError("");
+    try {
+      const form = new FormData();
+      form.append("video", clip.blob, "journey.mp4");
+      form.append("title", title);
+      form.append("caption", caption);
+      form.append("consent", "yes");
+      const response = await fetch("/api/social-posts/photo-journey", {
+        method: "POST",
+        body: form,
+      });
+      const result = await response.json();
+      if (!response.ok || !result.id)
+        throw Error(result.error || "Draft could not be saved.");
+      setSaved(result.id);
+    } catch (e) {
+      setError(
+        e instanceof Error
+          ? e.message
+          : "Check the draft library before trying again.",
+      );
+    } finally {
+      setBusy("");
+    }
+  }
+  return (
+    <>
+      {" "}
+      {saved ? (
+        <Link className="block underline" href={"/admin/social-posts/" + saved}>
+          Open saved draft →
+        </Link>
+      ) : clip.blob.size > 3900000 ? (
+        <p>Over the draft upload limit. Shorten the journey to save it here.</p>
+      ) : (
+        <>
+          <label className="block">
+            Post caption
+            <textarea
+              className={input}
+              disabled={!!busy}
+              maxLength={2000}
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+            />
+          </label>
+          <label className="block text-sm">
+            <input
+              type="checkbox"
+              disabled={!!busy}
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+            />{" "}
+            I have permission for everyone shown, including guardian consent for
+            minors, and rights to the music. Saving uploads this video to a
+            public URL. It won’t post to social channels.
+          </label>
+          <button
+            className={primary}
+            disabled={!consent || !!busy}
+            onClick={save}
+          >
+            Save reel draft
+          </button>
+        </>
+      )}
+    </>
   );
 }

@@ -25,6 +25,24 @@ export async function generatePair(
   form.append("consent", "approve-paid-pair");
   if (storyMotion) form.append("storyMotion", "yes");
   const blob = await predict(form, false, onStatus, signal);
+  return loadClip(blob);
+}
+export async function animateScene(
+  first: Shot,
+  story: Story,
+  step: number,
+  onStatus: (message: string) => void,
+  signal: AbortSignal,
+) {
+  const form = new FormData();
+  form.append("start", await jpeg(first), "opening.jpg");
+  form.append("story", JSON.stringify(story));
+  form.append("step", String(step));
+  form.append("consent", "approve-paid-action");
+  form.append("requestId", "journey-" + crypto.randomUUID());
+  return loadClip(await predict(form, false, onStatus, signal));
+}
+async function loadClip(blob: Blob) {
   const src = URL.createObjectURL(blob);
   const video = document.createElement("video");
   video.muted = true;
@@ -78,7 +96,13 @@ async function predict(
   signal: AbortSignal,
 ) {
   const url = "/api/social-posts/photo-journey/transition";
-  const headers = { "x-journey-scene": still ? "still" : "motion" };
+  const headers = {
+    "x-journey-scene": still
+      ? "still"
+      : form.has("story")
+        ? "action"
+        : "motion",
+  };
   const started = await fetch(url, {
     method: "POST",
     headers,

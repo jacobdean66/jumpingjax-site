@@ -4,6 +4,7 @@ import {
   scenePrompt,
   plan,
 } from "@/lib/social-posts/auto-journey";
+import { motionPrompt } from "@/lib/social-posts/directed-journey";
 import sharp from "sharp";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
 import { paidGenerationProtectionBlock } from "@/lib/social-posts/agents/agent-protection-mode";
@@ -88,7 +89,7 @@ export async function POST(req: Request) {
         return Response.json({ pending: true });
       if (data.status !== "succeeded" || typeof data.output !== "string")
         return fail(
-          "No transition returned. Keep the local effect or try another pair.",
+          "No media returned. Check the job in Replicate before retrying.",
           422,
         );
       const url = new URL(data.output);
@@ -119,16 +120,21 @@ export async function POST(req: Request) {
         },
       });
     }
+    const directed = !still && req.headers.get("x-journey-scene") === "action";
     const size = Number(req.headers.get("content-length"));
-    if (!size || size > 2900000) return fail("Photo pair too large.", 413);
+    if (!size || size > 2900000) return fail("Image upload too large.", 413);
     const form = await req.formData();
     const key = String(form.get("requestId"));
     if (
       form.get("consent") !==
-        (still ? "approve-paid-story" : "approve-paid-pair") ||
+        (still
+          ? "approve-paid-story"
+          : directed
+            ? "approve-paid-action"
+            : "approve-paid-pair") ||
       !/^journey-[a-f0-9-]{36}$/.test(key)
     )
-      return fail("Approve this pair and its cost first.");
+      return fail("Approve this request and its cost first.");
     const block = await paidGenerationProtectionBlock();
     if (block) return fail("Paid generation protection unavailable.", 503);
     let input, prompt;
@@ -154,6 +160,29 @@ export async function POST(req: Request) {
         prompt,
         aspect_ratio: "9:16",
         output_format: "jpg",
+      };
+    } else if (directed) {
+      const story = storySchema.safeParse(
+        JSON.parse(String(form.get("story"))),
+      );
+      const i = Number(form.get("step") ?? -1);
+      if (
+        !story.success ||
+        !story.data.director ||
+        !Number.isInteger(i) ||
+        !story.data.director.scenes[i]
+      )
+        return fail("Invalid scene.");
+      const image = await frame(form.get("start"));
+      if (!image) return fail("Missing opening frame.");
+      const d = story.data.director;
+      prompt = motionPrompt(d, i, story.data.destination);
+      input = {
+        image,
+        prompt,
+        duration: 5,
+        resolution: "720p",
+        camera_fixed: d.scenes[i].camera === "Locked",
       };
     } else {
       const [image, last_frame_image] = await Promise.all([

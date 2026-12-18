@@ -1,3 +1,4 @@
+import { directorSchema, shotBrief } from "./directed-journey";
 import { z } from "zod";
 
 export const hair = [
@@ -78,13 +79,17 @@ export const storySchema = z.object({
   showFaces: z.boolean(),
   meetAtEnd: z.boolean(),
   cinematic: z.boolean(),
+  director: directorSchema.optional(),
 });
 export type Story = z.infer<typeof storySchema>;
 
 export function plan(s: Story) {
-  const count = Math.max(2, Math.min(4, Math.round(s.duration / 5)));
+  const count =
+    s.director?.scenes.length ??
+    Math.max(2, Math.min(4, Math.round(s.duration / 5)));
   const steps = Array.from({ length: count }, (_, i) => {
-    const progress = (i + 1) / count;
+    const progress =
+      s.director && count > 1 ? i / (count - 1) : (i + 1) / count;
     return {
       number: i + 1,
       progress,
@@ -140,12 +145,28 @@ export function scenePrompt(s: Story, index: number) {
       );
     })
     .join("\n");
+  const direction = s.director
+    ? shotBrief(s.director, index, s.destination)
+    : null;
   return [
-    s.kind === "Animation"
-      ? "Create one original illustrated animation frame in a vertical composition."
-      : "Create one vertical cinematic film still.",
+    direction && s.director
+      ? "Create the opening frame of a " +
+        s.director.look +
+        " film shot. Vertical 9:16. Stage the people already in the setting, ready to act, with visible hands, space for movement and depth. No portrait backdrop."
+      : s.kind === "Animation"
+        ? "Create one original illustrated animation frame in a vertical composition."
+        : "Create one vertical cinematic film still.",
     "No collage, text, watermarks or borders. Preserve each reference identity and distinctive features. Ignore blurred padding. Realistic, family-friendly, age-appropriate clothing and proportions. No nudity, sexual imagery, public figures or recognizable fictional characters.",
     "Destination (" + s.kind + "): " + s.destination + ".",
+    direction
+      ? "This scene takes place in " +
+        direction.setting +
+        ". Show the instant BEFORE this action: " +
+        direction.action +
+        ". Compose for a " +
+        direction.scene.camera +
+        " camera. Do not depict the outcome yet."
+      : "",
     (["Movie", "Game", "TV show", "Animation"] as string[]).includes(s.kind)
       ? "Use this reference for atmosphere and genre only. Design an original setting, outfits and action, without recreating a specific scene, character or protected asset."
       : s.kind === "Person"
@@ -158,15 +179,21 @@ export function scenePrompt(s: Story, index: number) {
       ", " +
       Math.round(step.progress * 100) +
       "% of the way from the original photos. " +
-      (last
-        ? "Show the final destination and fully realized changes."
-        : "Invent a distinct believable intermediate setting, outfit and moment leading toward that destination. Show only partial progress toward requested changes. Do not arrive yet."),
+      (direction
+        ? last
+          ? "Show the final location before the closing action."
+          : "Use the specified setting and age for this scene."
+        : last
+          ? "Show the final destination and fully realized changes."
+          : "Invent a distinct believable intermediate setting, outfit and moment leading toward that destination. Show only partial progress toward requested changes. Do not arrive yet."),
     "Keep " +
       step.people +
       " reference subject(s) distinct in reference order, left to right. Never merge identities. " +
-      (s.showFaces
-        ? "Show each face clearly from the front with open eyes, no obstructions."
-        : "Use a natural candid angle.") +
+      (direction && s.showFaces
+        ? "Keep faces recognizable in motion; a natural three-quarter view is fine."
+        : s.showFaces
+          ? "Show each face clearly from the front with open eyes, no obstructions."
+          : "Use a natural candid angle.") +
       (s.meetAtEnd && !last
         ? " Only show the first subject until the meeting."
         : ""),

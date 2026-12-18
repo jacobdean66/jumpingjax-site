@@ -1,3 +1,4 @@
+import { motionPrompt, preset } from "./directed-journey";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -123,5 +124,57 @@ test("all eight ending types reach the scene generator", () => {
     );
     if (["Movie", "Game", "TV show", "Animation"].includes(kind))
       assert.match(prompt, /original setting/);
+  }
+});
+
+test("action shots start at the first age and reserve the closing beat for the finale", () => {
+  const director = {
+    look: "Live action" as const,
+    ending: "Wave to the crowd",
+    scenes: preset("Adventure"),
+  };
+  const project = storySchema.parse({ ...story, director });
+  assert.deepEqual(
+    plan(project).steps.map((s) => [s.people, s.ages[0]]),
+    [
+      [1, 20],
+      [1, 35],
+      [3, 50],
+    ],
+  );
+  const opening = scenePrompt(project, 0);
+  assert.match(opening, /Unroll a map/);
+  const first = motionPrompt(director, 0, story.destination);
+  assert.match(first, /Dolly forward/);
+  assert.doesNotMatch(first, /Wave to the crowd/);
+  const ending = motionPrompt(director, 2, story.destination);
+  assert.match(ending, /Wave to the crowd/);
+  assert.match(ending, /Pull back/);
+  for (const prompt of [opening, first, ending])
+    assert.equal(
+      evaluateEditedPromptCompliance({
+        prompt,
+        title: "Birthday Photo Journey",
+        caption: "A look back through the years at Jumping Jax.",
+        campaignId: "birthday-parties",
+        posts: [],
+      }).decision,
+      "allow",
+    );
+  const single = { ...director, scenes: director.scenes.slice(-1) };
+  assert.deepEqual(
+    plan({ ...story, director: single }).steps[0].ages,
+    [50, 30, 45],
+  );
+  for (const scenes of [
+    [],
+    [...director.scenes, ...director.scenes],
+    [{ ...director.scenes[0], seconds: 9 }],
+  ]) {
+    assert.equal(
+      storySchema.safeParse({ ...story, director: { ...director, scenes } })
+        .success,
+      false,
+    );
   }
 });

@@ -14,6 +14,7 @@ import {
   type Story,
 } from "@/lib/social-posts/auto-journey";
 import { prepare, type Shot } from "../engine";
+import Director from "./Director";
 import { generatePair, generateScene } from "../cinematic";
 import Journey from "../Journey";
 
@@ -241,6 +242,7 @@ export default function AutoJourney() {
     newPortrait("first"),
   ]);
   const [duration, setDuration] = useState("15");
+  const [directed, setDirected] = useState(true);
   const [manual, setManual] = useState(false);
   const [kind, setKind] = useState<Story["kind"]>("Event"),
     [destination, setDestination] = useState("");
@@ -346,6 +348,7 @@ export default function AutoJourney() {
     setPortraits((prev) =>
       prev.map((row, i) => (i === 0 ? { ...row, file } : row)),
     );
+    setDirected(true);
     setManual(false);
     setConsent(false);
     setError("");
@@ -364,7 +367,7 @@ export default function AutoJourney() {
         <Journey onStart={startFrom} />
       </div>
       <div hidden={manual}>
-        {result ? (
+        {result && (
           <div>
             <button
               className="mb-4 rounded-xl border px-4 py-2"
@@ -389,298 +392,325 @@ export default function AutoJourney() {
             )}
             <Journey initial={result} />
           </div>
-        ) : (
-          <div className="mx-auto max-w-5xl space-y-5 pb-12">
-            <header>
-              <h1 className="text-3xl font-black tracking-tight">
-                Photo Journey
-              </h1>
-              <div className="mt-4 grid grid-cols-2 rounded-2xl bg-slate-950 p-1 text-center font-bold">
-                <span className="rounded-xl bg-teal-300 p-3 text-slate-950">
-                  Auto Journey
-                </span>
-                <button
-                  type="button"
-                  disabled={!!busy}
-                  onClick={() => setManual(true)}
-                >
-                  Manual photos
-                </button>
-              </div>
-              <p className="mt-2 max-w-2xl">
-                Add a portrait, set the starting and ending ages, then choose
-                the final scene. AI fills in the moments between.
-              </p>
-            </header>
-            <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
-              <fieldset
-                disabled={!!busy}
-                className="min-w-0 space-y-4"
-                onChange={() => setConsent(false)}
-              >
-                <section className={panel + " space-y-3"}>
-                  <h2 className="text-lg font-bold">1 · People and ages</h2>
-                  <p className="text-sm">
-                    One clear portrait per person. JPEG, PNG or WebP up to 16
-                    MB. Leave appearance on “Surprise me” for automatic changes.
-                  </p>
-                  {portraits.map((row, i) => (
-                    <PortraitCard
-                      key={row.key}
-                      row={row}
-                      index={i}
-                      update={(p) =>
-                        setPortraits(
-                          portraits.map((x) => (x.key === row.key ? p : x)),
-                        )
-                      }
-                      remove={() => {
-                        setConsent(false);
-                        setPortraits(
-                          portraits.filter((p) => p.key !== row.key),
-                        );
-                      }}
-                    />
-                  ))}
-                  {portraits.length < 3 && (
-                    <button
-                      type="button"
-                      className="flex min-h-11 items-center gap-2 rounded-xl border border-teal-400 px-4 font-bold text-teal-200"
-                      onClick={() => {
-                        setConsent(false);
-                        setPortraits([
-                          ...portraits,
-                          newPortrait(crypto.randomUUID()),
-                        ]);
-                      }}
-                    >
-                      <Plus size={16} />
-                      Add person
-                    </button>
-                  )}
-                  <label className="flex items-center gap-2">
-                    <input
-                      type="checkbox"
-                      checked={showFaces}
-                      onChange={(e) => setShowFaces(e.target.checked)}
-                    />
-                    Show faces clearly
-                  </label>
-                  {portraits.length > 1 && (
-                    <label className="block">
-                      When do the others join?
-                      <select
-                        className={field}
-                        value={meet ? "end" : "early"}
-                        onChange={(e) => setMeet(e.target.value === "end")}
-                      >
-                        <option value="early">After the opening photo</option>
-                        <option value="end">At the destination</option>
-                      </select>
-                    </label>
-                  )}
-                </section>
-                <section className={panel + " space-y-4"}>
-                  <h2 className="text-lg font-bold">
-                    2 · Ending location or scene
-                  </h2>
-                  <p className="text-sm">
-                    Choose what you want to arrive at, then describe it below.
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {endings.map((option) => (
-                      <button
-                        type="button"
-                        key={option}
-                        aria-pressed={kind === option}
-                        className={
-                          "rounded-xl border px-2 py-3 text-sm font-bold " +
-                          (kind === option
-                            ? "border-teal-300 bg-teal-950 text-teal-200"
-                            : "border-slate-600")
-                        }
-                        onClick={() => {
-                          setKind(option);
-                          setConsent(false);
-                        }}
-                      >
-                        {option}
-                      </button>
-                    ))}
-                  </div>
-                  <label className="block">
-                    Describe the final {kind.toLowerCase()}
-                    <textarea
-                      rows={3}
-                      className={field}
-                      placeholder={examples[kind]}
-                      maxLength={240}
-                      value={destination}
-                      onChange={(e) => setDestination(e.target.value)}
-                    />
-                  </label>
-                  {["Movie", "Game", "TV show", "Animation"].includes(kind) && (
-                    <p className="text-sm text-teal-200">
-                      Use a title or style as inspiration for an original scene.
-                    </p>
-                  )}
-                  {kind === "Person" && (
-                    <p className="text-sm text-teal-200">
-                      For a specific person, add their portrait above and choose
-                      “At the destination”.
-                    </p>
-                  )}
-                </section>
-                <section className={panel}>
-                  <h2 className="text-lg font-bold">3 · Video length</h2>
-                  <label className="mt-3 block">
-                    Duration in seconds
-                    <input
-                      className={field}
-                      type="number"
-                      inputMode="numeric"
-                      min={3}
-                      max={30}
-                      value={duration}
-                      onChange={(e) => setDuration(e.target.value)}
-                    />
-                  </label>
-                  <p className="mt-2 text-sm">
-                    Choose 3–30 seconds of playback. This controls the speed of
-                    the journey.
-                  </p>
-                </section>
-              </fieldset>
-              <aside className={panel + " space-y-4 lg:sticky lg:top-4"}>
-                <h2 className="text-lg font-bold">Your timeline</h2>
-                <div className="flex items-center gap-2 text-sm">
-                  <span className="shrink-0">
-                    {Number.isFinite(story.people[0].startAge)
-                      ? "Age " + story.people[0].startAge
-                      : "Start"}
-                  </span>
-                  <ArrowRight size={16} />
-                  <span className="min-w-0 break-words">
-                    {destination.trim() || "Your destination"}
-                  </span>
-                </div>
-                <ol className="space-y-2 border-l border-teal-500 pl-3 text-sm">
-                  {timing.steps.map((step) => (
-                    <li
-                      key={step.number}
-                      className="flex justify-between gap-2"
-                    >
-                      <strong>
-                        {step.number === timing.steps.length
-                          ? "Arrival"
-                          : "Scene " + step.number}
-                      </strong>
-                      <span>
-                        {step.people === 1 ? "Age " : "Ages "}
-                        {step.ages
-                          .slice(0, step.people)
-                          .map((n) => (Number.isFinite(n) ? n : "—"))
-                          .join(" / ")}
-                      </span>
-                    </li>
-                  ))}
-                </ol>
-                <label className="block">
-                  Motion
-                  <select
-                    className={field}
+        )}
+        <div hidden={!!result} className="mx-auto max-w-5xl space-y-5 pb-12">
+          <header>
+            <h1 className="text-3xl font-black tracking-tight">
+              Photo Journey
+            </h1>
+            <div className="mt-4 grid grid-cols-3 rounded-2xl bg-slate-950 p-1 text-center text-sm font-bold">
+              {["Direct scenes", "Photo morph", "Manual photos"].map(
+                (label, i) => (
+                  <button
+                    key={label}
                     disabled={!!busy}
-                    value={cinematic ? "ai" : "local"}
-                    onChange={(e) => {
-                      setCinematic(e.target.value === "ai");
-                      setConsent(false);
+                    className="rounded-xl p-2 aria-pressed:bg-teal-300 aria-pressed:text-slate-950"
+                    aria-pressed={i === (directed ? 0 : 1)}
+                    onClick={() => {
+                      if (i === 2) setManual(true);
+                      else setDirected(i === 0);
                     }}
                   >
-                    <option value="ai">Cinematic AI</option>
-                    <option value="local">Local morph or dissolve</option>
-                  </select>
-                </label>
+                    {label}
+                  </button>
+                ),
+              )}
+            </div>
+            <p className="mt-2 max-w-2xl">
+              {directed ? (
+                <>
+                  Set ages and a destination, then{" "}
+                  <a className="underline text-teal-200" href="#scene-director">
+                    direct each shot
+                  </a>
+                  . Preview images and approve paid animation separately.
+                </>
+              ) : (
+                "Create transitions between photos. Local effects may dissolve between images."
+              )}
+            </p>
+          </header>
+          <div
+            className={
+              "grid items-start gap-5 " +
+              (directed
+                ? "lg:grid-cols-2"
+                : "lg:grid-cols-[minmax(0,1fr)_340px]")
+            }
+          >
+            <fieldset
+              disabled={!!busy}
+              className="min-w-0 space-y-4"
+              onChange={() => setConsent(false)}
+            >
+              <section className={panel + " space-y-3"}>
+                <h2 className="text-lg font-bold">1 · People and ages</h2>
                 <p className="text-sm">
-                  {timing.steps.length} generated scenes
-                  {cinematic
-                    ? " + " + timing.steps.length + " AI clips"
-                    : " + local motion"}{" "}
-                  · <strong>~${timing.price}</strong>
+                  One clear portrait per person. JPEG, PNG or WebP up to 16 MB.
+                  Leave appearance on “Surprise me” for automatic changes.
                 </p>
-                <p className="text-sm">
-                  Aging is imagined. Faces may vary. Use private individuals
-                  with permission. Images and directions go to Replicate for
-                  generation. Nothing posts automatically.
-                </p>
-                <label className="block text-sm">
-                  <input
-                    type="checkbox"
-                    disabled={!!busy}
-                    checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
-                  />{" "}
-                  I approve this paid sequence and have permission for everyone
-                  shown, including guardian consent for minors.
-                </label>
-                {busy ? (
-                  <div className="space-y-3">
-                    <p role="status" className="text-teal-200">
-                      {busy}
-                    </p>
-                    <div className="flex gap-1">
-                      {frames.map((src, i) => (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          key={i}
-                          className="w-1/6 rounded-lg"
-                          src={src}
-                          alt={"Scene " + i}
-                        />
-                      ))}
-                    </div>
-                    <button
-                      className="rounded-xl border p-3"
-                      onClick={() => controller.current?.abort()}
-                    >
-                      Stop remaining work
-                    </button>
-                  </div>
-                ) : (
+                {portraits.map((row, i) => (
+                  <PortraitCard
+                    key={row.key}
+                    row={row}
+                    index={i}
+                    update={(p) =>
+                      setPortraits(
+                        portraits.map((x) => (x.key === row.key ? p : x)),
+                      )
+                    }
+                    remove={() => {
+                      setConsent(false);
+                      setPortraits(portraits.filter((p) => p.key !== row.key));
+                    }}
+                  />
+                ))}
+                {portraits.length < 3 && (
                   <button
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-300 px-3 py-3 font-black text-slate-950 disabled:opacity-50"
-                    disabled={!valid || !consent}
-                    onClick={build}
+                    type="button"
+                    className="flex min-h-11 items-center gap-2 rounded-xl border border-teal-400 px-4 font-bold text-teal-200"
+                    onClick={() => {
+                      setConsent(false);
+                      setPortraits([
+                        ...portraits,
+                        newPortrait(crypto.randomUUID()),
+                      ]);
+                    }}
                   >
-                    {valid && consent ? (
-                      <WandSparkles size={18} />
-                    ) : (
-                      <Check size={18} />
-                    )}
-                    Create journey · ~${timing.price}
+                    <Plus size={16} />
+                    Add person
                   </button>
                 )}
-                {!valid && (
-                  <p className="text-sm">
-                    Add each portrait, both ages, an ending scene and a valid
-                    duration.
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={showFaces}
+                    onChange={(e) => setShowFaces(e.target.checked)}
+                  />
+                  Show faces clearly
+                </label>
+                {portraits.length > 1 && (
+                  <label className="block">
+                    When do the others join?
+                    <select
+                      className={field}
+                      value={meet ? "end" : "early"}
+                      onChange={(e) => setMeet(e.target.value === "end")}
+                    >
+                      <option value="early">After the opening photo</option>
+                      <option value="end">At the destination</option>
+                    </select>
+                  </label>
+                )}
+              </section>
+              <section className={panel + " space-y-4"}>
+                <h2 className="text-lg font-bold">
+                  2 · Ending location or scene
+                </h2>
+                <p className="text-sm">
+                  Choose what you want to arrive at, then describe it below.
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {endings.map((option) => (
+                    <button
+                      type="button"
+                      key={option}
+                      aria-pressed={kind === option}
+                      className={
+                        "rounded-xl border px-2 py-3 text-sm font-bold " +
+                        (kind === option
+                          ? "border-teal-300 bg-teal-950 text-teal-200"
+                          : "border-slate-600")
+                      }
+                      onClick={() => {
+                        setKind(option);
+                        setConsent(false);
+                      }}
+                    >
+                      {option}
+                    </button>
+                  ))}
+                </div>
+                <label className="block">
+                  Describe the final {kind.toLowerCase()}
+                  <textarea
+                    rows={3}
+                    className={field}
+                    placeholder={examples[kind]}
+                    maxLength={240}
+                    value={destination}
+                    onChange={(e) => setDestination(e.target.value)}
+                  />
+                </label>
+                {["Movie", "Game", "TV show", "Animation"].includes(kind) && (
+                  <p className="text-sm text-teal-200">
+                    Use a title or style as inspiration for an original scene.
                   </p>
                 )}
-                {error && (
-                  <p role="alert" className="text-amber-300">
-                    {error}
+                {kind === "Person" && (
+                  <p className="text-sm text-teal-200">
+                    For a specific person, add their portrait above and choose
+                    “At the destination”.
                   </p>
                 )}
-                <canvas
-                  hidden={!busy.startsWith("Recording")}
-                  ref={canvas}
-                  width="720"
-                  height="1280"
-                  className="mx-auto max-w-44 rounded-xl"
-                />
-              </aside>
+              </section>
+              <section hidden={directed} className={panel}>
+                <h2 className="text-lg font-bold">3 · Video length</h2>
+                <label className="mt-3 block">
+                  Duration in seconds
+                  <input
+                    className={field}
+                    type="number"
+                    inputMode="numeric"
+                    min={3}
+                    max={30}
+                    value={duration}
+                    onChange={(e) => setDuration(e.target.value)}
+                  />
+                </label>
+                <p className="mt-2 text-sm">
+                  Choose 3–30 seconds of playback. This controls the speed of
+                  the journey.
+                </p>
+              </section>
+            </fieldset>
+            <div hidden={!directed} className="min-w-0" id="scene-director">
+              <Director
+                story={story}
+                files={portraits.map((p) => p.file)}
+                busy={busy}
+                setBusy={setBusy}
+              />
             </div>
+            <aside
+              hidden={directed}
+              className={panel + " space-y-4 lg:sticky lg:top-4"}
+            >
+              <h2 className="text-lg font-bold">Your timeline</h2>
+              <div className="flex items-center gap-2 text-sm">
+                <span className="shrink-0">
+                  {Number.isFinite(story.people[0].startAge)
+                    ? "Age " + story.people[0].startAge
+                    : "Start"}
+                </span>
+                <ArrowRight size={16} />
+                <span className="min-w-0 break-words">
+                  {destination.trim() || "Your destination"}
+                </span>
+              </div>
+              <ol className="space-y-2 border-l border-teal-500 pl-3 text-sm">
+                {timing.steps.map((step) => (
+                  <li key={step.number} className="flex justify-between gap-2">
+                    <strong>
+                      {step.number === timing.steps.length
+                        ? "Arrival"
+                        : "Scene " + step.number}
+                    </strong>
+                    <span>
+                      {step.people === 1 ? "Age " : "Ages "}
+                      {step.ages
+                        .slice(0, step.people)
+                        .map((n) => (Number.isFinite(n) ? n : "—"))
+                        .join(" / ")}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              <label className="block">
+                Motion
+                <select
+                  className={field}
+                  disabled={!!busy}
+                  value={cinematic ? "ai" : "local"}
+                  onChange={(e) => {
+                    setCinematic(e.target.value === "ai");
+                    setConsent(false);
+                  }}
+                >
+                  <option value="ai">Cinematic AI</option>
+                  <option value="local">Local morph or dissolve</option>
+                </select>
+              </label>
+              <p className="text-sm">
+                {timing.steps.length} generated scenes
+                {cinematic
+                  ? " + " + timing.steps.length + " AI clips"
+                  : " + local motion"}{" "}
+                · <strong>~${timing.price}</strong>
+              </p>
+              <p className="text-sm">
+                Aging is imagined. Faces may vary. Use private individuals with
+                permission. Images and directions go to Replicate for
+                generation. Nothing posts automatically.
+              </p>
+              <label className="block text-sm">
+                <input
+                  type="checkbox"
+                  disabled={!!busy}
+                  checked={consent}
+                  onChange={(e) => setConsent(e.target.checked)}
+                />{" "}
+                I approve this paid sequence and have permission for everyone
+                shown, including guardian consent for minors.
+              </label>
+              {busy ? (
+                <div className="space-y-3">
+                  <p role="status" className="text-teal-200">
+                    {busy}
+                  </p>
+                  <div className="flex gap-1">
+                    {frames.map((src, i) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        key={i}
+                        className="w-1/6 rounded-lg"
+                        src={src}
+                        alt={"Scene " + i}
+                      />
+                    ))}
+                  </div>
+                  <button
+                    className="rounded-xl border p-3"
+                    onClick={() => controller.current?.abort()}
+                  >
+                    Stop remaining work
+                  </button>
+                </div>
+              ) : (
+                <button
+                  className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-teal-300 px-3 py-3 font-black text-slate-950 disabled:opacity-50"
+                  disabled={!valid || !consent}
+                  onClick={build}
+                >
+                  {valid && consent ? (
+                    <WandSparkles size={18} />
+                  ) : (
+                    <Check size={18} />
+                  )}
+                  Create journey · ~${timing.price}
+                </button>
+              )}
+              {!valid && (
+                <p className="text-sm">
+                  Add each portrait, both ages, an ending scene and a valid
+                  duration.
+                </p>
+              )}
+              {error && (
+                <p role="alert" className="text-amber-300">
+                  {error}
+                </p>
+              )}
+              <canvas
+                hidden={!busy.startsWith("Recording")}
+                ref={canvas}
+                width="720"
+                height="1280"
+                className="mx-auto max-w-44 rounded-xl"
+              />
+            </aside>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );
