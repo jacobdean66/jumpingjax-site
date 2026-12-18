@@ -49,6 +49,17 @@ export function proxy(request: NextRequest) {
   }
 
   if (!LEGACY_PUBLIC_HOSTS.has(request.nextUrl.hostname.toLowerCase())) {
+    // First launch before the service worker controls the app. Internal
+    // links, dated visits and App Router requests go directly to Check-in.
+    if (request.method === "GET" && request.nextUrl.pathname === "/admin/check-in" &&
+        !request.nextUrl.search && !request.headers.has("referer") &&
+        !request.headers.has("rsc") && !request.headers.has("next-router-prefetch") &&
+        (request.headers.get("sec-fetch-dest") === "document" ||
+         request.headers.get("accept")?.includes("text/html"))) {
+      return NextResponse.rewrite(new URL("/dashboard-start.html", request.url), {
+        headers: { "Cache-Control": "private, no-store" },
+      });
+    }
     return NextResponse.next();
   }
 

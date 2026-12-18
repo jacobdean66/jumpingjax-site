@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07131e">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Jumping Jax</title>
+  <style>html{background:#07131e;color-scheme:dark}</style>
+  <script>
+    // The old icon and a direct browser visit share the same URL. Decide
+    // locally before requesting a page, including its staff data and scripts.
+    const app = navigator.standalone === true ||
+      matchMedia("(display-mode: standalone), (display-mode: window-controls-overlay)").matches;
+    location.replace(app && !location.hash ? "/admin" : "/admin/check-in?desk=1" + location.hash);
+  </script>
+</head>
+<body><noscript><a href="/admin/check-in?desk=1">Open Check-in</a></noscript></body>
+</html>

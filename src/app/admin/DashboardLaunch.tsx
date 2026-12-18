@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 
 function installed() {
@@ -69,8 +70,15 @@ export function DashboardLaunch({ home }: { home: ReactNode }) {
       else router.replace("/admin");
     }
     function visibility() {
-      if (document.hidden) away = true;
-      else resume();
+      if (!document.hidden) {
+        resume();
+        return;
+      }
+      away = true;
+      // Prepare the OS app-switcher snapshot before the browser suspends JS.
+      if (home && !dialog.current?.open && !/^\/admin\/?$/.test(location.pathname)) {
+        flushSync(() => show(true));
+      }
     }
     function restore(event: PageTransitionEvent) {
       if (event.persisted) resume();
