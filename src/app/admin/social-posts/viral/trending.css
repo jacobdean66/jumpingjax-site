@@ -1,0 +1,44 @@
+body button.trend-open,
+.trend-picker a.trend-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #64ead7;
+  color: #061829;
+  padding: 12px;
+  border: 0;
+  border-radius: 14px;
+  font-weight: 750;
+  text-decoration: none;
+}
+.trend-picker .theme-list small,
+.trend-picker a {
+  color: var(--aqua);
+}
+.trend-picker .theme-list small {
+  font-size: 13px;
+  padding-right: 44px;
+}
+.trend-picker .theme-list button {
+  overflow-wrap: anywhere;
+  gap: 3px;
+  padding-block: 6px;
+}
+.trend-picker .theme-list strong {
+  padding-right: 0;
+}
+.trend-picker .trend-detail {
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.trend-picker a.trend-go + a.trend-go {
+  background: #16445a;
+  color: white;
+}
+@media (max-width: 370px) {
+  .trend-picker .theme-pages button {
+    padding-inline: 6px;
+  }
+}

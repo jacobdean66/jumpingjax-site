@@ -1,3 +1,5 @@
+import { savedCharts } from "@/lib/viral/refresh";
+import { trendList } from "@/lib/viral/now";
 import { previewUrl } from "@/lib/viral/preview";
 import { prepareStudio } from "@/lib/viral/studio";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
@@ -26,6 +28,14 @@ export async function POST(req: Request) {
     const raw = await req.text();
     if (raw.length > 32000) return reply({ error: "Shorten the input." }, 413);
     const body = JSON.parse(raw);
+    if (body.action === "trendCache") {
+      const current = await savedCharts().catch(() => null);
+      if (body.peek) return reply(current);
+      if (current && Date.now() - Date.parse(current.checked) < 7 * 3600000)
+        return reply(current);
+      return reply(await trendList());
+    }
+    if (body.action === "trending") return reply(await trendList());
     if (body.action === "studio") {
       await prepareStudio(body.id, body.url);
       body.action = "load";

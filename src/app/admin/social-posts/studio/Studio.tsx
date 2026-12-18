@@ -1,5 +1,7 @@
 "use client";
 import {HistoryNav,useSuggestions} from "../marketing/SuggestionHistory";
+import {pausedPlay} from "@/lib/social-posts/event-scene";
+import {trendBrief} from "@/lib/viral/plays";
 import Themes from "../marketing/Themes";
 import {IdeaContext} from "../marketing/Ideas";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -106,7 +108,7 @@ export default function Studio({
   products,
   owner,
   recent,
-  initial,
+  initial, trend,
   events = false,
   clips = [], incoming,imports=false,preferences=[],
 }: {
@@ -115,7 +117,7 @@ export default function Studio({
   products: Product[];
   owner: string;
   recent: string[];
-  initial?: string;
+  initial?: string; trend?:string;
 }) {
   const first =
     products.find((x) => x.slug === initial || x.title === initial) ??
@@ -958,6 +960,7 @@ export default function Studio({
  markUsed(true);tell("Applied "+item.title+".")
  })
  }
+  const seed=trendBrief(trend);
   const blob = s.clip || s.still;
   if (!ready) return <p>Opening Creative Studio…</p>;
   return (
@@ -1135,6 +1138,18 @@ export default function Studio({
             groups(["Copy", "Sound", "Export"], view, viewAs)}
           <div className="pane" ref={panel}>
             <fieldset disabled={locked}>
+              {seed && s.action!==seed.action && <div>
+                <strong>{seed.name}</strong>
+                <p>{seed.hook}</p>
+                {s.imported||s.cast==="Nobody"||d.goal==="No people"||(s.event&&(s.event.crowd==="Setup only"||pausedPlay(s.event))) ? <small>Choose a scene with people to use this direction.</small> :
+                  <button className="primary" onClick={()=>{
+                    if((blob||d.renders.length||d.draft)&&!confirm("Replace this scene’s direction? Review and render again before exporting."))return;
+                    change({action:seed.action});
+                    goto(events?"Crowd":"Direct");
+                    if(!events)section("Action");
+                    tell("Applied "+seed.name+" to scene "+(i+1)+".");
+                  }}>Apply to scene {i+1}</button>}
+              </div>}
               {incoming&&incoming.kind!=="video"&&!used&&<button className="primary" onClick={()=>importMedia(incoming)}>Apply {incoming.title}</button>}
               {blob&&!s.imported&&((events&&tab==="Render")||(tab==="Direct"&&toolPage==="Render"))&&<SaveMedia key={i+"-"+blob.size} media={blob} title={p.title+" · "+(s.clip?"clip":"still")} prompt={s.action}/>}
               {events && tab !== "Finish" && (

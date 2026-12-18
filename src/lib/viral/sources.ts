@@ -86,7 +86,7 @@ async function get(url: string, token?: string, body?: object) {
   return response;
 }
 
-async function trends(): Promise<Item[]> {
+export async function trends(): Promise<Item[]> {
   const xml = await (
     await get("https://trends.google.com/trending/rss?geo=US")
   ).text();

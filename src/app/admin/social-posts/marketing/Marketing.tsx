@@ -171,7 +171,32 @@ const features = [
   ["Play scenes", "Stage a rental or party room", "/new", Play],
   ["Modal video", "Review advanced rendering", "?view=modal", Film],
 ] as const;
-export default function Marketing({ initial }: { initial: string }) {
+import { trendBrief } from "@/lib/viral/plays";
+function matchingPhoto(images: Item[], campaign: string) {
+  return images.find(
+    (x) =>
+      (x.id === "room" && campaign === "birthday-parties") ||
+      x.metadata?.category ===
+        (
+          {
+            "schools-daycares": "obstacle-courses",
+            "summer-water-slides": "water-slides",
+            "church-events": "combos",
+            "backyard-fun": "bounce-houses",
+          } as Record<string, string>
+        )[campaign],
+  );
+}
+export default function Marketing({
+  initial,
+  trend,
+}: {
+  initial: string;
+  trend?: string;
+}) {
+  const seed = trendBrief(trend);
+  const prefill = useRef(seed);
+
   const router = useRouter();
   const [desk, set] = useState(stock),
     [loading, load] = useState(true),
@@ -182,11 +207,11 @@ export default function Marketing({ initial }: { initial: string }) {
     [filter, filterBy] = useState("All"),
     [q, search] = useState(""),
     [limit, more] = useState(12),
-    [panel, open] = useState("");
-  const [campaign, choose] = useState("birthday-parties"),
-    [title, name] = useState("Jumping Jax party"),
+    [panel, open] = useState(seed ? "quick" : "");
+  const [campaign, choose] = useState(seed?.campaign || "birthday-parties"),
+    [title, name] = useState(seed?.name || "Jumping Jax party"),
     [theme, setTheme] = useState(""),
-    [prompt, write] = useState(""),
+    [prompt, write] = useState(seed?.text || ""),
     [caption, copy] = useState(""),
     [sources, photos] = useState<string[]>([]),
     [mode, quality] = useState("Standard"),
@@ -206,7 +231,17 @@ export default function Marketing({ initial }: { initial: string }) {
     const seq = ++request.current;
     try {
       const data = await readDesk();
-      if (seq === request.current) set(data);
+      if (seq === request.current) {
+        set(data);
+        if (prefill.current) {
+          const photo = matchingPhoto(
+            data.items.filter((x) => x.kind === "image" && x.url),
+            prefill.current.campaign,
+          );
+          prefill.current = undefined;
+          if (photo) photos((old) => (old.length ? old : [photo.id]));
+        }
+      }
       return data;
     } finally {
       load(false);
@@ -348,19 +383,7 @@ export default function Marketing({ initial }: { initial: string }) {
     still(false);
     if (b !== current) remember(b);
     else another();
-    const picture = images.find(
-      (x) =>
-        (x.id === "room" && b.campaign === "birthday-parties") ||
-        x.metadata?.category ===
-          (
-            {
-              "schools-daycares": "obstacle-courses",
-              "summer-water-slides": "water-slides",
-              "church-events": "combos",
-              "backyard-fun": "bounce-houses",
-            } as Record<string, string>
-          )[b.campaign],
-    );
+    const picture = matchingPhoto(images, b.campaign);
     photos(picture ? [picture.id] : []);
     go("Create", "quick");
   }

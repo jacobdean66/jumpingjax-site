@@ -19,7 +19,7 @@ import SocialPostsAdminClient from "./SocialPostsAdminClient";
 export const dynamic = "force-dynamic";
 
 type Props = {
-  searchParams?: Promise<{ token?: string; view?: string; message?: string; error?: string }>;
+  searchParams?: Promise<{ trend?: string; token?: string; view?: string; message?: string; error?: string }>;
 };
 
 export default async function AdminSocialPostsPage({ searchParams }: Props) {
@@ -33,7 +33,7 @@ export default async function AdminSocialPostsPage({ searchParams }: Props) {
   const view=owner?resolved?.view:undefined;
   if(owner&&!resolved?.message&&!resolved?.error&&(!view||["create","library","campaigns","calendar","performance","renders"].includes(view))){
     const page=view||"create";
-    return <SuggestionOwner scope={auth.identity.id+":marketing"}><Marketing initial={page.charAt(0).toUpperCase()+page.slice(1)}/></SuggestionOwner>;
+    return <SuggestionOwner scope={auth.identity.id+":marketing"}><Marketing trend={page==="create"?resolved?.trend:undefined} initial={page.charAt(0).toUpperCase()+page.slice(1)}/></SuggestionOwner>;
   }
   if(view==="viral")return <main className="sp-page"><section className="sp-container">
     <SocialPostsPageHeader title="Social Posts" />

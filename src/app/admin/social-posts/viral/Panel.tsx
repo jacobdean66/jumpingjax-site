@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import s from "./Panel.module.css";
+import Trending from "./Trending";
 import { HistoryNav, useSuggestions } from "../marketing/SuggestionHistory";
 
 type Fields = Record<string, unknown>;
@@ -697,6 +698,7 @@ export default function Panel({ sources }: Library) {
     );
   return (
     <div className={s.root} ref={anchor}>
+      <Trending />
       <div className={s.line}>
         <div>
           <small>{settings?.business} · Research workspace</small>

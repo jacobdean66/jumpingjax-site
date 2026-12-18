@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export default async function StudioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ item?: string; event?: string;asset?:string;imports?:string }>;
+  searchParams: Promise<{ trend?:string; item?: string; event?: string;asset?:string;imports?:string }>;
 }) {
   const auth = await verifyAdminOwnerAccess();
   if (!auth.ok || auth.identity.readOnly)
@@ -46,7 +46,7 @@ export default async function StudioPage({
       preferences={desk.items.filter(x=>desk.feedback[x.id]).map(x=>({title:x.title,campaign:x.campaign,vote:desk.feedback[x.id].vote,bookings:desk.feedback[x.id].bookings})).slice(0,40)}
       clips={params.event==="1"?desk.items.flatMap(x=>x.kind==="video"&&x.url?[{title:x.title,url:x.url}]:[]):[]}
       owner={auth.identity.id}
-      initial={params.item}
+      trend={params.trend} initial={params.item}
       recent={posts.slice(0, 30).map((p) => p.title ?? "")}
       products={[
         {
