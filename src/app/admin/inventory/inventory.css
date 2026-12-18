@@ -1,0 +1,329 @@
+.stock-heading,
+.stock-title,
+.stock-form-title,
+.stock-pages,
+.stock-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.stock-heading,
+.stock-title,
+.stock {
+  max-width: 980px;
+  margin-inline: auto;
+}
+.stock-heading {
+  font-size: 14px;
+  font-weight: 750;
+  color: #164d83;
+}
+.stock-heading details[open] {
+  width: 100%;
+}
+.stock-heading summary,
+.stock summary {
+  cursor: pointer;
+  padding: 9px 0;
+}
+.stock-title {
+  margin-block: 10px 18px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #506480;
+}
+.stock-title h1 {
+  font-size: clamp(23px, 4vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: #112745;
+  font-weight: 850;
+}
+.stock {
+  font-size: 14px;
+  color: #203a56;
+  overflow-wrap: anywhere;
+}
+.stock [hidden] {
+  display: none !important;
+}
+.stock-tabs,
+.stock-fields,
+.stock-filter {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.stock-tabs {
+  margin-bottom: 12px;
+}
+.stock-tabs:has(a:nth-child(4)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.stock-tabs a,
+.stock-fields button,
+.stock-filter a,
+.stock-edit,
+.stock-pages button,
+.stock-pages select {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 7px;
+  line-height: 1.25;
+  color: #254362;
+  background: #edf3fa;
+  border: 1px solid #d6e2ef;
+  font-weight: 750;
+  min-height: 44px;
+  padding: 7px;
+  border-radius: 11px;
+}
+.stock-tabs a {
+  background: white;
+}
+.stock-tabs svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.stock-tabs [aria-current],
+.stock-fields [aria-pressed="true"] {
+  color: white;
+  background: #143763;
+  border-color: #143763;
+}
+.stock-filter [aria-current] {
+  background: #e2f2ff;
+  color: #075991;
+  border-color: #439ada;
+}
+.stock-filter a {
+  background: white;
+}
+.stock-filter b {
+  font-variant-numeric: tabular-nums;
+}
+.stock-card,
+.stock #inventory-editor {
+  border: 1px solid #dce5ef;
+  background: white;
+  border-radius: 18px;
+  padding: clamp(12px, 2vw, 22px);
+  box-shadow: 0 4px 14px #18394a08;
+  scroll-margin-top: 135px;
+}
+.stock #inventory-editor {
+  scroll-margin-top: 135px !important;
+}
+.stock #inventory-list > select,
+.stock input[type="search"] {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid #c5d3e2;
+  border-radius: 10px;
+  background: white;
+  font-size: 16px;
+  min-height: 44px;
+}
+.stock #inventory-list > label {
+  margin-top: 0;
+}
+.stock-pages {
+  margin-block: 9px;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 5px;
+}
+.stock-pages span {
+  margin-right: auto;
+}
+.stock-pages button,
+.stock-pages select {
+  min-height: 40px;
+  padding: 6px;
+  cursor: pointer;
+}
+.stock-pages button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.stock-row {
+  border-top: 1px solid #e0e8f1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 12px 0 3px;
+}
+.stock-row p {
+  font-size: 13px;
+  color: #506480;
+  margin: 3px 0;
+}
+.stock-name,
+.stock-form-title h2,
+.stock-card h2 {
+  color: #102d4b;
+  font-weight: 800;
+  font-size: 17px;
+}
+.stock-row details {
+  grid-column: 1/-1;
+  color: #26578a;
+  font-size: 13px;
+  font-weight: 700;
+}
+.stock-edit {
+  font-size: 13px;
+  background: #e6f4ff;
+  color: #075991;
+}
+.stock-live,
+.stock-review {
+  font-size: 12px;
+  font-weight: 750;
+  color: #09644e;
+}
+.stock-review {
+  color: #995004;
+}
+.stock-form-title {
+  margin-bottom: 12px;
+  flex-wrap: nowrap;
+}
+.stock-form-title a {
+  color: #18598b;
+  font-weight: 700;
+  white-space: nowrap;
+  padding-block: 8px;
+}
+.stock-actions {
+  margin-top: 16px;
+  border-top: 1px solid #e1e9f1;
+  padding-top: 12px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.stock-actions button {
+  background: #08775e;
+  color: white;
+  font-size: 15px;
+  font-weight: 750;
+  border-radius: 12px;
+  min-height: 46px;
+  padding: 10px 22px;
+}
+.stock-delete {
+  margin-top: 12px;
+  color: #a43442;
+}
+.stock #catalog-tools p {
+  margin-block: 9px;
+  max-width: 65ch;
+}
+.stock #catalog-tools form {
+  margin-block: 14px;
+}
+.stock #catalog-tools h2:not(:first-child) {
+  border-top: 1px solid #e0e8f1;
+  padding-top: 18px;
+}
+.stock :is(button, select) {
+  cursor: pointer;
+}
+.stock :is(button, a, select, input, summary, textarea):focus-visible {
+  outline: 3px solid #3b91dd;
+  outline-offset: 2px;
+}
+.stock [data-panel] :is(input, select, textarea, div) {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (min-width: 740px) {
+  .stock-fields {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .stock #inventory-list > select,
+  .stock #inventory-list > label {
+    display: inline-block;
+    width: calc(50% - 6px);
+    vertical-align: top;
+  }
+  .stock #inventory-list > select {
+    margin-right: 12px;
+  }
+  .stock-row {
+    grid-template-columns: minmax(0, 1fr) 200px 100px;
+    padding-block: 11px;
+  }
+  .stock-row details {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .stock-edit {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .stock [data-panel="Description"] > div,
+  .stock [data-panel="Setup"] > div {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .stock-tabs a,
+  .stock-filter a {
+    flex-direction: column;
+    gap: 4px;
+    padding: 7px 3px;
+    font-size: 12px;
+  }
+  .stock-tabs:has(a:nth-child(4)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .stock-tabs:has(a:nth-child(4)) a {
+    flex-direction: row;
+  }
+  .stock-fields button {
+    font-size: 12px;
+    padding: 5px 1px;
+  }
+  .stock-pages {
+    font-size: 12px;
+  }
+  .stock-pages span {
+    font-size: 11px;
+  }
+  .stock [data-panel="Equipment"] > div {
+    padding: 10px;
+  }
+  .stock [data-panel="Equipment"] div:has(> label + label + button) {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.stock-edit {
+  flex-direction: column;
+  gap: 2px;
+  min-width: 76px;
+}
+.stock-edit span:first-child {
+  font-size: 11px;
+  font-weight: 600;
+}
+.stock [data-panel="Equipment"] details[name="supplies"] > summary {
+  color: #154676;
+  font-weight: 800;
+  min-height: 44px;
+}
+.stock [data-panel="Equipment"] details[name="supplies"] {
+  margin: 0;
+  border-bottom: 1px solid #dfe7ef;
+}
+.stock [data-panel="Equipment"] details[name="supplies"][open] {
+  padding-bottom: 10px;
+}
