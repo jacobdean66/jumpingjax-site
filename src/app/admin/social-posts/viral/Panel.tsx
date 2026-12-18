@@ -1,4 +1,6 @@
 "use client";
+import { useRouter } from "next/navigation";
+import { inspect } from "./inspection";
 import {
   PostChoice,
   PostActions,
@@ -83,6 +85,7 @@ type Data = {
   usage: number;
   matched?: string[];
   searchId?: string;
+  savedReview?: string;
 };
 const tabs = [
   ["Discover", Radar],
@@ -145,125 +148,6 @@ function Values({ value }: { value: unknown }) {
   return <span>{String(value)}</span>;
 }
 
-function loaded(el: HTMLVideoElement, event: string) {
-  return new Promise<void>((resolve, reject) => {
-    const finish = () => {
-      clearTimeout(timer);
-      el.removeEventListener(event, ok);
-      el.removeEventListener("error", fail);
-    };
-    const ok = () => {
-      finish();
-      resolve();
-    };
-    const fail = () => {
-      finish();
-      reject(new Error("Cannot decode this clip. Try H.264 MP4."));
-    };
-    const timer = setTimeout(fail, 10000);
-    el.addEventListener(event, ok);
-    el.addEventListener("error", fail);
-  });
-}
-async function inspect(url: string, progress: (msg: string) => void) {
-  const v = document.createElement("video");
-  v.muted = true;
-  v.playsInline = true;
-  v.preload = "auto";
-  const canvas = document.createElement("canvas");
-  canvas.width = 48;
-  canvas.height = 48;
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  if (!context) throw new Error("Canvas analysis unavailable on this device.");
-  try {
-    const ready = loaded(v, "loadeddata");
-    v.src = url;
-    await ready;
-    const { duration, videoWidth: width, videoHeight: height } = v;
-    if (!Number.isFinite(duration) || duration <= 0)
-      throw new Error(
-        "Missing clip duration. Export a file with a fixed duration.",
-      );
-    const end = Math.min(3, duration);
-    const times = [...Array.from({ length: 10 }, (_, i) => (end * i) / 10)];
-    if (duration > 3)
-      for (let i = 0; i < 32; i++) times.push(3 + ((duration - 3) * i) / 32);
-    let brightness = 0,
-      contrast = 0,
-      openingMotion = 0;
-    const transitions: number[] = [];
-    const prev = new Float32Array(48 * 48);
-    for (const [index, t] of times.entries()) {
-      progress("Sampling frames · " + (index + 1) + " / " + times.length);
-      if (t > 0) {
-        const seek = loaded(v, "seeked");
-        v.currentTime = t;
-        await seek;
-      }
-      context.drawImage(v, 0, 0, 48, 48);
-      const pixels = context.getImageData(0, 0, 48, 48).data;
-      let sum = 0,
-        square = 0,
-        delta = 0;
-      for (let i = 0; i < prev.length; i++) {
-        const j = i * 4;
-        const y =
-          0.2126 * pixels[j] + 0.7152 * pixels[j + 1] + 0.0722 * pixels[j + 2];
-        delta += Math.abs(y - prev[i]);
-        prev[i] = y;
-        sum += y;
-        square += y * y;
-      }
-      const avg = sum / prev.length;
-      brightness += avg;
-      contrast += Math.sqrt(Math.max(0, square / prev.length - avg * avg));
-      delta /= prev.length;
-      if (index > 0 && index < 10) openingMotion += delta / 9;
-      if (index && delta > 40) transitions.push(+t.toFixed(2));
-    }
-    brightness = Math.round(brightness / times.length);
-    contrast = Math.round(contrast / times.length);
-    const tips = [
-      width >= height
-        ? "Preview a vertical crop and keep the subject centered."
-        : "Keep captions clear of the top and bottom interface controls.",
-      openingMotion < 6
-        ? "Test starting directly on the action."
-        : "Check that the opening action leaves the headline readable.",
-      brightness < 55
-        ? "Lift the shadows."
-        : brightness > 205
-          ? "Reduce highlight clipping."
-          : contrast < 30
-            ? "Add contrast behind the caption."
-            : "Check text contrast on the busiest frame.",
-      duration > 30
-        ? "Test a tighter 15-second cut before the full version."
-        : "Keep a single closing call to action.",
-    ];
-    return {
-      metrics: {
-        duration: +duration.toFixed(2),
-        width,
-        height,
-        sceneChanges: transitions.length,
-        contrast,
-        brightness,
-        openingMotion: +openingMotion.toFixed(2),
-      },
-      analysis: {
-        tips,
-        transitions,
-        samples: times.length,
-        method:
-          "Sampled luminance on a 48 × 48 grid. Opening motion covers up to 3 seconds. Changes over 40/255 suggest cuts or movement. Audio and retention unknown.",
-      },
-    };
-  } finally {
-    v.removeAttribute("src");
-    v.load();
-  }
-}
 type Library = { sources: { title: string; url: string }[] };
 function Opportunity({
   sources,
@@ -282,6 +166,7 @@ function Opportunity({
           account: item.competitor,
           url: item.url,
           title: item.description || item.title,
+          metrics: item.metrics,
           published: item.published,
         }
       : null;
@@ -799,6 +684,7 @@ function CompetitorPosts({
 }
 
 export default function Panel({ sources }: Library) {
+  const router = useRouter();
   const [data, setData] = useState<Data>();
   const searches = useSuggestions<string>("research");
   const [searchAt, setSearchAt] = useState<number | null>(null);
@@ -899,6 +785,16 @@ export default function Panel({ sources }: Library) {
       setData(state);
       if (action === "load" && location.hash === "#competitors") navigate(1);
       if (action === "saveCompetitorPost") {
+        if (state.savedReview && typeof payload.quick === "string") {
+          router.push(
+            "/admin/social-posts?" +
+              new URLSearchParams({
+                trend: payload.quick,
+                review: state.savedReview,
+              }),
+          );
+          return;
+        }
         showAccount(String(payload.competitor));
         setMessage("Post saved.");
       }

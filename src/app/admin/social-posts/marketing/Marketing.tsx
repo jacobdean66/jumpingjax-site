@@ -190,9 +190,11 @@ function matchingPhoto(images: Item[], campaign: string) {
 export default function Marketing({
   initial,
   trend,
+  reviewDirection,
 }: {
   initial: string;
   trend?: string;
+  reviewDirection?: string;
 }) {
   const seed = trendBrief(trend);
   const prefill = useRef(seed);
@@ -209,9 +211,13 @@ export default function Marketing({
     [limit, more] = useState(12),
     [panel, open] = useState(seed ? "quick" : "");
   const [campaign, choose] = useState(seed?.campaign || "birthday-parties"),
-    [title, name] = useState(seed?.name || "Jumping Jax party"),
+    [title, name] = useState(
+      reviewDirection
+        ? "Jumping Jax · Post remix"
+        : seed?.name || "Jumping Jax party",
+    ),
     [theme, setTheme] = useState(""),
-    [prompt, write] = useState(seed?.text || ""),
+    [prompt, write] = useState(reviewDirection || seed?.text || ""),
     [caption, copy] = useState(""),
     [sources, photos] = useState<string[]>([]),
     [mode, quality] = useState("Standard"),

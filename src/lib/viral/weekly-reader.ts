@@ -12,7 +12,7 @@ import { identify } from "./sources";
 import { recent, uploads, week, type Activity, type Snapshot } from "./week";
 
 const fingerprint = "competitor-week-v1";
-async function graph(path: string, token: string, signal: AbortSignal) {
+export async function graph(path: string, token: string, signal: AbortSignal) {
   const r = await fetch("https://graph.facebook.com/v25.0/" + path, {
     headers: { Authorization: "Bearer " + token },
     redirect: "error",
@@ -23,7 +23,7 @@ async function graph(path: string, token: string, signal: AbortSignal) {
     throw Error([400, 401, 403].includes(r.status) ? "access" : "offline");
   return r.json();
 }
-async function meta(signal: AbortSignal) {
+export async function meta(signal: AbortSignal) {
   const config = JSON.parse(process.env.VIRAL_CONNECTIONS || "{}");
   let fb: string = config.facebookToken || "",
     ig: string = config.instagramToken || "",

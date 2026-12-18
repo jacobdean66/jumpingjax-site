@@ -1,4 +1,5 @@
 import {SuggestionOwner} from "./marketing/SuggestionHistory";
+import {get as getResearch} from "@/lib/viral/store";
 import Marketing from "./marketing/Marketing";
 import ModalWorkspace from "./ModalWorkspace";
 import WorkspaceNav from "./WorkspaceNav";
@@ -19,7 +20,7 @@ import SocialPostsAdminClient from "./SocialPostsAdminClient";
 export const dynamic = "force-dynamic";
 
 type Props = {
-  searchParams?: Promise<{ trend?: string; token?: string; view?: string; message?: string; error?: string }>;
+  searchParams?: Promise<{ trend?: string; review?:string; token?: string; view?: string; message?: string; error?: string }>;
 };
 
 export default async function AdminSocialPostsPage({ searchParams }: Props) {
@@ -33,7 +34,10 @@ export default async function AdminSocialPostsPage({ searchParams }: Props) {
   const view=owner?resolved?.view:undefined;
   if(owner&&!resolved?.message&&!resolved?.error&&(!view||["create","library","campaigns","calendar","performance","renders"].includes(view))){
     const page=view||"create";
-    return <SuggestionOwner scope={auth.identity.id+":marketing"}><Marketing trend={page==="create"?resolved?.trend:undefined} initial={page.charAt(0).toUpperCase()+page.slice(1)}/></SuggestionOwner>;
+    const id=resolved?.review;
+    const review=page==="create" && id && /^[0-9a-f-]{36}$/i.test(id) ? await getResearch("result",id).catch(()=>null) : null;
+    const direction=review?.payload?.item?.analysis?.jumpingJax;
+    return <SuggestionOwner scope={auth.identity.id+":marketing"}><Marketing reviewDirection={typeof direction==="string"?direction.slice(0,1600):undefined} trend={page==="create"?resolved?.trend:undefined} initial={page.charAt(0).toUpperCase()+page.slice(1)}/></SuggestionOwner>;
   }
   if(view==="viral")return <main className="sp-page"><section className="sp-container">
     <SocialPostsPageHeader title="Social Posts" />

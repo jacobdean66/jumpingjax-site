@@ -1,3 +1,4 @@
+import { evidence } from "./evidence";
 import { postLink } from "./profiles";
 import { directory as market, updateDirectory } from "./market";
 import { activeGame, matchLocalGame } from "./occasion";
@@ -191,6 +192,7 @@ export async function calendarMatch(s: Data) {
 }
 export async function handle({ action, id, ...body }: Data) {
   let report;
+  let savedReview: string | undefined;
   const latest = (await list("settings"))[0];
   const s = latest?.settings;
   if (!s) throw Error("Install the business profile first.");
@@ -204,6 +206,7 @@ export async function handle({ action, id, ...body }: Data) {
       );
     if (body.published && !(Date.parse(body.published) <= Date.now()))
       throw Error("Entry needs a valid publication time in the past.");
+    const details = evidence.parse(body);
     const item = {
       ...link,
       competitor,
@@ -211,13 +214,14 @@ export async function handle({ action, id, ...body }: Data) {
       title: description.slice(0, 90),
       format: "Saved link",
       published: body.published ? new Date(body.published).toISOString() : null,
-      metrics: {},
+      ...details,
     };
-    await add(
+    const saved = await add(
       "result",
       { item, score: score(item, s, await library()) },
-      hash(["saved-post", competitor, item.url]),
+      hash(["saved-post", competitor, item]),
     );
+    savedReview = saved.id;
   } else if (action === "business" || action === "accounts") {
     if (body.version !== latest.id)
       throw Error("Entry changed. Refresh and retry.");
@@ -417,6 +421,7 @@ export async function handle({ action, id, ...body }: Data) {
   ];
   return {
     history,
+    savedReview,
     calendar: activeGame(current)?.title,
     directory: versions[0].directory,
     versions: versions.map(({ id, created, settings }) => ({

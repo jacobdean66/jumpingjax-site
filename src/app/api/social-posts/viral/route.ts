@@ -1,3 +1,5 @@
+import { checkPost } from "@/lib/viral/post-access";
+import { mediaReview } from "@/lib/viral/media-review";
 import { weeklyActivity } from "@/lib/viral/weekly-reader";
 import { savedCharts } from "@/lib/viral/refresh";
 import { trendList } from "@/lib/viral/now";
@@ -27,8 +29,18 @@ export async function POST(req: Request) {
     return reply({ error: "Send JSON from this site." }, 403);
   try {
     const raw = await req.text();
-    if (raw.length > 32000) return reply({ error: "Shorten the input." }, 413);
+    if (raw.length > 3000000)
+      return reply({ error: "Review sample too large." }, 413);
     const body = JSON.parse(raw);
+    if (body.action === "reviewMedia") return reply(await mediaReview(body));
+    if (raw.length > 32000) return reply({ error: "Shorten the input." }, 413);
+    if (body.action === "checkPost")
+      return reply(
+        await checkPost(
+          String(body.competitor).slice(0, 150),
+          String(body.url).slice(0, 2000),
+        ),
+      );
     if (body.action === "weeklyActivity")
       return reply(await weeklyActivity(body.refresh === true));
     if (body.action === "competitorFeed")

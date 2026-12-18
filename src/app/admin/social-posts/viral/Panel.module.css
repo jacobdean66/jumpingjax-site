@@ -290,3 +290,12 @@
 .root .selection button {
   padding-inline: 0.5rem;
 }
+.frames {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+.root .frames img {
+  height: 95px;
+  object-fit: contain;
+}
