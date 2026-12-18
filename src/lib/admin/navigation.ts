@@ -16,6 +16,7 @@ export function adminNavigation(role: AdminRole): { primary: AdminNavItem[]; gro
   const groups: AdminNavGroup[] = [
     { label: "Operations", items: [
       { id: "receptionist", label: "Receptionist", href: "/admin/receptionist", description: "Live calls, customer memory and follow-ups" },
+      { id: "customers", label: "Customers", href: "/admin/customers", description: "Customer cards and contact preferences" },
       { id: "visits", label: "Bookings & Visits", href: "/admin/visits" },
       { id: "rentals", label: "Rentals", href: "/admin/rentals" },
       { id: "facility", label: "Facility Parties", href: "/admin/facility" },

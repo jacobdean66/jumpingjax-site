@@ -66,28 +66,51 @@ const task = z.strictObject({
   note: safe(600),
   urgent: z.boolean(),
 });
-const settings = z.strictObject({
-  mode: z.enum(["Full service", "Enquiries only", "Human routing"]),
-  hours: safe(300),
-  policy: safe(1200),
-  allow: z
-    .array(
-      z.enum([
-        "Bookings",
-        "Payment links",
-        "Rescheduling",
-        "Cancellations",
-        "Discounts",
-        "Follow-ups",
-      ]),
-    )
-    .max(6),
-});
+export const modes = [
+  "Full service",
+  "Enquiries only",
+  "Human routing",
+] as const;
+export const weekdays = [
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+  "Sun",
+] as const;
+export const guidance = {
+  clarify: "Ask for clarification",
+  date: "Ask for the event date",
+  service: "Clarify which service",
+  verify: "Verify event details",
+  callback: "Ask about callback permission",
+};
+const clock = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/);
+export const settings = z
+  .strictObject({
+    mode: z.enum(modes),
+    afterHours: z.enum(modes),
+    schedule: z.boolean(),
+    open: clock,
+    close: clock,
+    days: z.array(z.enum(weekdays)).max(7),
+    onRequest: z.boolean(),
+    escalate: z.boolean(),
+    policy: safe(1200),
+  })
+  .refine((v) => !v.schedule || (v.open !== v.close && v.days.length > 0));
 export const defaults: z.infer<typeof settings> = {
   mode: "Enquiries only",
-  hours: "",
+  afterHours: "Enquiries only",
+  schedule: false,
+  open: "09:00",
+  close: "17:00",
+  days: [...weekdays],
+  onRequest: false,
+  escalate: false,
   policy: "",
-  allow: [],
 };
 export const edit = z.discriminatedUnion("type", [
   z
@@ -252,3 +275,50 @@ export const cardResult = z
       })),
   )
   .max(50);
+
+export const profile = z
+  .strictObject({
+    name: safe(100).refine(Boolean),
+    phone: z
+      .string()
+      .trim()
+      .max(30)
+      .refine((s) => !s || !!phone(s))
+      .transform(phone),
+    email: z
+      .string()
+      .trim()
+      .max(254)
+      .refine((s) => !s || !!email(s))
+      .transform(email),
+    address: safe(240),
+    notes: safe(800),
+    preference: z.enum(["Ask first", "Phone", "Text", "Email"]),
+  })
+  .refine(
+    (v) =>
+      !!(v.phone || v.email) &&
+      (v.preference === "Ask first" ||
+        (v.preference === "Email" ? !!v.email : !!v.phone)),
+  );
+export type Profile = z.infer<typeof profile> & {
+  id: string;
+  revision: number;
+  updated_at: string;
+  updated_by: string;
+};
+export const customerRequest = z.discriminatedUnion("type", [
+  z
+    .strictObject({
+      type: z.literal("save"),
+      profile,
+      id: z.uuid().optional(),
+      revision: z.int().positive().optional(),
+      distinct: z.boolean(),
+    })
+    .refine((v) => !!v.id === !!v.revision),
+  z.strictObject({
+    type: z.literal("search"),
+    query: z.string().trim().max(254),
+  }),
+]);

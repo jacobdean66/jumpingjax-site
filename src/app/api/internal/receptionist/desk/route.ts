@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { privateJson } from "@/lib/security/request-guard";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { customerCards } from "@/lib/receptionist/desk/cards";
-import { bridge } from "@/lib/receptionist/desk/model";
+import { bridge, defaults } from "@/lib/receptionist/desk/model";
 
 export async function POST(req: Request) {
   const key = process.env.RECEPTIONIST_DESK_HMAC_KEY;
@@ -109,7 +109,11 @@ export async function POST(req: Request) {
       .in("action", v.capabilities.length ? v.capabilities : ["none"])
       .gt("created", new Date(Date.now() - 30000).toISOString())
       .throwOnError();
-    return privateJson({ ...s, commands });
+    return privateJson({
+      revision: s.revision,
+      settings: s.revision === 0 ? defaults : s.settings,
+      commands,
+    });
   } catch {
     return privateJson({ error: "Unavailable" }, 503);
   }

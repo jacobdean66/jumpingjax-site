@@ -8,6 +8,7 @@ export function createDesk({
   transfer,
   guidance,
   applySettings,
+  outcome,
   onRecognition,
   send = fetch,
   now = Date.now,
@@ -41,7 +42,13 @@ export function createDesk({
   const lookup = (scope) =>
     scope?.tenantId === "jumping-jax" ? sessions.get(scope.callId) : null;
   const publish = async (record, phase = "live") => {
+    const final = outcome?.(record.scope);
     const event = { ...record.event, seq: ++record.event.seq, phase };
+    if (final) {
+      event.summary = final.summary;
+      if (phase !== "live") event.phase = final.phase;
+    }
+    record.lastSent = now();
     try {
       const contact = JSON.stringify([event.phone, event.email]);
       const recall = record.checked !== contact && phase === "live";
@@ -64,15 +71,18 @@ export function createDesk({
     }
   };
   return {
+    hasCalls() {
+      return sessions.size > 0;
+    },
     async start(scope) {
       if (scope.tenantId !== "jumping-jax" || !scope.callId || lookup(scope))
         return;
       const phone = callingNumber(scope);
-      if (!phone) return;
+
       const event = {
         id: digest("session:" + scope.callId),
         seq: 0,
-        phone,
+        phone: phone || null,
         started: new Date(now()).toISOString(),
         channel: "phone",
         summary: "Incoming call",
@@ -163,12 +173,9 @@ export function createDesk({
           (a) => typeof handlers[a] === "function",
         );
         const r = await request({ type: "poll", capabilities, applied });
-        if (
-          applySettings &&
-          r.revision !== applied &&
-          (await applySettings(r.settings)) === true
-        )
+        if (applySettings && (await applySettings(r.settings)) === true)
           applied = r.revision;
+        else if (applySettings) applied = null;
         for (const cmd of r.commands) {
           if (claimed.has(cmd.id) || !capabilities.includes(cmd.action))
             continue;
@@ -188,7 +195,11 @@ export function createDesk({
           } catch {}
           await request({ type: "ack", id: cmd.id, result });
         }
-        await Promise.all([...sessions.values()].map((row) => publish(row)));
+        await Promise.all(
+          [...sessions.values()]
+            .filter((row) => now() - row.lastSent >= 20000)
+            .map((row) => publish(row)),
+        );
         return true;
       } catch {
         return false;

@@ -233,7 +233,7 @@
   .desk .stats > div {
     padding: 10px;
   }
-  .desk .columns > .panel:first-child {
+  .desk .conversation-list > .panel:first-child {
     max-height: 360px;
     overflow: auto;
   }
@@ -252,4 +252,17 @@
   .desk input {
     font-size: 16px;
   }
+}
+
+.desk select {
+  max-width: 100%;
+  margin: 6px 0;
+  display: block;
+}
+.desk .customer-editor {
+  width: 100%;
+  min-width: 0;
+}
+.desk .customer-editor select {
+  width: 100%;
 }

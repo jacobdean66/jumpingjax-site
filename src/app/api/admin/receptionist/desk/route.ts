@@ -1,7 +1,7 @@
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { edit, live, waiting } from "@/lib/receptionist/desk/model";
+import { edit, live, waiting, guidance } from "@/lib/receptionist/desk/model";
 import { dashboard, memory } from "@/lib/receptionist/desk/store";
 
 const denied = () => privateJson({ error: "Staff sign-in required." }, 403);
@@ -88,6 +88,8 @@ export async function POST(request: Request) {
       if (["teach", "guidance"].includes(v.action) && !v.detail)
         return privateJson({ error: "Add instructions first." }, 400);
       if (control) {
+        if (v.action === "guidance" && !Object.hasOwn(guidance, v.detail))
+          return privateJson({ error: "Choose a supported instruction." }, 400);
         const { data } = await db
           .from("receptionist_sessions")
           .select("*")

@@ -1,5 +1,7 @@
 "use client";
+import { modes, weekdays, guidance } from "@/lib/receptionist/desk/model";
 import Link from "next/link";
+import { ProfileEditor } from "../customers/Customers";
 import { useEffect, useState, useRef, useCallback } from "react";
 import {
   Headphones,
@@ -106,7 +108,7 @@ function Bookings({ items }: { items: Booking[] }) {
     </>
   );
 }
-function History({ memory: m }: { memory: Memory }) {
+export function History({ memory: m }: { memory: Memory }) {
   return (
     <>
       {m.conflict && (
@@ -205,7 +207,7 @@ export default function Desk({
       if (!document.hidden) void refresh();
     };
     run();
-    const timer = setInterval(run, 12000);
+    const timer = setInterval(run, 5000);
     document.addEventListener("visibilitychange", run);
     return () => {
       clearInterval(timer);
@@ -363,7 +365,7 @@ export default function Desk({
           {["Overview", "Live calls", "Conversations", "Follow-ups"].includes(
             tab,
           ) && (
-            <div className="columns">
+            <div className="columns conversation-list">
               <section className="panel">
                 <h2>{overview ? "At the front desk" : tab}</h2>
                 <label className="find">
@@ -533,6 +535,95 @@ export default function Desk({
                         </button>
                       </div>
                     </form>
+                    {owner && live(c, now) && (
+                      <article>
+                        <h3>Live guidance</h3>
+                        {!data.online ? (
+                          <p>Phone feed offline. Controls unavailable.</p>
+                        ) : (
+                          <>
+                            {data.capabilities.includes("guidance") && (
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  void save(
+                                    {
+                                      type: "action",
+                                      id: c.id,
+                                      action: "guidance",
+                                      detail: fields(e.currentTarget).detail,
+                                    },
+                                    "Instruction sent to the queue. Check its status below.",
+                                  );
+                                }}
+                              >
+                                <label>
+                                  Next response
+                                  <select name="detail">
+                                    {Object.entries(guidance).map(([k, t]) => (
+                                      <option key={k} value={k}>
+                                        {t}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <p>
+                                  The receptionist uses the selected prompt
+                                  once. Unused prompts expire after 30 seconds.
+                                </p>
+                                <button className="primary" disabled={busy}>
+                                  Guide next response
+                                </button>
+                              </form>
+                            )}
+                            {data.capabilities.includes("transfer") && (
+                              <details>
+                                <summary>Transfer to staff</summary>
+                                <button
+                                  disabled={busy}
+                                  onClick={() =>
+                                    void save(
+                                      {
+                                        type: "action",
+                                        id: c.id,
+                                        action: "transfer",
+                                        detail: "",
+                                      },
+                                      "Transfer requested. Check the connection with staff.",
+                                    )
+                                  }
+                                >
+                                  Request transfer now
+                                </button>
+                              </details>
+                            )}
+                            {!data.capabilities.length && (
+                              <p>
+                                No live controls reported by the phone service.
+                              </p>
+                            )}
+                          </>
+                        )}
+                        {data.actions
+                          .filter(
+                            (a) =>
+                              a.session_id === c.id &&
+                              ["guidance", "transfer"].includes(a.action),
+                          )
+                          .slice(0, 3)
+                          .map((a, i) => (
+                            <small key={i}>
+                              {date(a.created)} ·{" "}
+                              {a.action === "guidance" ? a.detail : "Transfer"}{" "}
+                              ·{" "}
+                              {a.result ||
+                                (now - Date.parse(a.created) > 30000
+                                  ? "Unconfirmed"
+                                  : "Waiting for phone service")}
+                            </small>
+                          ))}
+                      </article>
+                    )}
                     <details>
                       <summary>Review conversation</summary>
                       <form
@@ -551,12 +642,6 @@ export default function Desk({
                           {owner && (
                             <option value="teach">Propose correction</option>
                           )}
-                          {owner &&
-                            data.online &&
-                            live(c, now) &&
-                            data.capabilities.map((a) => (
-                              <option key={a}>{a}</option>
-                            ))}
                         </select>
                         <textarea
                           name="detail"
@@ -566,6 +651,7 @@ export default function Desk({
                       </form>
                     </details>
                     <h3>Customer memory</h3>
+                    <ProfileEditor seed={c} />
                     <p>
                       Verify identity before sharing history, payments or
                       addresses.
@@ -641,6 +727,12 @@ export default function Desk({
                   {tab === "New callback" ? "Create callback" : "Find records"}
                 </button>
               </form>
+              {tab === "Customer memory" && (
+                <div className="line">
+                  <Link href="/admin/customers">Customer directory ↗</Link>
+                  <ProfileEditor />
+                </div>
+              )}
               {history && <History memory={history} />}
             </section>
           )}
@@ -719,66 +811,139 @@ export default function Desk({
           )}
           {settings && tab === "Settings" && (
             <section className="panel">
-              <h2>Receptionist preferences</h2>
+              <h2>Automatic routing</h2>
               <p>
                 {data.online && data.applied === data.revision
-                  ? "Phone service acknowledged current settings."
-                  : "Preferences are drafts until the phone service acknowledges them. Saving does not switch call routing."}
+                  ? "Phone service acknowledged revision " + data.revision + "."
+                  : "Waiting for the phone service to acknowledge revision " +
+                    data.revision +
+                    "."}
+              </p>
+              <p>
+                Changes apply to new calls. Times use Eastern time. If the phone
+                service loses its settings for a minute, it switches to
+                enquiries only.
               </p>
               <form
                 key={data.revision}
                 onSubmit={(e) => {
                   e.preventDefault();
-                  const form = e.currentTarget,
-                    f = fields(form);
-                  void save({
-                    type: "settings",
-                    revision: data.revision,
-                    settings: {
-                      ...f,
-                      allow: new FormData(form).getAll("allow"),
+                  const f = new FormData(e.currentTarget);
+                  if (
+                    f.has("schedule") &&
+                    (!f.has("days") || f.get("open") === f.get("close"))
+                  ) {
+                    say("Choose at least one day and two different times.");
+                    return;
+                  }
+                  void save(
+                    {
+                      type: "settings",
+                      revision: data.revision,
+                      settings: {
+                        ...Object.fromEntries(f),
+                        days: f.getAll("days"),
+                        schedule: f.has("schedule"),
+                        onRequest: f.has("onRequest"),
+                        escalate: f.has("escalate"),
+                      },
                     },
-                  });
+                    "Routing saved. Check the phone acknowledgment above.",
+                  );
                 }}
               >
                 <label>
-                  Requested mode
+                  Default mode
                   <select name="mode" defaultValue={settings.mode}>
-                    {["Full service", "Enquiries only", "Human routing"].map(
-                      (t) => (
-                        <option key={t}>{t}</option>
-                      ),
-                    )}
+                    {modes.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
                   </select>
                 </label>
+                <p>
+                  Full service runs the existing booking workflow. Enquiries
+                  only answers public questions. Human routing requests a staff
+                  transfer immediately and flags an unsuccessful handoff for
+                  review.
+                </p>
                 <label>
-                  Business hours
-                  <input name="hours" defaultValue={settings.hours} />
+                  <input
+                    type="checkbox"
+                    name="schedule"
+                    defaultChecked={settings.schedule}
+                  />{" "}
+                  Use a weekly schedule
                 </label>
-                <label>
-                  Escalation & policy notes
-                  <textarea name="policy" defaultValue={settings.policy} />
-                </label>
-                {[
-                  "Bookings",
-                  "Payment links",
-                  "Rescheduling",
-                  "Cancellations",
-                  "Discounts",
-                  "Follow-ups",
-                ].map((t) => (
-                  <label key={t}>
+                <div className="line">
+                  {weekdays.map((d) => (
+                    <label key={d}>
+                      <input
+                        type="checkbox"
+                        value={d}
+                        name="days"
+                        defaultChecked={settings.days.includes(d)}
+                      />{" "}
+                      {d}
+                    </label>
+                  ))}
+                </div>
+                <div className="pair">
+                  <label>
+                    Start
                     <input
-                      type="checkbox"
-                      name="allow"
-                      value={t}
-                      defaultChecked={settings.allow.some((a) => a === t)}
-                    />{" "}
-                    {t}
+                      required
+                      name="open"
+                      type="time"
+                      defaultValue={settings.open}
+                    />
                   </label>
-                ))}
+                  <label>
+                    End
+                    <input
+                      required
+                      name="close"
+                      type="time"
+                      defaultValue={settings.close}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Outside scheduled hours
+                  <select name="afterHours" defaultValue={settings.afterHours}>
+                    {modes.map((m) => (
+                      <option key={m}>{m}</option>
+                    ))}
+                  </select>
+                </label>
+                <p>For overnight hours, select the day the shift starts.</p>
+                <label>
+                  <input
+                    type="checkbox"
+                    name="onRequest"
+                    defaultChecked={settings.onRequest}
+                  />{" "}
+                  Transfer direct requests for a staff member during staffed
+                  hours
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    name="escalate"
+                    defaultChecked={settings.escalate}
+                  />{" "}
+                  Transfer after two consecutive clarification attempts in full
+                  service during staffed hours
+                </label>
+                <label>
+                  Staff notes · internal only
+                  <textarea
+                    name="policy"
+                    maxLength={1200}
+                    defaultValue={settings.policy}
+                  />
+                </label>
                 <button className="primary" disabled={busy}>
-                  Save preferences
+                  Save routing
                 </button>
               </form>
             </section>

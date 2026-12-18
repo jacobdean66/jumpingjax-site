@@ -2,7 +2,7 @@ import "server-only";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { cardResult, type Memory } from "./model";
 
-// Optional service-role projection supplied by the shared profile feature.
+// Only expose fields allowed by the staff card projection.
 export async function customerCards(contact: {
   phone: string | null;
   email: string | null;
@@ -12,7 +12,6 @@ export async function customerCards(contact: {
     "receptionist_customer_cards",
     { p: contact.phone, e: contact.email },
   );
-  if (error?.code === "PGRST202") return [];
   if (error) throw Error("Customer card lookup unavailable");
   return cardResult.parse(data);
 }
