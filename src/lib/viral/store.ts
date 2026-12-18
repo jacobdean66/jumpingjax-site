@@ -202,13 +202,15 @@ export async function handle({ action, id, ...body }: Data) {
       throw Error(
         "Entry needs a post link from the selected platform and a caption or notes.",
       );
+    if (body.published && !(Date.parse(body.published) <= Date.now()))
+      throw Error("Entry needs a valid publication time in the past.");
     const item = {
       ...link,
       competitor,
       description,
       title: description.slice(0, 90),
       format: "Saved link",
-      published: null,
+      published: body.published ? new Date(body.published).toISOString() : null,
       metrics: {},
     };
     await add(

@@ -13,6 +13,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { profileLink } from "@/lib/viral/profiles";
+import Weekly from "./Weekly";
 import Tracker from "./Tracker";
 import type { Business } from "@/lib/viral/market";
 import s from "./Panel.module.css";
@@ -680,18 +681,10 @@ function CompetitorPosts({
             <a href={profile.url} target="_blank" rel="noopener noreferrer">
               Open profile ↗
             </a>
-            <button
-              onClick={() => run("search", { query: { competitor: account } })}
-            >
-              Scan now
-            </button>
           </div>
-          {scan && (
+          {scan && !unavailable && (
             <p role="status">
-              Last scan · {date(scan.created)} ·{" "}
-              {unavailable
-                ? "Automatic access unavailable. " + scan.message + " required."
-                : scan.message}
+              Last scan · {date(scan.created)} · {scan.message}
             </p>
           )}
           {profile.frame && (
@@ -724,6 +717,9 @@ function CompetitorPosts({
                     const values = form(ev);
                     run("saveCompetitorPost", {
                       ...values,
+                      published: values.published
+                        ? new Date(values.published).toISOString()
+                        : null,
                       competitor: account,
                     });
                   }}
@@ -736,6 +732,10 @@ function CompetitorPosts({
                       type="url"
                       placeholder={profile.url + "/…"}
                     />
+                  </label>
+                  <label>
+                    Publication date and time (your local time, optional)
+                    <input type="datetime-local" name="published" />
                   </label>
                   <label>
                     Caption or notes
@@ -1094,16 +1094,28 @@ export default function Panel({ sources }: Library) {
             </form>
           )}
           {tab === 1 && (
-            <div ref={feedAnchor} style={{ scrollMarginTop: "5rem" }}>
-              <CompetitorPosts
-                key={account}
+            <div
+              ref={feedAnchor}
+              className={s.stack}
+              style={{ scrollMarginTop: "5rem" }}
+            >
+              <Weekly
                 account={account}
                 pick={showAccount}
-                accounts={settings.competitors}
-                run={run}
-                sources={sources}
-                data={data}
+                version={data.versions[0].id + data.history.length}
               />
+              <details className={s.card} key={account} open={!!account}>
+                <summary>Profile previews & saved posts</summary>
+                <CompetitorPosts
+                  key={account}
+                  account={account}
+                  pick={showAccount}
+                  accounts={settings.competitors}
+                  run={run}
+                  sources={sources}
+                  data={data}
+                />
+              </details>
             </div>
           )}
           {tab === 1 && (
@@ -1112,7 +1124,7 @@ export default function Panel({ sources }: Library) {
               version={data.versions[0].id}
               accounts={settings.competitors}
               run={run}
-              signals={history.map((e) => e.item.competitor)}
+              viewWeek={showAccount}
             />
           )}
           {tab === 5 && (

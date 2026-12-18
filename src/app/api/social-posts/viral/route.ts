@@ -1,3 +1,4 @@
+import { weeklyActivity } from "@/lib/viral/weekly-reader";
 import { savedCharts } from "@/lib/viral/refresh";
 import { trendList } from "@/lib/viral/now";
 import { previewUrl } from "@/lib/viral/preview";
@@ -28,6 +29,8 @@ export async function POST(req: Request) {
     const raw = await req.text();
     if (raw.length > 32000) return reply({ error: "Shorten the input." }, 413);
     const body = JSON.parse(raw);
+    if (body.action === "weeklyActivity")
+      return reply(await weeklyActivity(body.refresh === true));
     if (body.action === "competitorFeed")
       return reply(
         await competitorFeed(

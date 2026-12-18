@@ -1,3 +1,4 @@
+import extras from "@/lib/viral/extra-profiles.json";
 import { useState } from "react";
 import { directory, type Business } from "@/lib/viral/market";
 import { ExternalLink, Star } from "lucide-react";
@@ -8,7 +9,7 @@ type Props = {
   accounts: string[];
   version: string;
   run: (action: string, fields: Record<string, unknown>) => void;
-  signals: (string | undefined)[];
+  viewWeek: (v: string) => void;
 };
 const fields = {
   name: "Business",
@@ -96,7 +97,7 @@ export default function Tracker({
   accounts,
   version,
   run,
-  signals,
+  viewWeek,
 }: Props) {
   const [search, setSearch] = useState("");
   const [radius, setRadius] = useState(100);
@@ -123,7 +124,7 @@ export default function Tracker({
     );
   const save = (business: Business) => run("business", { version, business });
   const update = (accounts: string[]) => run("accounts", { version, accounts });
-  const scan = (competitor: string) => run("search", { query: { competitor } });
+
   const editing = edit?.version === version ? edit.id : "";
   const clear = () => {
     setRadius(100);
@@ -223,8 +224,8 @@ export default function Tracker({
             <button>Save accounts</button>
           </form>
           {accounts.map((c) => (
-            <button key={c} onClick={() => scan(c)}>
-              Scan {c}
+            <button key={c} onClick={() => viewWeek(c)}>
+              Last 7 days · {c}
             </button>
           ))}
         </details>
@@ -243,7 +244,8 @@ export default function Tracker({
       <div className={s.cards}>
         {results.map((b) => {
           const daily = accounts.slice(0, 5).includes(b.social);
-          const hits = signals.filter((x) => x === b.social).length;
+          const source =
+            b.social || (extras as Record<string, string[]>)[b.id]?.[0];
           return editing === b.id ? (
             <Editor
               key={b.id}
@@ -297,10 +299,13 @@ export default function Tracker({
                   </a>
                 )}
               </div>
+              {!b.social && source && !b.hidden && (
+                <button onClick={() => viewWeek(source)}>Last 7 days</button>
+              )}
               {b.social && !b.hidden && (
                 <div className={s.pair}>
-                  <button onClick={() => scan(b.social)}>
-                    Scan now{hits ? " · " + hits + " saved" : ""}
+                  <button onClick={() => viewWeek(b.social)}>
+                    Last 7 days
                   </button>
                   <button
                     aria-pressed={daily}

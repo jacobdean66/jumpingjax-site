@@ -1,3 +1,4 @@
+import { weeklyActivity } from "./weekly-reader";
 import { trendList } from "./now";
 import type { Snapshot } from "./plays";
 import { read, rows, tenant, search, settings } from "./store";
@@ -41,8 +42,13 @@ async function connected() {
   );
 }
 export async function refreshSources() {
-  const [cards, feed] = await Promise.allSettled([charts(), connected()]);
+  const [cards, feed, activity] = await Promise.allSettled([
+    charts(),
+    connected(),
+    weeklyActivity(true),
+  ]);
   return {
+    activity: activity.status === "fulfilled",
     charts: cards.status === "fulfilled",
     research: feed.status === "fulfilled",
     unavailable:
