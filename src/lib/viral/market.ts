@@ -1,3 +1,4 @@
+import extras from "./extra-profiles.json";
 import seeds from "./market.json";
 
 export type Business = (typeof seeds)[number] & {
@@ -72,4 +73,16 @@ export function updateDirectory(changes: Business[] = [], input: Business) {
       updated: new Date().toISOString(),
     },
   ];
+}
+
+export function businessProfiles(changes: Business[] = []) {
+  return directory(changes)
+    .filter((b) => !b.hidden)
+    .map((b) => {
+      const other = (extras as Record<string, string[]>)[b.id] || [];
+      const primary = b.social;
+      const urls = [...new Set([primary, ...other].filter(Boolean))];
+      return { name: b.name, urls };
+    })
+    .filter((b) => b.urls.length);
 }

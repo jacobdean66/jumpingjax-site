@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { directory, updateDirectory } from "./market.ts";
+import { businessProfiles, directory, updateDirectory } from "./market.ts";
 import { identify } from "./sources.ts";
 test("Greenwood directory is unique, in radius and links to public sources", () => {
   const rows = directory();
@@ -26,4 +26,13 @@ test("edits and restores retain notes without mutating defaults", () => {
     { social: "https://example.com/fake" },
   ])
     assert.throws(() => updateDirectory([], { ...b, ...value }));
+});
+
+test("post browsing includes unscheduled, alternate and newly added profiles", () => {
+  const profiles = businessProfiles();
+  assert.ok(profiles.length > 5);
+  assert.ok(profiles.some(profile => profile.urls.length > 1));
+  const b = { ...directory()[0], id: "fixture", name: "Test", social: "https://instagram.com/example" };
+  assert.ok(businessProfiles([b]).some(row => row.urls.includes(b.social)));
+  assert.ok(!businessProfiles([{ ...b, hidden: true }]).some(row => row.urls.includes(b.social)));
 });

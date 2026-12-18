@@ -266,3 +266,27 @@
   border-radius: 0.8rem;
   background: #09192e;
 }
+.root [data-picked="true"] {
+  outline: 2px solid var(--mint);
+  outline-offset: 2px;
+}
+.selection {
+  position: sticky;
+  top: 0.5rem;
+  z-index: 3;
+  padding: 0.55rem;
+  background: #0c2d39;
+  border: 1px solid var(--mint);
+  border-radius: 0.9rem;
+  box-shadow: 0 6px 18px #02061770;
+}
+.selection small:first-child {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 0.3rem;
+}
+.root .selection button {
+  padding-inline: 0.5rem;
+}
