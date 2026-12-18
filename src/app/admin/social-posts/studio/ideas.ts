@@ -67,10 +67,32 @@ export function options(
   features: string,
 ) {
   const key = brief.toLowerCase();
-  return [0, 1, 2].map((i) => {
-    const v = n * 3 + i;
+  return [0, 1, 2, 3, 4].map((i) => {
+    const v = n * 5 + i;
     const idea: Idea = suggest(p, goal, w, v, h, recent, adult);
     const main = idea.beats[1];
+    if (n > 0 || i > 2) {
+      const hooks = [
+        "Guess the last move.",
+        "Who saw that coming?",
+        "A Saturday in five seconds.",
+        "Look along the sidelines.",
+        "Can you spot the surprise?",
+        "Let’s rewind the weekend.",
+        "What would you do next?",
+        "A little Greenwood magic.",
+        "Look twice.",
+        "Listen for the cheer.",
+        "Somebody call the replay booth.",
+        "What color is joy?",
+        "Picture your crew here.",
+        "What happens on the next beat?",
+        "Keep an eye on the corner.",
+      ];
+      idea.hook = hooks[v % hooks.length];
+      idea.beats[0].text = idea.hook;
+      idea.voice = idea.hook + " " + idea.cta;
+    }
     if (/no people|nobody/.test(key))
       idea.beats.forEach((b) => (b.cast = "Nobody"));
     if (/adult|dad|mom|parent/.test(key) && main.cast !== "Nobody") {
@@ -104,7 +126,7 @@ export function options(
                 "Dad celebrates like he won the championship.",
               ]
             : null;
-    if (special && i === 0) {
+    if (special && i === 0 && !n) {
       idea.hook = special[0];
       idea.beats[0].text = special[0];
       main.action = special[1];

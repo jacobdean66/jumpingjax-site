@@ -1,4 +1,5 @@
 "use client";
+import Ideas from "../../marketing/Ideas";
 import {SaveMedia} from "../../marketing/SaveMedia";
 import Music from "../Music";
 import { flushSync } from "react-dom";
@@ -643,6 +644,7 @@ export default function Director({
                   onChange={(e) => patch({ setting: e.target.value })}
                 />
               </label>
+              <Ideas context={{journey:true,theme:story.destination}} kind="Setting" max={180} value={r.setting} change={setting=>patch({setting})}/>
               <label className="block">
                 What happens on screen?
                 <textarea
@@ -654,6 +656,7 @@ export default function Director({
                   onChange={(e) => patch({ action: e.target.value })}
                 />
               </label>
+              <Ideas context={{journey:true,theme:story.destination}} kind="Action" max={260} value={r.action} change={action=>patch({action})}/>
               <div className="grid grid-cols-2 gap-3">
                 <label>
                   Camera
@@ -685,7 +688,7 @@ export default function Director({
                 </label>
               </div>
               {last && (
-                <label className="block font-bold">
+                <><label className="block font-bold">
                   How should it end?
                   <textarea
                     rows={2}
@@ -698,7 +701,7 @@ export default function Director({
                       setClip(null);
                     }}
                   />
-                </label>
+                </label><Ideas kind="Reaction" label="Final action" max={240} value={ending} context={{journey:true,theme:story.destination}} change={v=>{setEnding(v);setClip(null)}}/></>
               )}
               <div className="flex flex-wrap gap-2">
                 <button
@@ -946,6 +949,7 @@ export default function Director({
               onChange={(e) => setTitle(e.target.value)}
             />
           </label>
+              <Ideas context={{journey:true,theme:story.destination}} kind="Title" label="Opening title" max={60} change={setTitle}/>
           <label className="block">
             Final words on screen
             <input
@@ -955,6 +959,7 @@ export default function Director({
               onChange={(e) => setEndText(e.target.value)}
             />
           </label>
+              <Ideas context={{journey:true,theme:story.destination}} kind="Ending" label="Final words" max={60} change={setEndText}/>
           <Music
             file={music}
             loading={loadingMusic}

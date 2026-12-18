@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import Ideas from "../marketing/Ideas";
+import type { Kind } from "@/lib/social-posts/idea-deck";
+import { useId, useEffect, useRef, useState } from "react";
 import { Download, Mic, Pause, Play, Square } from "lucide-react";
 import { download, type Shot, type Mark, type Point } from "./project";
 import { ctx, draw, mark, plate, type Plate, W, H } from "./art";
@@ -45,6 +47,27 @@ export function Field({
   multi?: boolean;
   placeholder?: string;
 }) {
+  const id = useId();
+  const kind: Kind | undefined =
+    (
+      {
+        "Other prop": "Prop",
+        "Describe the ad": "Direction",
+        "Direct the action": "Action",
+        "Reaction or payoff": "Reaction",
+        "Ad theme": "Theme",
+        "Setting & atmosphere": "Setting",
+        "Inflatable motion & details": "Motion",
+        "Social caption": "Caption",
+        "Narration script": "Narration",
+        "Opening hook": "Hook",
+        "Action text": "Hook",
+        "Call to action": "Ending",
+        "Location & event details": "Setting",
+        Action: "Action",
+        Reaction: "Reaction",
+      } as Record<string, Kind>
+    )[label] || (/^Scene .* text$/.test(label) ? "Hook" : undefined);
   const props = {
     value,
     maxLength: max,
@@ -52,6 +75,26 @@ export function Field({
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       change(e.target.value),
   };
+  if (kind)
+    return (
+      <div>
+        <div className="jjx-field">
+          <label htmlFor={id}>{label}</label>
+          <Ideas
+            kind={kind}
+            label={label}
+            value={value}
+            change={change}
+            max={max}
+          />
+        </div>
+        {multi ? (
+          <textarea id={id} rows={2} {...props} />
+        ) : (
+          <input id={id} {...props} />
+        )}
+      </div>
+    );
   return (
     <label>
       {label}

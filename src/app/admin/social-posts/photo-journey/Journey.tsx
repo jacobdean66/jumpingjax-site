@@ -1,4 +1,5 @@
 "use client";
+import Ideas from "../marketing/Ideas";
 import {SaveMedia} from "../marketing/SaveMedia";
 import { flushSync } from "react-dom";
 import Music from "./Music";
@@ -439,6 +440,7 @@ export default function Journey({
               }}
             />
           </label>
+          <Ideas kind="Title" label="Opening title" max={60} context={{journey:true}} change={v=>{reset();setTitle(v)}}/>
           <label className="block">
             Seconds per transition
             <select

@@ -1,4 +1,5 @@
 "use client";
+import Ideas,{IdeaContext} from "../marketing/Ideas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EventControls, type SavedClip } from "./EventControls";
 import { startEvent, readyShot, eventReferences } from "./event";
@@ -939,7 +940,7 @@ export default function Studio({
   const blob = s.clip || s.still;
   if (!ready) return <p>Opening Creative Studio…</p>;
   return (
-    <main className="jjxStudio">
+    <IdeaContext.Provider value={{product:p.title,category:p.category,theme:events?s.event?.weather:(tab==="Direct"?d.idea.theme:worlds[d.world]?.[0]),venue:events?s.event?.venue:undefined,image:d.format==="Photo",seconds:s.seconds,empty:s.cast==="Nobody"||d.goal==="No people"}}><main className="jjxStudio">
       <header>
         <Link aria-label="Social Posts" href="/admin/social-posts">
           <ArrowLeft />
@@ -1406,6 +1407,7 @@ export default function Studio({
                       }}
                     />
                   </div>
+                  <Ideas kind="World" button="Explore 5 themes" label="Theme" change={v=>{patch({world:worlds.findIndex(w=>w[0]===v)},false);show([])}}/>
                   <Select
                     label="Theme"
                     value={worlds[d.world]?.[0] || "Choose for me"}
@@ -1460,6 +1462,9 @@ export default function Studio({
                   {!d.approved && (
                     <small>Approve rights in Photo for AI tools.</small>
                   )}
+                  {suggestions.length===5&&<details><summary>See all {suggestions.length} ideas</summary>
+                   {suggestions.map((opt,j)=><button type="button" key={j} aria-pressed={ideaAt===j} onClick={()=>select(j)}>{j+1}. {opt.hook} · {opt.beats[1].action}</button>)}
+                   <button type="button" onClick={()=>recommend(d.variant+1)}>Refresh 5 · free</button></details>}
                   {activeIdea && (
                     <article>
                       <div className="line">
@@ -2354,6 +2359,6 @@ export default function Studio({
           </div>
         </section>
       </div>
-    </main>
+    </main></IdeaContext.Provider>
   );
 }

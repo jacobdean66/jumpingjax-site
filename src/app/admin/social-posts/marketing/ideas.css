@@ -1,0 +1,173 @@
+body .social-posts-theme button.jjx-five,
+body .jjxStudio button.jjx-five,
+body button.jjx-five {
+  color: #76efdd;
+  background: #10383f;
+  border: 1px solid #2c7977;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+  min-height: 44px;
+  width: auto;
+  padding: 6px 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.jjx-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.jjx-field > label {
+  grid-column: 1/-1;
+}
+.jjx-field > label:first-child {
+  grid-column: auto;
+}
+.jjx-ideas[open] {
+  margin: auto;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(560px, 96vw);
+  max-height: 92dvh;
+  background: #091828;
+  color: #f5fbff;
+  border: 1px solid #416282;
+  border-radius: 20px;
+  font: 15px/1.42 system-ui;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.jjx-ideas::backdrop {
+  background: #010810ca;
+}
+.jjx-ideas :is(header, section, article > div, footer > div) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.jjx-ideas header {
+  font-size: 18px;
+}
+.jjx-ideas :is(button, p, article, section, header, footer) {
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.jjx-ideas button {
+  min-height: 44px;
+  padding: 8px 11px;
+  background: #172e49;
+  color: #fff;
+  border: 1px solid #415d7a;
+  border-radius: 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.jjx-ideas button:focus-visible,
+body button.jjx-five:focus-visible {
+  outline: 3px solid #ffdc72;
+  outline-offset: -3px;
+}
+.jjx-ideas :is(section button, header button, footer button) {
+  flex-shrink: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.jjx-ideas :is(section button, footer button:last-child) {
+  background: #5de3d0;
+  color: #061a2b;
+}
+.jjx-ideas .jjx-options {
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: 10px;
+  min-height: 90px;
+}
+.jjx-ideas article > button {
+  width: 100%;
+  text-align: left;
+  padding: 13px;
+}
+.jjx-ideas :is(p, section span, article span) {
+  display: block;
+  font-size: 14px;
+  color: #c5d7e9;
+}
+.jjx-ideas article span {
+  margin-top: 5px;
+}
+.jjx-ideas article > div button {
+  font-size: 13px;
+  flex: 1;
+  margin-top: 3px;
+}
+.jjx-ideas button[aria-pressed="true"] {
+  background: #104245;
+  border-color: #59e1ce;
+  color: #8effeb;
+}
+.jjx-ideas footer p {
+  max-height: 13dvh;
+  overflow: auto;
+  margin-bottom: 8px;
+}
+.jjx-ideas button:disabled {
+  opacity: 0.5;
+}
+.jjx-ideas footer > div {
+  flex-wrap: wrap;
+}
+
+.jjx-five .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.social-posts-theme .marketing .double:has(#jjx-title) {
+  align-items: end;
+}
+
+.jjx-ideas section span {
+  max-height: 4.3em;
+  overflow: auto;
+}
+.jjx-ideas header strong {
+  font-size: 16px;
+}
+body .social-posts-theme .marketing button.jjx-five {
+  color: #76efdd;
+  background: #10383f;
+  border: 1px solid #2c7977;
+  font-size: 13px;
+  font-weight: 700;
+  min-height: 44px;
+}
+@media (max-width: 370px) {
+  body .social-posts-theme .marketing .double button.jjx-five {
+    padding: 4px 5px;
+    font-size: 12px;
+  }
+  .jjx-ideas footer button {
+    font-size: 13px;
+    padding: 6px;
+  }
+  .jjx-ideas[open] {
+    padding: 10px;
+    gap: 6px;
+  }
+}

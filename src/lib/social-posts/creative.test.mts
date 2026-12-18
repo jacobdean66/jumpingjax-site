@@ -57,7 +57,7 @@ test("distinct directions retain the selected product and theme", () => {
   for (const [w, world] of worlds.entries()) {
     for (const goal of goals) {
       const ideas = options(p, goal, w, 0, [], [], false, "", "");
-      assert.equal(new Set(ideas.map((i) => i.hook)).size, 3);
+      assert.equal(new Set(ideas.map((i) => i.hook)).size, 5);
       for (const idea of ideas) {
         assert.equal(idea.theme, world[0]);
         if (goal === "No people")

@@ -263,6 +263,12 @@ export const worlds = [
     "country",
     "Bell",
   ],
+  ["The junior broadcast booth","Who gave the kids the microphone?","Frame a tiny sideline press table with a toy microphone.","The youngest commentator gives a solemn nod.","pop","Whistle"],
+  ["The missing giggle","Greenwood, we have a mystery.","Use a circular foreground blur like a detective lens.","The detective tries to stay serious and starts laughing.","lofi","Bell"],
+  ["The family time capsule","Same grin, next generation.","Warm home movie texture and a candid off-center composition.","Match the opening pose with a new generation.","country","Whoosh"],
+  ["Pocket-sized Saturday","Can Saturday fit in your hand?","Use forced perspective through a paper viewfinder in front of the real attraction.","Pull the paper away to reveal the full setup.","ambient","Bell"],
+  ["The silent movie","Who paused the parents?","Shoot a silent comedy with exaggerated sideline expressions.","Everyone freezes except one hand finishing a wave.","cinematic","Clap"],
+  ["Party field guide","A rare sighting in Greenwood.","Film from behind a soft foreground leaf like a nature documentary.","A dancing parent spots the camera and stands perfectly still.","lofi","Whistle"],
 ];
 const standard = [
   "Wave to the next player from outside the play lane",

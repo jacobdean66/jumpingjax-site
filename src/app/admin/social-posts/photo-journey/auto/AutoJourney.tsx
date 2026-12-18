@@ -1,4 +1,5 @@
 "use client";
+import Ideas from "../../marketing/Ideas";
 import {
   useOnRestore,
   useDraftCheckpoint,
@@ -638,6 +639,7 @@ function Editor() {
                     onChange={(e) => setDestination(e.target.value)}
                   />
                 </label>
+                <Ideas kind="Destination" label={"Final "+kind} context={{journey:true,destination:kind}} change={setDestination} max={240}/>
                 {["Movie", "Game", "TV show", "Animation"].includes(kind) && (
                   <p className="text-sm text-teal-200">
                     Use a title or style as inspiration for an original scene.

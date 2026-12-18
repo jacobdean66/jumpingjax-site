@@ -1,4 +1,6 @@
 "use client";
+import Ideas, { IdeaContext, advance } from "./Ideas";
+import { five } from "@/lib/social-posts/idea-deck";
 import BrowserHistory from "./BrowserHistory";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
@@ -181,6 +183,7 @@ export default function Marketing({ initial }: { initial: string }) {
     [panel, open] = useState("");
   const [campaign, choose] = useState("birthday-parties"),
     [title, name] = useState("Jumping Jax party"),
+    [theme, setTheme] = useState(""),
     [prompt, write] = useState(""),
     [caption, copy] = useState(""),
     [sources, photos] = useState<string[]>([]),
@@ -316,6 +319,7 @@ export default function Marketing({ initial }: { initial: string }) {
     seek(100);
   }
   function idea(b: (typeof briefs)[number]) {
+    setTheme("");
     name(b.name);
     write(b.text);
     choose(b.campaign);
@@ -337,11 +341,16 @@ export default function Marketing({ initial }: { initial: string }) {
     photos(picture ? [picture.id] : []);
     go("Create", "quick");
   }
+  function loadCopy(text: string) {
+    const match = /^Creative theme — ([^\n]{1,150})\n/.exec(text);
+    setTheme(match?.[1] || "");
+    write(text.slice(match?.[0].length || 0, 1600));
+  }
   function editAd(x?: Item, photo = false) {
     still(photo);
     photos(x?.kind === "image" && x.url ? [x.id] : []);
-    write(x?.prompt || "");
-    name(x?.title || "Jumping Jax party");
+    loadCopy(x?.prompt || "");
+    name(x?.title.slice(0, 160) || "Jumping Jax party");
     choose(
       x?.campaign && campaigns.some((c) => c.id === x.campaign)
         ? x.campaign
@@ -350,8 +359,8 @@ export default function Marketing({ initial }: { initial: string }) {
     go("Create", "quick");
   }
   function makeDraft(x: Item) {
-    name(x.title);
-    write((x.prompt || x.title).slice(0, 1600));
+    name(x.title.slice(0, 160));
+    loadCopy(x.prompt || x.title);
     copy(
       "Plan your next Jumping Jax event in Greenwood, SC. Check your date at jumpingjaxllc.com.",
     );
@@ -362,43 +371,137 @@ export default function Marketing({ initial }: { initial: string }) {
     );
     go("Library", "draft");
   }
-  const details = { title, prompt, campaign };
+  const refPhoto =
+    panel === "draft" ? item : images.find((x) => x.id === sources[0]);
+  const context = {
+    campaign,
+    theme,
+    seconds: profile.duration,
+    image: panel === "draft" ? item?.kind === "image" : image,
+    product: refPhoto?.origin === "Catalog" ? refPhoto.title : undefined,
+    category:
+      refPhoto?.id === "room"
+        ? "facility"
+        : String(refPhoto?.metadata?.category || ""),
+  };
+  const styled = theme.trim() ? "Creative theme — " + theme.trim() + "\n" : "";
+  const details = { title, prompt: styled + prompt, campaign };
+  const maxPrompt = 1600 - styled.length;
+  const valid =
+    title.trim() &&
+    title.length <= 160 &&
+    prompt.trim() &&
+    prompt.length <= maxPrompt;
+  function freshScene(row: ReturnType<typeof five>[number]) {
+    if (
+      prompt.trim() &&
+      !confirm("Replace your current title and direction with this scene?")
+    )
+      return;
+    name(row.title);
+    write(row.direction);
+  }
+  function surprise() {
+    const b = current;
+    const scene = five(
+      "Scene",
+      {
+        campaign: b.campaign,
+        category: b.campaign === "birthday-parties" ? "facility" : undefined,
+      },
+      advance("Scene"),
+    )[0];
+    idea({ ...b, name: scene.title, text: scene.direction });
+  }
   const campaignSelect = (
-    <label>
-      Campaign
-      <select value={campaign} onChange={(e) => choose(e.target.value)}>
+    <div>
+      <div className="line">
+        <label htmlFor="jjx-campaign">Campaign</label>
+        <Ideas kind="Campaign" change={choose} />
+      </div>
+      <select
+        id="jjx-campaign"
+        value={campaign}
+        onChange={(e) => choose(e.target.value)}
+      >
         {campaigns.map((x) => (
           <option key={x.id} value={x.id}>
             {x.label}
           </option>
         ))}
       </select>
-    </label>
+    </div>
   );
   const fields = (
-    <>
+    <IdeaContext.Provider value={context}>
       <div className="double">
-        <label>
-          Title
+        <div>
+          <div className="line">
+            <label htmlFor="jjx-title">Title</label>
+            <Ideas kind="Title" value={title} change={name} max={160} />
+          </div>
           <input
+            id="jjx-title"
             maxLength={160}
             value={title}
             onChange={(e) => name(e.target.value)}
           />
-        </label>
+        </div>
         {campaignSelect}
       </div>
-      <label>
-        Direction
+      {["last-minute-availability", "customer-testimonials"].includes(
+        campaign,
+      ) && (
+        <small>
+          These ads require verified details before rendering. Save an idea
+          while you check your source.
+        </small>
+      )}
+      <div>
+        <div className="line">
+          <label htmlFor="jjx-theme">Creative theme</label>
+          <Ideas
+            kind="Theme"
+            button="5 themes"
+            value={theme}
+            change={setTheme}
+            max={150}
+          />
+        </div>
+        <input
+          id="jjx-theme"
+          maxLength={150}
+          value={theme}
+          placeholder="Mix themes or type your own"
+          onChange={(e) => setTheme(e.target.value)}
+        />
+      </div>
+      <div>
+        <div className="line">
+          <label htmlFor="jjx-direction">Direction</label>
+          <Ideas
+            kind="Direction"
+            value={prompt}
+            max={maxPrompt}
+            change={write}
+          />
+        </div>
         <textarea
+          id="jjx-direction"
           rows={3}
-          maxLength={1600}
+          maxLength={maxPrompt}
           value={prompt}
           onChange={(e) => write(e.target.value)}
           placeholder="What should happen in the ad?"
         />
-      </label>
-    </>
+        {prompt.length > maxPrompt && (
+          <small role="alert">
+            Shorten the direction by {prompt.length - maxPrompt} characters to
+            fit the theme.
+          </small>
+        )}
+      </div>
+    </IdeaContext.Provider>
   );
   function upload(f: File) {
     if (
@@ -610,9 +713,7 @@ export default function Marketing({ initial }: { initial: string }) {
                     <button
                       key={label}
                       onClick={() =>
-                        path === "image"
-                          ? editAd(undefined, true)
-                          : idea(current)
+                        path === "image" ? editAd(undefined, true) : surprise()
                       }
                     >
                       {body}
@@ -630,6 +731,21 @@ export default function Marketing({ initial }: { initial: string }) {
                   Another idea
                 </button>
               </div>
+              <Ideas
+                kind="Scene"
+                label="Jumping Jax"
+                button="Explore 5 new scenes"
+                context={{
+                  campaign: current.campaign,
+                  category:
+                    current.campaign === "birthday-parties"
+                      ? "facility"
+                      : undefined,
+                }}
+                scene={(row) =>
+                  idea({ ...current, name: row.title, text: row.direction })
+                }
+              />
               <button className="row" onClick={() => idea(current)}>
                 <span>
                   {current.name}
@@ -698,6 +814,12 @@ export default function Marketing({ initial }: { initial: string }) {
                   </label>
                 )}
               </div>
+              <Ideas
+                kind="Scene"
+                button="5 complete scenes"
+                context={context}
+                scene={freshScene}
+              />
               {fields}
               {!image && (
                 <div className="double">
@@ -745,7 +867,7 @@ export default function Marketing({ initial }: { initial: string }) {
               </small>
               <div className="double">
                 <button
-                  disabled={!title.trim() || !prompt.trim()}
+                  disabled={!valid}
                   onClick={() =>
                     run("Saving", async () => {
                       await api({ op: "concept", ...details });
@@ -758,7 +880,7 @@ export default function Marketing({ initial }: { initial: string }) {
                 </button>
                 <button
                   className="primary"
-                  disabled={!title.trim() || !prompt.trim() || !sources.length}
+                  disabled={!valid || !sources.length}
                   onClick={submit}
                 >
                   Render · ~{currency(profile.estimate)}
@@ -766,7 +888,7 @@ export default function Marketing({ initial }: { initial: string }) {
               </div>
               <details>
                 <summary>Full direction &amp; rights</summary>
-                <p>{shotPrompt(prompt, mode)}</p>
+                <p>{shotPrompt(details.prompt, mode)}</p>
                 <small>
                   Use clean photos you have permission to share. Review
                   equipment, faces and safety before making a draft.
@@ -1085,22 +1207,32 @@ export default function Marketing({ initial }: { initial: string }) {
           {panel === "draft" && item && (
             <>
               {fields}
-              <label>
-                Caption
+              <div className="line">
+                <label htmlFor="jjx-caption">Caption</label>
+                <Ideas
+                  kind="Caption"
+                  context={context}
+                  max={2000}
+                  value={caption}
+                  change={copy}
+                />
+              </div>
+              <div>
                 <textarea
+                  id="jjx-caption"
                   rows={4}
                   maxLength={2000}
                   value={caption}
                   onChange={(e) => copy(e.target.value)}
                 />
-              </label>
+              </div>
               <p>
                 This creates a public media URL and an unpublished draft. Check
                 permissions, safety, and equipment accuracy first.
               </p>
               <button
                 className="primary"
-                disabled={!caption.trim() || !title.trim() || !prompt.trim()}
+                disabled={!caption.trim() || !valid}
                 onClick={() => {
                   if (
                     confirm(
@@ -1131,6 +1263,18 @@ export default function Marketing({ initial }: { initial: string }) {
               </div>
               {campaignSelect}
               <p>{campaigns.find((c) => c.id === campaign)?.description}</p>
+              <Ideas
+                kind="Scene"
+                button="5 campaign scenes"
+                context={{
+                  campaign,
+                  category:
+                    campaign === "birthday-parties" ? "facility" : undefined,
+                }}
+                scene={(row) =>
+                  idea({ campaign, name: row.title, text: row.direction })
+                }
+              />
               <div className="double">
                 <button
                   className="primary"
