@@ -78,24 +78,24 @@ export function AdminNavigation({ role, variant = "standard" }: { role: AdminRol
     event.currentTarget.querySelectorAll("details[open]").forEach(menu => menu.removeAttribute("open"));
     menu?.querySelector<HTMLElement>("summary")?.focus();
   }}>
-    <div className="hidden sm:block">
+    {variant !== "home" && <div className="hidden sm:block">
     <AdminPageSearch entries={searchEntries} />
     <nav aria-label="Front desk navigation" className="flex flex-wrap gap-2">
       {primary.map(renderLink)}
     </nav>
     {otherTools()}
-    </div>
-    <nav aria-label="Mobile admin navigation" className="admin-nav-mobile-row flex flex-wrap items-start gap-2 sm:hidden">
-      {primary.filter(item => item.id === "home" || item.id === "agents").map(renderLink)}
+    </div>}
+    <nav aria-label={variant === "home" ? "Admin menu" : "Mobile admin navigation"} className={`admin-nav-mobile-row flex flex-wrap items-start gap-2 ${variant === "home" ? "" : "sm:hidden"}`}>
+      {variant !== "home" && primary.filter(item => item.id === "home" || item.id === "agents").map(renderLink)}
       <details className="admin-nav-mobile-menu">
         <summary className={`${linkClass(false)} cursor-pointer list-none`}>Menu ▾</summary>
         <div style={variant === "home" ? { background: "var(--ah-panel)" } : undefined} className={`${surface} admin-nav-mobile-panel`}>
           <AdminPageSearch entries={searchEntries} />
-          <nav aria-label="Front desk tasks" className="grid gap-2">{primary.filter(item => item.id !== "home" && item.id !== "agents").map(renderLink)}</nav>
+          <nav aria-label="Front desk tasks" className="grid gap-2">{primary.filter(item => item.id !== "home" && (variant === "home" || item.id !== "agents")).map(renderLink)}</nav>
           {otherTools(true)}
         </div>
       </details>
     </nav>
-    {role === "owner" ? <PermanentAgentSummary variant={variant === "social" ? "standard" : variant} /> : null}
+    {variant !== "home" && role === "owner" ? <PermanentAgentSummary variant={variant === "social" ? "standard" : variant} /> : null}
   </div>;
 }
