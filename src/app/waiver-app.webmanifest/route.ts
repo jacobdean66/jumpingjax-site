@@ -2,13 +2,15 @@ import type { MetadataRoute } from "next";
 import { NextResponse } from "next/server";
 
 const manifest: MetadataRoute.Manifest = {
+  // Keep the installed identity for dashboards added under the previous manifest.
   id: "/admin/check-in",
   name: "Jumping Jax Waivers",
   short_name: "Jax Waivers",
   description:
     "Jumping Jax waiver search, Open Play check-in, attendance, and reporting.",
-  start_url: "/admin/check-in",
-  scope: "/admin/",
+  start_url: "/admin",
+  launch_handler: { client_mode: "navigate-existing" },
+  scope: "/",
   display: "standalone",
   background_color: "#f8fafc",
   theme_color: "#047857",
