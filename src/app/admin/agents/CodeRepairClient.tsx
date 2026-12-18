@@ -11,6 +11,7 @@ export function CodeRepairClient({ draft }: { draft?: z.infer<typeof codeRepairD
   const [pagePath, setPagePath] = useState(draft?.pagePath ?? "/");
   const [expectedText, setExpectedText] = useState(draft?.expectedText ?? "");
   const [configured, setConfigured] = useState(false);
+  const [lastSeen, seen] = useState<string|null>(null);
   const [connected, setConnected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -19,7 +20,7 @@ export function CodeRepairClient({ draft }: { draft?: z.infer<typeof codeRepairD
     const response = await fetch("/api/admin/agents/code-repairs", { cache: "no-store" });
     const body = await response.json();
     if (!response.ok) throw new Error(body.error || "Code repair queue is unavailable.");
-    setRepairs(body.repairs); setConfigured(body.worker.configured); setConnected(body.worker.connected);
+    setRepairs(body.repairs); setConfigured(body.worker.configured); setConnected(body.worker.connected); seen(body.worker.lastSeenAt??null);
   }
   useEffect(() => {
     let active = true;
@@ -54,6 +55,11 @@ export function CodeRepairClient({ draft }: { draft?: z.infer<typeof codeRepairD
     <h2 className="text-2xl font-black">Website code repairs</h2>
     <p className="mt-2 max-w-3xl text-base leading-7 text-slate-600">Describe a website change or a problem with a dashboard, API or print page. The agent prepares and tests a fix for you to review before it goes live.</p>
     <p role="status" className={`mt-3 text-sm font-bold ${connected ? "text-emerald-800" : "text-amber-800"}`}>{connected ? "Worker checked in recently · GitHub scheduling can delay queued runs" : configured ? "Worker has not checked in recently · requests will wait in the queue" : "Worker activation required · repairs cannot start yet"}</p>
+    {configured && !connected && <div className="mt-2 text-sm text-slate-700">
+      {lastSeen && <p>Last queue check · {new Date(lastSeen).toLocaleString()}</p>}
+      <p>For a waiting request, open GitHub Actions and choose Run workflow on main. Leave the connection-only option off to process the queue.</p>
+      <a className="inline-flex min-h-11 items-center font-bold underline" target="_blank" rel="noopener noreferrer" href="https://github.com/jacobdean66/jumpingjax-site/actions/workflows/permanent-agent-repair.yml">Open repair worker ↗</a>
+    </div>}
     <form onSubmit={submit} className="mt-5 grid gap-4">
       <label className="text-sm font-bold">What needs fixing?<textarea required minLength={3} maxLength={800} rows={3} value={description} onChange={event => setDescription(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-3" placeholder="Describe what happens and what should happen instead." /></label>
       <label className="text-sm font-bold">Page to change<input required value={pagePath} onChange={event => setPagePath(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 p-3" placeholder="/rentals" /></label>

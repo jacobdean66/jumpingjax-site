@@ -1,5 +1,13 @@
 name: Permanent Agent code repairs
 on:
+  # Confirm connectivity on worker changes without taking work from the queue.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/permanent-agent-repair.yml'
+      - 'scripts/code-repairs/**'
+      - 'src/app/admin/agents/CodeRepairClient.tsx'
+      - 'src/app/api/agents/code-repair-worker/**'
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
@@ -42,7 +50,7 @@ jobs:
         id: claim
         env:
           CODE_REPAIR_RUNNER_TOKEN: ${{ secrets.CODE_REPAIR_RUNNER_TOKEN }}
-          CONNECTION_CHECK_ONLY: ${{ inputs.connection_check_only }}
+          CONNECTION_CHECK_ONLY: ${{ github.event_name == 'push' || inputs.connection_check_only == true }}
         run: |
           if [ "$CONNECTION_CHECK_ONLY" = "true" ]; then
             node "$RUNNER_TEMP/trusted-code-repairs/worker.mjs" connection
