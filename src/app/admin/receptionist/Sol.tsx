@@ -1,6 +1,12 @@
 "use client";
 import { Computer } from "./Computer";
-import { Screen, type LiveScreen, Notebook, Proposal } from "./Work";
+import {
+  Screen,
+  type LiveScreen,
+  type Sharing,
+  Notebook,
+  Proposal,
+} from "./Work";
 import {
   chooseMode,
   repeatedCheck,
@@ -159,7 +165,8 @@ export function Sol({
   go: (tab: string) => void;
 }) {
   const liveRef = useRef<LiveScreen>(null);
-  const [live, notify] = useState(false);
+  const [sharing, notify] = useState<Sharing>("off");
+  const live = sharing === "live";
   const [screen, attach] = useState(""),
     [mode, choose] = useState<Mode | "auto">("auto");
   const run = (tool: Tool) => void ask(tool.prompt, tool);
@@ -383,9 +390,11 @@ export function Sol({
               <small>
                 {live
                   ? "Live preview · Send shares a fresh frame"
-                  : screen
-                    ? "One screenshot attached · unsaved turn"
-                    : "Jax saves up to 500 messages per login."}
+                  : sharing === "paused"
+                    ? "Paused · Text only · Chat is saved"
+                    : screen
+                      ? "One screenshot attached · unsaved turn"
+                      : "Jax saves up to 500 messages per login."}
               </small>
               <button className="primary" disabled={busy || !q.trim()}>
                 <Send size={16} />

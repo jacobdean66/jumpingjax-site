@@ -1,6 +1,7 @@
 "use client";
 import {
   useState,
+  useSyncExternalStore,
   useRef,
   useEffect,
   useImperativeHandle,
@@ -39,6 +40,11 @@ function jpeg(source: CanvasImageSource, w: number, h: number) {
   }
   throw Error();
 }
+const subscribe = () => () => {};
+export function useBrowserFeature(check: () => boolean) {
+  return useSyncExternalStore(subscribe, check, () => false);
+}
+export type Sharing = "off" | "live" | "paused";
 export type LiveScreen = { frame: () => string; stop: () => void };
 export function Screen({
   liveRef,
@@ -48,7 +54,7 @@ export function Screen({
   busy,
 }: {
   liveRef: Ref<LiveScreen>;
-  notify: (live: boolean) => void;
+  notify: (live: Sharing) => void;
   screen: string;
   set: (s: string) => void;
   busy: boolean;
@@ -58,22 +64,39 @@ export function Screen({
   const video = useRef<HTMLVideoElement>(null),
     source = useRef<MediaStream | null>(null),
     version = useRef(0);
-  const [live, sharing] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const supported = useBrowserFeature(
+    () => typeof navigator.mediaDevices?.getDisplayMedia === "function",
+  );
+  const [mode, sharing] = useState<Sharing>("off");
+  const [starting, startingVideo] = useState(false);
+  const live = mode !== "off";
+  function update(state: Sharing) {
+    sharing(state);
+    notify(state);
+  }
+  function toggle() {
+    const track = source.current?.getVideoTracks()[0];
+    if (!track || track.readyState !== "live") return stop();
+    track.enabled = mode === "paused";
+    update(track.enabled ? "live" : "paused");
+    tell("");
+  }
   function stop() {
     version.current++;
     const old = source.current;
     source.current = null;
     old?.getTracks().forEach((t) => t.stop());
     if (video.current) video.current.srcObject = null;
-    sharing(false);
-    notify(false);
+    startingVideo(false);
+    update("off");
     lock(false);
   }
   useEffect(
     () => () => {
       version.current++;
       source.current?.getTracks().forEach((t) => t.stop());
-      notify(false);
+      notify("off");
     },
     [notify],
   );
@@ -81,7 +104,7 @@ export function Screen({
     const el = video.current;
     if (
       !el ||
-      !source.current ||
+      !source.current?.getVideoTracks()[0]?.enabled ||
       source.current.getVideoTracks()[0]?.readyState !== "live" ||
       el.readyState < 2
     )
@@ -97,15 +120,23 @@ export function Screen({
     set("");
     try {
       if (file) {
-        if (file.size > 15000000 || !/^image\/(png|jpeg|webp)$/.test(file.type))
+        if (
+          file.size > 15000000 ||
+          !/^image\/(png|jpeg|webp|heic|heif)$/i.test(file.type)
+        )
           throw Error();
-        const image = await createImageBitmap(file);
+        const url = URL.createObjectURL(file);
         try {
-          set(jpeg(image, image.width, image.height));
+          const image = new window.Image();
+          image.src = url;
+          await image.decode();
+          if (current === version.current)
+            set(jpeg(image, image.naturalWidth, image.naturalHeight));
         } finally {
-          image.close();
+          URL.revokeObjectURL(url);
         }
       } else {
+        startingVideo(true);
         const stream = await navigator.mediaDevices.getDisplayMedia({
           video: true,
           audio: false,
@@ -127,21 +158,43 @@ export function Screen({
         );
         const el = video.current!;
         el.srcObject = stream;
-        await el.play();
+        el.muted = true;
+        const play = el.play();
+        // Safari may resolve play before a usable frame has arrived.
+        let failed = false;
+        void play.catch(() => {
+          failed = true;
+        });
+        for (let i = 0; i < 160 && !failed; i++) {
+          if (current !== version.current) return;
+          if (
+            !el.paused &&
+            el.readyState >= 2 &&
+            el.videoWidth &&
+            el.videoHeight
+          )
+            break;
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
         if (current !== version.current) return;
-        if (continuous) {
-          sharing(true);
-          notify(true);
-        } else {
+        if (failed || el.paused || el.readyState < 2 || !el.videoWidth)
+          throw Error();
+        startingVideo(false);
+        if (continuous) update("live");
+        else {
           set(frame());
           stop();
         }
       }
-    } catch {
+    } catch (e) {
       if (current === version.current) {
         stop();
         tell(
-          "No image attached. Choose a window in a desktop browser or upload a PNG or JPEG under 15 MB.",
+          file
+            ? "Couldn’t open this image. Choose a PNG or JPEG under 15 MB."
+            : e instanceof DOMException && e.name === "NotAllowedError"
+              ? "Sharing was cancelled or blocked. Allow sharing when prompted or choose a screenshot."
+              : "Screen sharing couldn’t start here. Try Safari on iOS 27 or later, or choose a screenshot.",
         );
       }
     } finally {
@@ -156,45 +209,99 @@ export function Screen({
       }}
     >
       <summary>
-        Show Jax my screen {live ? "· Live" : screen ? "· Attached" : ""}
+        Show Jax my screen{" "}
+        {mode === "paused"
+          ? "· Paused"
+          : live
+            ? "· Live"
+            : screen
+              ? "· Attached"
+              : ""}
       </summary>
       <p>
-        Share a window to send a fresh frame with each question. Only the local
-        preview is continuous. Hide private details first. Screenshot replies
-        stay on this page and are excluded from saved chats. For clicks and
-        edits, use Computer control.
+        {supported
+          ? "Send shares one fresh frame during live preview. Jax doesn’t record video."
+          : "This browser can’t share a live screen. Take a screenshot, then choose it from Photos. For a live Jumping Jax page, use Computer control above."}{" "}
+        Hide private details first. Screenshot replies stay out of saved chats.
       </p>
       <input
+        hidden
+        ref={picker}
         aria-label="Screenshot"
         type="file"
-        accept="image/png,image/jpeg,image/webp"
-        disabled={busy || loading}
+        accept="image/png,image/jpeg,image/webp,image/heic,image/heif"
+        disabled={busy || loading || live}
         onChange={(e) => {
           const f = e.target.files?.[0];
           if (f) void attach(f);
           e.target.value = "";
         }}
       />
-      <button
-        type="button"
-        disabled={busy || loading}
-        onClick={() => void attach()}
-      >
-        Capture one frame
-      </button>
-      <button
-        type="button"
-        className={live ? "jax-stop" : ""}
-        disabled={loading || (!live && busy)}
-        onClick={() => (live ? stop() : void attach(undefined, true))}
-      >
-        {live ? "Stop sharing" : "Start live preview"}
-      </button>
+      {!live && !starting && (
+        <>
+          <button
+            type="button"
+            disabled={busy || loading}
+            onClick={() => picker.current?.click()}
+          >
+            {screen ? "Replace screenshot" : "Choose screenshot"}
+          </button>
+          {supported && (
+            <>
+              <button
+                type="button"
+                disabled={busy || loading}
+                onClick={() => void attach()}
+              >
+                Capture one frame
+              </button>
+              <button
+                type="button"
+                disabled={busy || loading}
+                onClick={() => void attach(undefined, true)}
+              >
+                Start live preview
+              </button>
+            </>
+          )}
+        </>
+      )}
+      {(live || starting) && (
+        <div role="status">
+          {starting
+            ? "Waiting for screen sharing…"
+            : mode === "paused"
+              ? "Paused · Send shares text only. Your browser is still connected."
+              : "Live · Send shares one frame"}
+        </div>
+      )}
+      {live && (
+        <button type="button" onClick={toggle}>
+          {mode === "paused" ? "▶ Resume sharing" : "Ⅱ Pause sharing"}
+        </button>
+      )}
+      {(live || starting) && (
+        <button
+          type="button"
+          className="jax-stop"
+          onClick={() => {
+            stop();
+            tell("");
+          }}
+        >
+          Stop sharing
+        </button>
+      )}
       <video
         ref={video}
         muted
         playsInline
-        style={{ display: live ? "block" : "none" }}
+        autoPlay
+        style={{
+          display: live || starting ? "block" : "none",
+          opacity: mode === "paused" ? 0 : 1,
+          height: mode === "paused" ? 0 : undefined,
+        }}
       />
       {screen && (
         <>

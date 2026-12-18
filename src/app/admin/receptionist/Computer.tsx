@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useBrowserFeature } from "./Work";
 import Image from "next/image";
 import { directory } from "@/lib/receptionist/desk/pages";
 import {
@@ -24,6 +25,9 @@ const pages = directory("owner").filter(
 );
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 export function Computer() {
+  const windows = useBrowserFeature(() =>
+    /Windows NT/i.test(navigator.userAgent),
+  );
   const [page, select] = useState("/admin/inventory"),
     [url, open] = useState(""),
     [goal, type] = useState(""),
@@ -185,8 +189,9 @@ export function Computer() {
     >
       <summary>Computer control</summary>
       <p>
-        Open a site page or share a window from the Windows companion. Jax reads
-        the selected view when you ask. Review each step before it runs.
+        Open a Jumping Jax page here, then ask Jax to look or make an edit. You
+        approve each step.{" "}
+        {windows && "Use the Windows companion to share other apps."}
       </p>
       {!native && (
         <div className="line">
@@ -209,6 +214,10 @@ export function Computer() {
             onClick={() => {
               stop();
               open(page);
+              tell("Opening page…");
+              requestAnimationFrame(() =>
+                frame.current?.scrollIntoView({ block: "center" }),
+              );
               if (url === page && frame.current) frame.current.src = page;
             }}
           >
@@ -216,9 +225,11 @@ export function Computer() {
           </button>
         </div>
       )}
-      <a className="jax-download" href="/Jax-Windows.zip" download>
-        Download Windows companion (x64)
-      </a>
+      {windows && (
+        <a className="jax-download" href="/Jax-Windows.zip" download>
+          Download Windows companion (x64)
+        </a>
+      )}
       {(url || native) && (
         <>
           <button className="jax-stop" onClick={stop}>
@@ -240,6 +251,7 @@ export function Computer() {
               src={url}
               sandbox="allow-scripts allow-same-origin allow-forms allow-modals"
               onLoad={() => {
+                if (!busy && !pending.current) tell("");
                 if (pending.current) {
                   cancel();
                   tell("Page changed. Ask again for the current controls.");
