@@ -1,3 +1,4 @@
+import DeskLink from "./receptionist/DeskLink";
 import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Banknote, CalendarDays, CalendarClock, Gift, Mail, TicketCheck, Users, BarChart3 } from "lucide-react";
@@ -32,6 +33,7 @@ export function FrontDeskDashboard({ role, name, focusItems }: { role: AdminRole
         </div>
         <DashboardSculpture />
       </header>
+      <DeskLink />
       <section aria-label="Front desk priorities" className="jax-task-grid grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {FRONT_DESK_TASKS.map((task, index) => {
           const Icon = taskIcons[index];

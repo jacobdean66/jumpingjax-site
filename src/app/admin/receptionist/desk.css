@@ -1,0 +1,254 @@
+.rd {
+  background: #f2f6fb;
+  min-height: 100vh;
+  color: #10294a;
+  padding: 20px 4vw 60px;
+}
+.rd-wrap {
+  max-width: 1220px;
+  margin: auto;
+}
+.desk {
+  --blue: #1748bc;
+  --border: #dae4ef;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.desk header {
+  padding: 32px 0 22px;
+}
+.desk h1,
+.desk h3,
+.desk a,
+.desk button,
+.desk .line,
+.desk nav,
+.desk .find {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.desk .line {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.desk h1 {
+  font-size: clamp(28px, 4vw, 42px);
+  line-height: 1.2;
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  margin-top: 8px;
+}
+.desk h1 svg {
+  color: var(--blue);
+  width: 1em;
+  height: 1em;
+}
+.desk h2 {
+  font-size: 22px;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+}
+.desk h3 {
+  margin: 18px 0 8px;
+  font-size: 17px;
+  font-weight: 750;
+}
+.desk p,
+.desk small {
+  color: #516681;
+  margin: 8px 0;
+  line-height: 1.55;
+}
+.desk small {
+  display: block;
+  font-size: 13px;
+}
+.desk a,
+.desk summary {
+  font-weight: 700;
+  color: var(--blue);
+  cursor: pointer;
+}
+.desk button,
+.desk select,
+.desk input:not([type="checkbox"]),
+.desk textarea {
+  border: 1px solid #c9d6e5;
+  background: white;
+  border-radius: 12px;
+  padding: 10px 13px;
+  color: #112e50;
+  font: inherit;
+  min-width: 0;
+}
+.desk button {
+  font-weight: 700;
+  cursor: pointer;
+  font-size: 14px;
+}
+.desk button:disabled {
+  opacity: 0.55;
+}
+.desk button:hover,
+.desk button[aria-pressed="true"] {
+  background: #e8efff;
+  color: var(--blue);
+}
+.desk .primary,
+.desk nav button[aria-pressed="true"] {
+  background: #143979;
+  color: white;
+}
+.desk nav {
+  overflow: auto;
+  gap: 4px;
+  padding-bottom: 7px;
+}
+.desk nav button {
+  border: none;
+  background: none;
+  white-space: nowrap;
+}
+.desk .badge {
+  background: #e2e8f2;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 20px;
+}
+.desk .green {
+  color: #07583e;
+  background: #c7f5de;
+}
+.desk .panel,
+.desk .stats > div {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: white;
+  padding: clamp(16px, 2vw, 26px);
+  min-width: 0;
+  box-shadow: 0 6px 24px #16356306;
+}
+.desk .stats,
+.desk .columns,
+.desk .pair {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-top: 18px;
+}
+.desk .stats > div {
+  padding: 14px 20px;
+  border-top: 4px solid #2ac89d;
+}
+.desk .stats > div:nth-child(2) {
+  border-top-color: #f6bf44;
+}
+.desk .stats > div:nth-child(3) {
+  border-top-color: #ef80b8;
+}
+.desk .stats > div:nth-child(4) {
+  border-top-color: #5085ec;
+}
+.desk .stats strong {
+  font-size: clamp(20px, 3vw, 30px);
+  letter-spacing: -0.04em;
+}
+.desk .columns {
+  grid-template-columns: 2fr 3fr;
+  align-items: start;
+}
+.desk .pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+.desk .row {
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  margin-top: 9px;
+  padding: 16px;
+}
+.desk .row span span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-weight: 400;
+}
+.desk .row svg {
+  flex: none;
+}
+.desk .find {
+  margin: 16px 0;
+}
+.desk label {
+  font-size: 14px;
+  font-weight: 650;
+  display: block;
+  margin: 10px 0;
+}
+.desk input:not([type="checkbox"]),
+.desk textarea {
+  display: block;
+  width: 100%;
+  font-weight: 400;
+  margin: 5px 0;
+}
+.desk article,
+.desk details,
+.desk footer {
+  padding: 15px 0;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+}
+.desk .notice,
+.desk .warn {
+  background: #e1ebff;
+  border-radius: 14px;
+  padding: 14px;
+  margin: 12px 0;
+}
+.desk .warn {
+  background: #fff1cf;
+  color: #773c04;
+}
+.desk footer {
+  font-size: 13px;
+}
+.desk .panel:first-child .row {
+  scroll-margin: 20px;
+}
+@media (max-width: 780px) {
+  .desk .columns,
+  .desk .pair {
+    grid-template-columns: 1fr;
+  }
+  .desk .stats {
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+  }
+  .desk .stats > div {
+    padding: 10px;
+  }
+  .desk .columns > .panel:first-child {
+    max-height: 360px;
+    overflow: auto;
+  }
+  .desk header {
+    gap: 20px;
+  }
+  .desk .line {
+    gap: 8px;
+  }
+  .desk .badge {
+    padding: 5px 8px;
+  }
+  .desk .line button {
+    padding: 9px;
+  }
+  .desk input {
+    font-size: 16px;
+  }
+}
