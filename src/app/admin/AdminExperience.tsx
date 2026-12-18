@@ -7,9 +7,12 @@ const MOTION_KEY = "jumpingjax-admin-motion";
 const MOTION_EVENT = "jumpingjax-admin-motion-change";
 let memoryPreference: boolean | undefined;
 function motionSnapshot() {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
-  try { return memoryPreference ?? localStorage.getItem(MOTION_KEY) !== "off"; }
-  catch { return memoryPreference ?? true; }
+  if (memoryPreference !== undefined) return memoryPreference;
+  try {
+    const saved = localStorage.getItem(MOTION_KEY);
+    if (saved === "on" || saved === "off") return saved === "on";
+  } catch { /* Storage may be disabled. */ }
+  return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 function subscribeMotion(listener: () => void) {
   const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -26,12 +29,12 @@ const MotionContext = createContext({ enabled: true, toggle: () => {} });
 export function useAdminMotion() { return useContext(MotionContext); }
 export function AdminMotionToggle() {
   const motion = useAdminMotion();
-  return <button type="button" onClick={motion.toggle} aria-pressed={motion.enabled} className="admin-motion-toggle" title="Turn decorative dashboard motion on or off">
+  return <button type="button" onClick={motion.toggle} aria-label="Motion" aria-pressed={motion.enabled} className="admin-motion-toggle" title="Turn decorative dashboard motion on or off">
     <Sparkles size={16} aria-hidden="true" /> Motion {motion.enabled ? "on" : "off"}
   </button>;
 }
 export function AdminExperience({ children }: { children: React.ReactNode }) {
-  const enabled = useSyncExternalStore(subscribeMotion, motionSnapshot, () => true);
+  const enabled = useSyncExternalStore(subscribeMotion, motionSnapshot, () => false);
   function toggle() {
     try { localStorage.setItem(MOTION_KEY, enabled ? "off" : "on"); memoryPreference = undefined; }
     catch { memoryPreference = !enabled; }
