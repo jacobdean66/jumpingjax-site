@@ -1,4 +1,5 @@
 import "server-only";
+import {loadCodeRepairWorkerStatus} from "@/lib/agent-manager/code-repair-service";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { getPermanentAgentConnection, permanentAgentOwnerScope } from "@/lib/agent-manager/permanent-agent-connection";
 
@@ -29,5 +30,6 @@ export async function GET(request: Request) {
   }));
   const results = Object.fromEntries(upstreams);
   const ready = Object.values(results).every(value => (value as {status:number}).status === 200);
-  return reply({ready,runtime:process.env.VERCEL === "1" ? "vercel-function":"local",region:process.env.VERCEL_REGION??null,revision:process.env.VERCEL_GIT_COMMIT_SHA??null,upstreams:results},ready?200:503);
+  const repairWorker = await loadCodeRepairWorkerStatus().catch(()=>null);
+  return reply({ready,repairWorker,runtime:process.env.VERCEL === "1" ? "vercel-function":"local",region:process.env.VERCEL_REGION??null,revision:process.env.VERCEL_GIT_COMMIT_SHA??null,upstreams:results},ready?200:503);
 }

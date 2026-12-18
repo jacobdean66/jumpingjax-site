@@ -15,3 +15,12 @@ test('incomplete answers are never reported as complete',async()=>{
  const ask=createSol('synthetic-key',async()=>Response.json({status:'incomplete'}));
  await ask(JSON.stringify({context:{},question:'Queue?'}),status=>assert.equal(status,502));
 });
+test("visual questions use a single image and skip saved chat",async()=>{
+ const ask=createSol("test-key",async(url,init)=>{
+ const body=JSON.parse(init.body);
+ assert.equal(body.input[0].content[1].type,"input_image");
+ assert.equal(body.store,false);
+ return Response.json({status:"completed",output:[{type:"message",content:[{type:"output_text",text:"A label"}]}]})
+ },{record(){throw Error("saved")}});
+ await ask(JSON.stringify({context:{},question:"What?",screen:"data:image/jpeg;base64,/9j/AAAA",thread:"1".repeat(36)}),(s,d)=>{assert.equal(s,200);assert.equal(d.saved,false)},"a");
+});

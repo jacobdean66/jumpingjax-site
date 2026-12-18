@@ -66,7 +66,7 @@ export function createGateway({token,upstream='http://127.0.0.1:4330',fetchImpl=
   active++;
   try{
    const chunks=[];let size=0;
-   for await(const chunk of req){size+=chunk.length;if(size>14000)return reply(413,{error:'Request too large.'});chunks.push(chunk);}
+   for await(const chunk of req){size+=chunk.length;if(size>(req.url==='/api/internal/jumping-jax/sol'?1015000:14000))return reply(413,{error:'Request too large.'});chunks.push(chunk);}
    const body=Buffer.concat(chunks);
    if(req.method==='GET'&&size)return reply(400,{error:'GET body rejected.'});
    if(req.method==='POST'&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))return reply(415,{error:'JSON required.'});

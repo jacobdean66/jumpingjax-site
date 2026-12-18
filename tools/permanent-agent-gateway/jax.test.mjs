@@ -37,3 +37,31 @@ test("history isolated by identity, supports deletion", () => {
   assert.equal(j.history("a", "t").length, 0);
   j.close();
 });
+test("approved notes reach only the paired call and expire on disconnect",async()=>{
+ const j=jax({reason:async(k,c,notes)=>notes}),id=randomUUID(),device=randomUUID();
+ const reason=()=>j.phone({op:"reason",context:{},id});
+ j.web("o",{op:"remember",kind:"note",body:"Offer weekday pickup",phone:true});
+ j.web("o",{op:"remember",kind:"note",body:"Private",phone:false});
+ assert.deepEqual(j.web("s",{op:"library"}).entries,[]);
+ assert.deepEqual(await reason(),[]);
+ const {code}=await j.phone({op:"pair",id});
+ j.web("o",{op:"pair",code,device});
+ assert.deepEqual(await reason(),["Offer weekday pickup"]);
+ j.web("o",{op:"disconnect",device});
+ assert.deepEqual(await reason(),[]);
+ const {entries}=j.web("o",{op:"library"});
+ j.web("o",{op:"discard",id:entries[0].id});
+ assert.equal(j.entries("o").length,1);j.close()
+});
+test("voice notes need live pairing and cannot cross owner scopes",async()=>{
+ const j=jax(), id=randomUUID(),device=randomUUID();
+ const save=()=>j.phone({op:"reason",id,context:{saveNote:"ask about ages first"}});
+ assert.equal((await save()).saved,false);
+ const {code}=await j.phone({op:"pair",id});
+ j.web("owner",{op:"pair",device,code});
+ assert.equal((await save()).saved,true);
+ assert.equal(j.entries("owner")[0].phone,1);
+ assert.equal(j.entries("other").length,0);
+ await j.phone({op:"end",id});
+ assert.equal((await save()).saved,false);j.close()
+});

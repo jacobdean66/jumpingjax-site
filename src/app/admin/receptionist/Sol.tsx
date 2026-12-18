@@ -1,4 +1,11 @@
 "use client";
+import { Screen, Notebook, Proposal } from "./Work";
+import {
+  chooseMode,
+  repeatedCheck,
+  type Tool,
+  type Mode,
+} from "@/lib/receptionist/desk/work";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -148,6 +155,9 @@ export function Sol({
   owner: boolean;
   go: (tab: string) => void;
 }) {
+  const [screen, attach] = useState(""),
+    [mode, choose] = useState<Mode | "auto">("auto");
+  const run = (tool: Tool) => void ask(tool.prompt, tool);
   const role = owner ? "owner" : "employee";
   const [filter, search] = useState("");
   const found = searchPages(role, filter);
@@ -155,6 +165,17 @@ export function Sol({
     [busy, lock] = useState(false),
     [error, tell] = useState(""),
     [turns, set] = useState<(Reply & { q: string })[]>([]);
+  const latest = turns.at(-1);
+  const recurring =
+    owner && latest && !latest.work && !latest.visual
+      ? repeatedCheck(
+          latest.q,
+          turns
+            .slice(0, -1)
+            .filter((t) => !t.visual)
+            .map((t) => t.q),
+        )
+      : undefined;
   const [thread, identify] = useState(""),
     [chats, store] = useState<{ thread: string; q: string }[]>([]),
     [loaded, restored] = useState(false);
@@ -171,6 +192,8 @@ export function Sol({
       }
       if (op === "history") {
         identify(id);
+        attach("");
+        choose("auto");
         restored(true);
         type("");
         set(
@@ -194,26 +217,55 @@ export function Sol({
       lock(false);
     }
   }
-  async function ask(question: string) {
+  async function ask(
+    question: string,
+    tool?: Tool,
+    compose = false,
+    build = false,
+  ) {
     if (!question.trim() || busy) return;
     lock(true);
     tell("");
     try {
       const id = thread || crypto.randomUUID();
+      const visual = compose && !!screen;
       const result = await post({
+        ...(owner
+          ? {
+              mode: build
+                ? "tool"
+                : compose
+                  ? mode === "auto"
+                    ? chooseMode(question)
+                    : mode
+                  : "ask",
+              screen: visual ? screen : undefined,
+              tool,
+            }
+          : {}),
         thread: id,
         action: "ask",
         question,
         history: turns
+          .filter((t) => !t.visual)
           .slice(-3)
           .map((t) => ({ q: t.q, a: t.answer.slice(0, 600) })),
       });
       if (result.saved) {
         identify(id);
         restored(false);
-      } else tell("This answer was not saved.");
-      set((old) => [...old, { ...result, q: question }]);
-      type("");
+      } else
+        tell(
+          visual
+            ? "Screenshot turn excluded from saved chats."
+            : "This answer was not saved.",
+        );
+      set((old) => [...old, { ...result, q: question, visual }]);
+      if (compose && !result.failed) {
+        type("");
+        attach("");
+        choose("auto");
+      }
     } catch (e) {
       tell((e as Error).message);
     } finally {
@@ -228,9 +280,13 @@ export function Sol({
           <div className="line">
             <h2>Ask Jax</h2>
             <button
-              disabled={busy || (!turns.length && !q)}
+              disabled={
+                busy || (!turns.length && !q && !screen && mode === "auto")
+              }
               onClick={() => {
                 set([]);
+                attach("");
+                choose("auto");
                 identify("");
                 restored(false);
                 store([]);
@@ -260,10 +316,32 @@ export function Sol({
               <p>No matching page for this login.</p>
             )}
           </details>
+          {owner && (
+            <>
+              <Notebook run={run} busy={busy} />
+              <Screen screen={screen} set={attach} busy={busy} />
+              <label className="line">
+                Task
+                <select
+                  aria-label="Task"
+                  disabled={busy}
+                  value={mode}
+                  onChange={(e) => choose(e.target.value as Mode | "auto")}
+                >
+                  <option value="auto">Choose automatically</option>
+                  <option value="ask">Ask only</option>
+                  <option value="catalog">Add rental</option>
+                  <option value="copy">Edit website wording</option>
+                  <option value="repair">Prepare code repair</option>
+                  <option value="tool">Build reusable check</option>
+                </select>
+              </label>
+            </>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              void ask(q);
+              void ask(q, undefined, true);
             }}
           >
             <textarea
@@ -280,7 +358,11 @@ export function Sol({
               onChange={(e) => type(e.target.value)}
             />
             <div className="line">
-              <small>Jax saves up to 500 messages per login.</small>
+              <small>
+                {screen
+                  ? "One screenshot attached · unsaved turn"
+                  : "Jax saves up to 500 messages per login."}
+              </small>
               <button className="primary" disabled={busy || !q.trim()}>
                 <Send size={16} />
                 {busy ? "Checking…" : "Send"}
@@ -322,10 +404,34 @@ export function Sol({
           {error && <p role="status">{error}</p>}
           <div aria-live="polite">
             {turns
-              .map(({ q, answer, model, evidence: e }, i) => (
+              .map(({ q, answer, model, evidence: e, work, warning }, i) => (
                 <article className="sol-turn" key={i}>
                   <strong>{q}</strong>
                   <p style={{ whiteSpace: "pre-wrap" }}>{answer}</p>
+                  {recurring && i === turns.length - 1 && (
+                    <button
+                      disabled={busy}
+                      onClick={() =>
+                        void ask(
+                          "Build a tool for repeated " +
+                            recurring +
+                            " checks based on my recent questions. Use no personal details.",
+                          undefined,
+                          false,
+                          true,
+                        )
+                      }
+                    >
+                      Build a reusable {recurring} check
+                    </button>
+                  )}
+                  {warning && <p role="alert">{warning}</p>}
+                  {e.missing?.length ? (
+                    <p role="alert">Missing checks · {e.missing.join(", ")}</p>
+                  ) : null}
+                  {owner && work && (
+                    <Proposal work={work} run={run} busy={busy} />
+                  )}
                   <PageLinks
                     pages={
                       navigation(

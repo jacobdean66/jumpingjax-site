@@ -2,7 +2,7 @@
 
 import type { CatalogDraft } from "@/lib/agent-manager/action-drafts";
 import Image from "next/image";
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useId, useState, type ChangeEvent, type FormEvent } from "react";
 import { CATEGORY_COPY, CATEGORY_IDS } from "@/data/rentals";
 import type { RentalMedia } from "@/data/rentals";
 import type { AdminInventoryItem } from "@/lib/admin/inventory";
@@ -181,6 +181,7 @@ export function InventoryItemForm({
   draft: proposedDraft,
   cancelHref,
 }: Props) {
+  const fileId=useId();
   const draft = item ? undefined : proposedDraft;
   const dimensions = item?.dimensions ?? emptyInventoryDimensions();
   const [section, setSection] = useState("Basics");
@@ -464,7 +465,7 @@ export function InventoryItemForm({
             </p>
           </div>
           <input
-            id="inventory-media-files"
+            id={fileId}
             name="mediaFiles"
             type="file"
             multiple
@@ -475,7 +476,7 @@ export function InventoryItemForm({
           />
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <label
-              htmlFor="inventory-media-files"
+              htmlFor={fileId}
               className={`cursor-pointer rounded-full bg-sky-500 px-5 py-3 text-sm font-black text-white hover:bg-sky-600 ${busy ? "pointer-events-none opacity-60" : ""}`}
             >
               {pendingFiles.length > 0

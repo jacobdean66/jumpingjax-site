@@ -14,6 +14,16 @@ export function jax({
   db.exec(
     "PRAGMA secure_delete=ON; CREATE TABLE IF NOT EXISTS chats(id INTEGER PRIMARY KEY, actor TEXT, thread TEXT, q TEXT, answer TEXT, at INTEGER); CREATE INDEX IF NOT EXISTS by_actor ON chats(actor,id)",
   );
+  db.exec(
+    "CREATE TABLE IF NOT EXISTS notebook(id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL, kind TEXT NOT NULL, body TEXT NOT NULL, phone INTEGER NOT NULL, UNIQUE(actor,kind,body))",
+  );
+  function entries(actor) {
+    return db
+      .prepare(
+        "SELECT id,kind,body,phone FROM notebook WHERE actor=? ORDER BY id DESC",
+      )
+      .all(actor);
+  }
   const calls = new Map(),
     codes = new Map();
   function clean() {
@@ -41,6 +51,33 @@ export function jax({
   }
   function web(actor, v) {
     clean();
+    if (v.op === "library") return { entries: entries(actor) };
+    if (v.op === "discard") {
+      db.prepare("DELETE FROM notebook WHERE actor=? AND id=?").run(
+        actor,
+        v.id,
+      );
+      return { entries: entries(actor) };
+    }
+    if (v.op === "remember") {
+      if (
+        !["note", "tool"].includes(v.kind) ||
+        typeof v.body !== "string" ||
+        !v.body.trim() ||
+        v.body.length > 900 ||
+        entries(actor).length >= 30
+      )
+        return { error: "Check the entry or remove an old one. Limit 30." };
+      db.prepare(
+        "INSERT INTO notebook(actor,kind,body,phone) VALUES(?,?,?,?) ON CONFLICT(actor,kind,body) DO UPDATE SET phone=excluded.phone",
+      ).run(
+        actor,
+        v.kind,
+        v.body,
+        Number(v.kind === "note" && v.phone === true),
+      );
+      return { entries: entries(actor) };
+    }
     if (v.op === "threads")
       return {
         threads: db
@@ -96,7 +133,34 @@ export function jax({
   }
   async function phone({ op, id, context }) {
     clean();
-    if (op === "reason") return reason(key, context);
+    if (op === "reason") {
+      const session = calls.get(id);
+      if (context?.saveNote !== undefined) {
+        const body = context.saveNote;
+        if (
+          !session?.actor ||
+          now() - session.last > 12000 ||
+          typeof body !== "string" ||
+          !/^[a-z ]{3,120}$/.test(body)
+        )
+          return { saved: false };
+        const result = web(session.actor, {
+          op: "remember",
+          kind: "note",
+          phone: true,
+          body,
+        });
+        return { saved: !!result.entries };
+      }
+      const notes =
+        session?.actor && now() - session.last <= 12000
+          ? entries(session.actor)
+              .filter((e) => e.phone)
+              .map((e) => e.body)
+              .slice(0, 6)
+          : [];
+      return reason(key, context, notes);
+    }
     if (typeof id !== "string" || !/^[-a-f0-9]{36}$/.test(id)) return null;
     let c = calls.get(id);
     if (op === "end") {
@@ -135,7 +199,7 @@ export function jax({
     }
     return { connected: true };
   }
-  return { web, phone, history, record, close: () => db.close() };
+  return { web, phone, history, record, entries, close: () => db.close() };
 }
 export function localPhone(j, path) {
   rmSync(path, { force: true });

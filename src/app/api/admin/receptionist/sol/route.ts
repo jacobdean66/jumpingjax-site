@@ -1,3 +1,18 @@
+import {
+  cleanText,
+  copyFields,
+  copySchema,
+  modes,
+  proposal,
+  toolSchema,
+  type Tool,
+  type Work,
+} from "@/lib/receptionist/desk/work";
+import { loadSiteSettings, saveSiteSettings } from "@/lib/admin/site-settings";
+import {
+  loadCodeRepairs,
+  loadCodeRepairWorkerStatus,
+} from "@/lib/agent-manager/code-repair-service";
 import { z } from "zod";
 import {
   isNextWeekendSlideQuestion,
@@ -36,8 +51,40 @@ const question = z
   );
 const input = z.union([
   z.object({
+    action: z.literal("publish"),
+    copy: copySchema,
+    revision: z.string().min(1).max(80),
+    before: z.string().max(3000),
+  }),
+  z.object({ action: z.literal("library"), op: z.literal("library") }),
+  z.object({
+    action: z.literal("library"),
+    op: z.literal("discard"),
+    id: z.number().int().positive(),
+  }),
+  z.object({
+    action: z.literal("library"),
+    op: z.literal("remember"),
+    kind: z.literal("note"),
+    body: cleanText.max(240),
+    phone: z.boolean(),
+  }),
+  z.object({
+    action: z.literal("library"),
+    op: z.literal("remember"),
+    kind: z.literal("tool"),
+    tool: toolSchema,
+  }),
+  z.object({
     action: z.literal("ask"),
     question,
+    mode: modes.optional(),
+    tool: toolSchema.optional(),
+    screen: z
+      .string()
+      .max(1000000)
+      .regex(/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/=]+$/)
+      .optional(),
     thread: z.string().uuid().optional(),
     history: z.array(z.object({ q: question, a: z.string().max(600) })).max(3),
   }),
@@ -239,6 +286,36 @@ async function inspect(q: string, owner: boolean) {
   await Promise.allSettled(tasks);
   return e;
 }
+async function check(tool: Tool, actor: string) {
+  const e = await inspect(
+    tool.prompt + (tool.checks.includes("website") ? " website" : ""),
+    true,
+  );
+  if (tool.checks.includes("repairs")) e.repairs = await repairStatus(actor);
+  const missing = tool.checks.filter((name) =>
+    name === "website"
+      ? !e.github ||
+        !e.vercel ||
+        !e.supabase ||
+        !Object.values(e.supabase).some((n) => n != null)
+      : !e[name],
+  );
+  return { e, missing };
+}
+async function repairStatus(actor: string) {
+  const [worker, repairs] = await Promise.all([
+    loadCodeRepairWorkerStatus(),
+    loadCodeRepairs(actor),
+  ]);
+  return {
+    worker,
+    recent: repairs.slice(0, 4).map((r) => ({
+      status: r.status,
+      page: r.page_path,
+      checks: r.result?.checks,
+    })),
+  };
+}
 export async function POST(req: Request) {
   const auth = await verifyAdminAccess();
   if (!auth.ok || auth.identity.readOnly)
@@ -256,6 +333,52 @@ export async function POST(req: Request) {
     );
   const v = parsed.data,
     owner = auth.role === "owner";
+  if (
+    !owner &&
+    (v.action === "library" ||
+      v.action === "publish" ||
+      (v.action === "ask" &&
+        (v.screen || v.tool || (v.mode && v.mode !== "ask"))))
+  )
+    return privateJson({ error: "Owner required." }, 403);
+  if (v.action === "publish") {
+    try {
+      const current = await loadSiteSettings();
+      const { field, replacement } = v.copy;
+      if (
+        !current.updatedAt ||
+        current.updatedAt !== v.revision ||
+        current.websiteText[field] !== v.before
+      )
+        return privateJson(
+          {
+            error:
+              "Website settings changed or are unavailable. Request a fresh preview.",
+          },
+          409,
+        );
+      current.websiteText[field] = replacement;
+      await saveSiteSettings(current);
+      for (const path of [
+        "/",
+        "/contact",
+        "/rentals",
+        "/facility-parties",
+        "/admin/site-settings",
+      ])
+        revalidatePath(path);
+      const verified = await loadSiteSettings();
+      if (verified.updatedAt && verified.websiteText[field] === replacement)
+        return privateJson({ verified: true, revision: verified.updatedAt });
+    } catch {}
+    return privateJson(
+      {
+        error:
+          "Save could not be verified. Check Website Settings before retrying.",
+      },
+      503,
+    );
+  }
   if (v.action === "change") {
     if (!owner) return privateJson({ error: "Owner required." }, 403);
     try {
@@ -340,7 +463,28 @@ export async function POST(req: Request) {
   const actor = permanentAgentOwnerScope(
     "jax:" + auth.role + ":" + auth.identity.id,
   );
-  if (v.action === "desktop" || v.action === "memory") {
+  if (
+    v.action === "desktop" ||
+    v.action === "memory" ||
+    v.action === "library"
+  ) {
+    let out: unknown = v;
+    if (v.action === "library" && v.op === "remember" && v.kind === "tool") {
+      try {
+        const { missing } = await check(v.tool, auth.identity.id);
+        if (missing.length)
+          return privateJson(
+            { error: "Cannot install. Missing checks: " + missing.join(", ") },
+            409,
+          );
+        out = { op: v.op, kind: v.kind, body: JSON.stringify(v.tool) };
+      } catch {
+        return privateJson(
+          { error: "Cannot install. Checks unavailable." },
+          409,
+        );
+      }
+    }
     const connection = getPermanentAgentConnection();
     if (connection)
       try {
@@ -348,7 +492,7 @@ export async function POST(req: Request) {
           new URL("/api/internal/jumping-jax/sol", connection.origin),
           {
             method: "POST",
-            body: JSON.stringify(v),
+            body: JSON.stringify(out),
             headers: {
               Authorization: "Bearer " + connection.token,
               "Content-Type": "application/json",
@@ -366,17 +510,37 @@ export async function POST(req: Request) {
       503,
     );
   }
+  const mode = v.mode ?? "ask";
   const nav = navigation(
     auth.role,
     v.question,
     v.history.map((t) => t.q),
   );
+  if (v.screen || v.tool || mode !== "ask") nav.direct = undefined;
+  const settings =
+    mode === "copy" ? await loadSiteSettings().catch(() => null) : null;
   const evidence: Evidence = nav.direct
     ? {}
-    : await inspect(v.question, owner).catch(() => ({}) as Evidence);
+    : v.tool
+      ? await check(v.tool, auth.identity.id)
+          .then(({ e, missing }) => ({ ...e, missing }))
+          .catch(() => ({ missing: v.tool?.checks }))
+      : await inspect(v.question, owner).catch(() => ({}));
+  if (
+    owner &&
+    (mode === "repair" ||
+      /repair (status|queue)|pending repairs/i.test(v.question))
+  )
+    evidence.repairs = await repairStatus(auth.identity.id).catch(
+      () => undefined,
+    );
   const upstream = getPermanentAgentConnection();
   const fallback = (answer: string) =>
-    privateJson({ answer: nav.direct ?? answer, evidence });
+    privateJson({
+      answer: nav.direct ?? answer,
+      evidence,
+      failed: !nav.direct,
+    });
   if (!upstream)
     return fallback("Sol is disconnected. Only direct checks are shown.");
   const headers = {
@@ -408,6 +572,10 @@ export async function POST(req: Request) {
     ...evidence,
     role: auth.role,
     navigationAnswer: nav.direct,
+    websiteCopy: settings
+      ? Object.fromEntries(copyFields.map((k) => [k, settings.websiteText[k]]))
+      : undefined,
+    requestedChecks: v.tool?.checks,
     inventoryGuide: nav.directions,
     tools: directory(auth.role).map((p) => [p.group, p.label, p.href]),
     shortcuts: nav.links.map((p) => p.label),
@@ -432,6 +600,7 @@ export async function POST(req: Request) {
     },
   };
   const payload = {
+    mode,
     question: v.question,
     context,
     history: v.history,
@@ -457,7 +626,7 @@ export async function POST(req: Request) {
       {
         method: "POST",
         headers: { ...headers, "X-Jumping-Jax-Owner": actor },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...payload, screen: v.screen }),
         cache: "no-store",
         redirect: "error",
         signal: AbortSignal.timeout(27000),
@@ -468,8 +637,32 @@ export async function POST(req: Request) {
         "Sol is busy. Review the direct checks or try again later.",
       );
     if (r.ok) {
-      const { answer, model, saved } = await r.json();
-      if (answer) return privateJson({ answer, model, evidence, saved });
+      const { answer, model, saved, draft } = await r.json();
+      const validated = owner ? proposal(mode, draft) : null;
+      let work: Work | undefined = validated
+        ? { [mode]: validated }
+        : undefined;
+      let warning =
+        draft && !validated
+          ? "The proposed fields failed validation. Try a more specific request."
+          : undefined;
+      if (mode === "copy" && validated) {
+        const copy = copySchema.parse(validated);
+        work = settings?.updatedAt
+          ? {
+              copy: {
+                ...copy,
+                before: settings.websiteText[copy.field],
+                revision: settings.updatedAt,
+              },
+            }
+          : undefined;
+        if (!work)
+          warning =
+            "Could not verify the current website settings. Open Website Settings to review.";
+      }
+      if (answer)
+        return privateJson({ answer, model, evidence, saved, work, warning });
     }
   } catch {}
   return fallback(

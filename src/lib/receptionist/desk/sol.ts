@@ -10,6 +10,15 @@ export type Item = {
   source: string | null;
 };
 export type Evidence = {
+  missing?: string[];
+  repairs?: {
+    worker: {
+      configured: boolean;
+      connected: boolean;
+      lastSeenAt: string | null;
+    };
+    recent: { status: string; page: string; checks?: unknown }[];
+  };
   handbook?: { topic: string; body: string }[];
   weekend?: {
     status: "unavailable" | "observed";
@@ -30,7 +39,14 @@ export type Evidence = {
   supabase?: Record<string, number | null>;
   page?: string;
 };
-export type Reply = { answer: string; model?: string; evidence: Evidence };
+export type Reply = {
+  work?: import("./work").Work;
+  warning?: string;
+  visual?: boolean;
+  answer: string;
+  model?: string;
+  evidence: Evidence;
+};
 export const listed = (item: Item) =>
   item.is_active && item.public_visible && item.source !== "admin-deleted";
 export function matchItems(items: Item[], question: string) {
@@ -101,5 +117,7 @@ export function relevantHandbook(
 }
 
 export function siteDeployment(statuses: { context: string; state: string }[]) {
-  return statuses.find(({ context }) => /^Vercel [–-] jumpingjax-site$/i.test(context));
+  return statuses.find(({ context }) =>
+    /^Vercel [–-] jumpingjax-site$/i.test(context),
+  );
 }
