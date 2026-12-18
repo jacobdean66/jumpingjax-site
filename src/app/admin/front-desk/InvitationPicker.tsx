@@ -1,0 +1,84 @@
+import Link from "next/link";
+import type { loadPartyTaskBookings } from "@/lib/admin/operations";
+import { invitationCorrectionHref } from "@/lib/facility-parties/invitations/correction";
+import { facilityDepositStatus } from "@/lib/payments/booking-payments";
+import { StatusBadge } from "../_components";
+
+const pageSize = 4;
+const partyDate = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", dateStyle: "medium" });
+
+type PickerProps = {
+  bookings: Awaited<ReturnType<typeof loadPartyTaskBookings>>;
+  error: boolean;
+  q: string;
+  view: "past" | "upcoming";
+  correction: string;
+  page?: string;
+};
+
+export function InvitationPicker({ bookings, error, q, view, correction, page }: PickerProps) {
+  const pages = Math.ceil(bookings.length / pageSize);
+  const requested = Number(page);
+  const current = Number.isSafeInteger(requested) ? Math.max(1, Math.min(requested, pages)) : 1;
+  const start = (current - 1) * pageSize;
+  const visible = bookings.slice(start, start + pageSize);
+
+  function pageHref(target: number) {
+    const params = new URLSearchParams({ view, page: String(target) });
+    if (q) params.set("q", q);
+    if (correction) params.set("correction", correction);
+    return `?${params}#parties`;
+  }
+
+  return <>
+    {correction && <p className="mb-3 rounded-xl bg-indigo-50 p-3 text-sm wrap-anywhere"><strong>Invitation Agent correction:</strong> {correction}<br />Choose the party below. Your request will carry over to its invitation.</p>}
+    <form className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
+      {correction && <input type="hidden" name="correction" value={correction} />}
+      <input aria-label="Find a party by child, parent, customer, phone or date" name="q" defaultValue={q} type="search" placeholder="Name, phone or party date" className="col-span-2 min-h-11 min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base sm:col-span-1" />
+      <select aria-label="Party dates" name="view" defaultValue={view} className="min-h-11 min-w-0 rounded-xl border border-slate-300 bg-white px-2 text-base font-semibold">
+        <option value="upcoming">Today & future</option>
+        <option value="past">Past parties</option>
+      </select>
+      <button className="min-h-11 rounded-xl bg-sky-800 px-4 text-sm font-bold text-white hover:bg-sky-900">Find party</button>
+    </form>
+    <section id="parties" aria-label="Matching facility parties" className="mt-3 scroll-mt-2">
+      {error ? <p role="alert" className="rounded-xl bg-amber-50 p-3">Party records could not load. Please retry.</p>
+        : !visible.length ? <p className="p-3 font-semibold">No parties match these filters. Try another name or date range.</p>
+        : <>
+          {pages > 1 && <nav aria-label="Party pages" className="mb-2 flex flex-wrap items-center justify-between gap-1 text-sm font-bold">
+            <a href={current > 1 ? pageHref(current - 1) : undefined} aria-disabled={current === 1} className="inline-flex min-h-11 items-center px-2 text-sky-800 aria-disabled:text-slate-500">← Previous</a>
+            <span>{start + 1}–{start + visible.length} of {bookings.length}</span>
+            <a href={current < pages ? pageHref(current + 1) : undefined} aria-disabled={current === pages} className="inline-flex min-h-11 items-center px-2 text-sky-800 aria-disabled:text-slate-500">Next →</a>
+          </nav>}
+          <div className="grid gap-3 md:grid-cols-2">
+            {visible.map(booking => {
+              const deposit = facilityDepositStatus(booking.paymentEntries, booking.depositPaidOverride);
+              const active = !["cancelled", "canceled", "rejected"].includes(booking.status);
+              const id = encodeURIComponent(booking.id);
+              const invite = `/admin/facility/${id}/invitations`;
+              return <article key={booking.id} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3 wrap-anywhere">
+                <div className="flex flex-wrap items-center justify-between gap-x-2">
+                  <h2 className="text-base font-black">{booking.childName || booking.customerName}</h2>
+                  <StatusBadge status={booking.status} />
+                </div>
+                <p className="text-sm font-semibold">{booking.readableDate || partyDate.format(new Date(booking.startTime))} · {booking.readableTime || "Time not set"}</p>
+                <p className="text-sm text-slate-600">
+                  {booking.childName && booking.childName !== booking.customerName && `${booking.customerName} · `}
+                  <span className={deposit === "paid" ? "text-emerald-800" : "text-amber-800"}>{deposit === "paid" ? "Deposit paid" : deposit === "review" ? "Deposit needs verification" : "Deposit not paid"}</span>
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 text-sm font-bold">
+                  <Link href={correction ? invitationCorrectionHref(correction, booking.id) : invite} prefetch={false} className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-3 text-white">{correction ? "Correct invitation" : "Make / Print"}</Link>
+                  {active && <Link href={`${invite}?edit=details#invitation-details`} prefetch={false} aria-label="Edit invitation details" className="inline-flex min-h-11 min-w-11 items-center justify-center text-sky-800 underline">Edit</Link>}
+                  <details className="open:basis-full">
+                    <summary className="cursor-pointer py-3 text-sky-800">Details</summary>
+                    <p className="text-xs font-normal text-slate-600">Booking #{booking.id}</p>
+                    <Link href={`/admin/facility?view=${view}#booking-${id}`} className="inline-flex min-h-11 items-center text-sky-800 underline">View party details</Link>
+                  </details>
+                </div>
+              </article>;
+            })}
+          </div>
+        </>}
+    </section>
+  </>;
+}
