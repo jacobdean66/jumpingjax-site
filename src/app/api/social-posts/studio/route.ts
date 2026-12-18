@@ -125,7 +125,7 @@ export async function POST(req: Request) {
     const allowed = (text: string) =>
       evaluateEditedPromptCompliance({
         title,
-        caption: caption || "Jumping Jax creative review",
+        caption: caption || "Visual directions",
         prompt: text,
         campaignId: "birthday-parties",
         posts,

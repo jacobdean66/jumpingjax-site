@@ -50,7 +50,7 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
   const editor = <SocialPostsAdminClient sceneMode={!!scene} posts={[post]} token={token} sourceImages={SOCIAL_SOURCE_IMAGES} marketingMemory={marketingMemory} agentUiProtection={agentUiProtection} ownerMode={auth.role === "owner"} detailMode />;
   const modal=resolved?.engine==="modal"&&auth.role==="owner"&&!auth.identity.readOnly;
   const brief=auth.role==="owner"&&!auth.identity.readOnly&&post.status==="draft"&&post.media_type==="video"?<ViralBrief postId={id}/>:null;
-  const back = modal?<Link href="/admin/social-posts?view=modal" className="inline-flex min-h-11 items-center font-bold">← Modal video</Link>: <Link href={`/admin/social-posts${query}`} className="inline-flex min-h-11 items-center font-bold text-sky-300">← Drafts</Link>;
+  const back = modal?<Link href="/admin/social-posts?view=modal" className="inline-flex min-h-11 items-center font-bold">← Modal video</Link>: <Link href={auth.role==="owner"&&!token?"/admin/social-posts?view=drafts":`/admin/social-posts${query}`} className="inline-flex min-h-11 items-center font-bold text-sky-300">← Drafts</Link>;
   return (
     <main className={scene ? "sp-page sp-scene" : "sp-page"}><section className="sp-container">
       {scene ? <>

@@ -154,6 +154,11 @@ export async function POST(req: Request) {
       if (data.model !== model) return fail("Invalid model.", 403);
       if (["starting", "processing"].includes(data.status))
         return Response.json({ pending: true });
+      if(process.env.VERCEL_ENV==="production"){
+        try{
+          await createServiceRoleClient().from("marketing_jobs").update({state:data.status==="succeeded"?"ready":"failed",updated_at:new Date().toISOString()}).eq("prediction",id).eq("owner_id",auth.identity.id).like("source_id","journey:%");
+        } catch { /* The editor can still retrieve its result. */ }
+      }
       if (data.status !== "succeeded" || typeof data.output !== "string")
         return fail(
           "No media returned. Check the job in Replicate before retrying.",
@@ -205,12 +210,14 @@ export async function POST(req: Request) {
     const block = await paidGenerationProtectionBlock();
     if (block) return fail("Paid generation protection unavailable.", 503);
     let input, prompt;
+    let editor="journey";
     if(form.has("studio")&&(still||directed)){
       const parsed=briefSchema.safeParse(JSON.parse(String(form.get("studio"))));
       if(!parsed.success)return fail("Review the shot details.");
       const image=await frame(form.get("start"));
       if(!image)return fail("Missing studio frame.");
       const event=parsed.data.event;
+      editor=event?"event":"studio";
       const refs=form.getAll("reference");
       const expected=event&&still?Number(!!event.locationRef)+Number(event.extras.some(x=>x.reference)):0;
       if(refs.length!==expected)return fail("Review event reference photos.");
@@ -333,6 +340,17 @@ export async function POST(req: Request) {
       receiptTtlMs: 60 * 60 * 1000,
       body,
     }).catch(() => undefined);
+    // Keep an owner-scoped receipt, without copying private portraits or prompts.
+    if(process.env.VERCEL_ENV==="production"){
+      try {
+        await createServiceRoleClient().from("marketing_jobs").insert({
+          id:key.slice("journey-".length),owner_id:auth.identity.id,source_id:"journey:"+editor,
+          title:editor==="event"?"Event Journey":editor==="studio"?"Creative Studio":"Photo Journey",
+          prompt:"",engine:still?"Nano Banana":"Seedance 720p",duration:5,
+          estimate:still?.039:.30,prediction:id,state:"processing"
+        });
+      } catch { /* The original signed receipt remains authoritative. */ }
+    }
     return Response.json(body, { status: 202 });
   } catch {
     return fail(

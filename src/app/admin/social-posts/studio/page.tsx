@@ -1,25 +1,28 @@
+import {marketingDesk} from "@/lib/social-posts/marketing-library";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
 import { AdminAuthError } from "@/app/admin/auth-gate";
 import { loadWebsiteRentals } from "@/lib/rentals/public-catalog";
 import { rentalDetailPath } from "@/data/rentals";
 import { facilityPhoto } from "@/lib/social-posts/play-scene";
-import { listSocialPosts } from "@/lib/social-posts/social-post-data";
+
 import { getCanonicalSiteUrl } from "@/lib/site-url";
 import Studio from "./Studio";
 export const dynamic = "force-dynamic";
 export default async function StudioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ item?: string; event?: string }>;
+  searchParams: Promise<{ item?: string; event?: string;asset?:string;imports?:string }>;
 }) {
   const auth = await verifyAdminOwnerAccess();
   if (!auth.ok || auth.identity.readOnly)
     return <AdminAuthError reason={auth.ok ? "invalid_token" : auth.reason} />;
-  const [inventory, posts, params] = await Promise.all([
+  const [inventory, desk, params] = await Promise.all([
     loadWebsiteRentals(),
-    listSocialPosts().catch(() => []),
+    marketingDesk(auth.identity.id),
     searchParams,
   ]);
+  const posts=desk.posts;
+  const incoming=desk.items.find(x=>x.id===params.asset);
   const site = getCanonicalSiteUrl();
   const products = inventory
     .filter((r) => r.imageSrc)
@@ -37,19 +40,10 @@ export default async function StudioPage({
     <Studio
       key={params.event === "1" ? "events" : "standard"}
       events={params.event === "1"}
-      clips={
-        params.event === "1"
-          ? posts
-              .flatMap((x) =>
-                x.media_type === "video" &&
-                x.media_url &&
-                /^(https:\/\/|\/[^/])/.test(x.media_url)
-                  ? [{ title: x.title || "Saved video", url: x.media_url }]
-                  : [],
-              )
-              .slice(0, 60)
-          : []
-      }
+      incoming={incoming}
+      imports={params.imports==="1"}
+      preferences={desk.items.filter(x=>desk.feedback[x.id]).map(x=>({title:x.title,campaign:x.campaign,vote:desk.feedback[x.id].vote,bookings:desk.feedback[x.id].bookings})).slice(0,40)}
+      clips={params.event==="1"?desk.items.flatMap(x=>x.kind==="video"&&x.url?[{title:x.title,url:x.url}]:[]):[]}
       owner={auth.identity.id}
       initial={params.item}
       recent={posts.slice(0, 30).map((p) => p.title ?? "")}

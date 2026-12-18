@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EventControls, type SavedClip } from "./EventControls";
 import { startEvent, readyShot, eventReferences } from "./event";
+import {SaveMedia} from "../marketing/SaveMedia";
+import type {Item} from "@/lib/social-posts/marketing";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -103,9 +105,9 @@ export default function Studio({
   recent,
   initial,
   events = false,
-  clips = [],
+  clips = [], incoming,imports=false,preferences=[],
 }: {
-  events?: boolean;
+  events?: boolean; incoming?:Item;imports?:boolean;preferences?:{title:string;campaign?:string|null;vote:number;bookings:number}[];
   clips?: SavedClip[];
   products: Product[];
   owner: string;
@@ -124,6 +126,7 @@ export default function Studio({
   const [work, set] = useState<Project>(() =>
     events ? startEvent(fresh(first), first) : fresh(first),
   );
+  const [used,markUsed]=useState(false);
   const [zoom, enlarge] = useState(false);
   const [ready, init] = useState(false),
     [saveStatus, saving] = useState("Opening…"),
@@ -184,7 +187,7 @@ export default function Studio({
           if (saved.pending) {
             go(events ? "Render" : "Direct");
             section("Render");
-          } else if (saved.renders.length) {
+          } else if (saved.renders.length && !incoming && !imports) {
             go("Finish");
             viewAs("Export");
           }
@@ -204,7 +207,7 @@ export default function Studio({
       db.current?.close();
       db.current = null;
     };
-  }, [owner, products, events]);
+  }, [owner, products, events, incoming, imports]);
   const persist = useCallback(async (next: Project) => {
     if (!db.current) return;
     saving("Saving…");
@@ -478,7 +481,7 @@ export default function Studio({
     if (
       !photo ||
       !confirm(
-        "Send this photo, brief and recent post titles to OpenAI for three ideas? This may incur a model charge. Confirm image rights and permission for everyone shown.",
+        "Send this photo, brief, rated asset titles and recent post titles to OpenAI for three ideas? This may incur a model charge. Confirm image rights and permission for everyone shown.",
       )
     )
       return;
@@ -509,6 +512,7 @@ export default function Studio({
           visible: d.features,
           product: p.description,
           age: p.age,
+          libraryPreferences: preferences.slice(0,8),
           preferences: d.history
             .slice(0, 8)
             .map((x) => [x.theme, x.vote, x.inquiries]),
@@ -908,6 +912,30 @@ export default function Studio({
       }
     });
   }
+  function importMedia(item:Item){
+ if(!item.url||locked)return;
+ const assetUrl=item.url;
+ if(!confirm("Apply this "+item.kind+" to the open project? The current export will clear. Download any work you need first."))return;
+ run("Opening library item",async signal=>{
+ const response=await fetch(assetUrl,{signal,credentials:"omit"});if(!response.ok)throw Error("Open Library again to renew access.");
+ const media=await response.blob();signal.throwIfAborted();
+ const uploaded=new File([media],item.title,{type:media.type});
+ if(item.kind==="audio"){patch({music:uploaded});goto("Finish");viewAs("Sound")}
+ else{
+ const matched=products.find(x=>"rental:"+x.slug===item.id||(item.id==="room"&&x.slug==="facility"))||p;
+ if(events){
+ if(s.imported)throw Error("Choose an editable scene or add a new scene first.");
+ const scenes=d.shots.map((x,j)=>j===i?{...x,unit:matched.slug,source:uploaded,action:actionsFor(matched)[0],still:undefined,clip:undefined,stillKey:undefined,clipKey:undefined}:x);
+ patch({shots:scenes,approved:false});goto("Place")
+ }else{
+ const variants=d.custom[matched.slug]||[];
+ const custom={...d.custom,[matched.slug]:[...variants,{file:uploaded,label:item.title,features:"",approved:false}]};
+ set({...fresh(matched),custom,angle:variants.length+1,history:d.history});show([]);describe(undefined);consent(false);goto("Photo")
+ }
+ }
+ markUsed(true);tell("Applied "+item.title+".")
+ })
+ }
   const blob = s.clip || s.still;
   if (!ready) return <p>Opening Creative Studio…</p>;
   return (
@@ -1085,6 +1113,8 @@ export default function Studio({
             groups(["Copy", "Sound", "Export"], view, viewAs)}
           <div className="pane" ref={panel}>
             <fieldset disabled={locked}>
+              {incoming&&incoming.kind!=="video"&&!used&&<button className="primary" onClick={()=>importMedia(incoming)}>Apply {incoming.title}</button>}
+              {blob&&!s.imported&&((events&&tab==="Render")||(tab==="Direct"&&toolPage==="Render"))&&<SaveMedia key={i+"-"+blob.size} media={blob} title={p.title+" · "+(s.clip?"clip":"still")} prompt={s.action}/>}
               {events && tab !== "Finish" && (
                 <>
                   <EventControls
@@ -1094,6 +1124,9 @@ export default function Studio({
                     project={d}
                     p={p}
                     clips={clips}
+                    imports={imports}
+                    onImported={()=>markUsed(true)}
+                    incoming={!used&&incoming?.kind==="video"&&incoming.url?{title:incoming.title,url:incoming.url}:undefined}
                     patch={patch}
                     go={goto}
                     file={file}
@@ -2155,6 +2188,7 @@ export default function Studio({
                       {!!d.renders.length && (
                         <>
                           <Results files={d.renders} />
+ {d.renders.map((file,j)=><SaveMedia key={j+"-"+file.size} media={file} title={events?"Event Journey":p.title+" · "+d.format+(d.renders.length>1?" "+(j+1):"")} prompt={d.shots.map(b=>b.action).join(" ")}/>)}
                           {d.draft ? (
                             <Link href={"/admin/social-posts/" + d.draft}>
                               Open saved draft <ArrowUpRight size={16} />

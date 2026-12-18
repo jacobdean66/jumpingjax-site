@@ -1,0 +1,326 @@
+.social-posts-theme .marketing {
+  max-width: 930px;
+  margin: auto;
+  height: 100svh;
+  min-height: 500px;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 15px 0;
+  color: var(--sp-text);
+  font-size: 15px;
+  line-height: 1.4;
+  & * {
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  & :is(header, nav, .line, .bar, .sources) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  & header {
+    padding-bottom: 10px;
+  }
+  & :is(h1, h2, p) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  & h1 {
+    flex: 1;
+    font-size: 21px;
+    font-weight: 780;
+    letter-spacing: -0.04em;
+  }
+  & h2 {
+    font-size: 18px;
+    font-weight: 730;
+  }
+  & :is(button, a, summary) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    background: var(--sp-card);
+    border: 1px solid var(--sp-border);
+    padding: 9px 13px;
+    border-radius: 13px;
+    font-size: 14px;
+    color: var(--sp-text);
+    cursor: pointer;
+    font-weight: 690;
+    text-decoration: none;
+    gap: 7px;
+    line-height: 1.24;
+    overflow-wrap: anywhere;
+  }
+  & svg {
+    flex-shrink: 0;
+  }
+  & :is(button, a, summary):hover {
+    border-color: var(--sp-accent);
+  }
+  & :is(button, a):disabled {
+    opacity: 0.53;
+    cursor: default;
+  }
+  & :focus-visible {
+    outline: 2px solid var(--sp-focus);
+    outline-offset: 1px;
+  }
+  & nav {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--sp-border);
+  }
+  & nav button {
+    flex: 1;
+    padding: 8px 3px;
+    background: transparent;
+    border-color: transparent;
+  }
+  & button[aria-pressed="true"] {
+    color: #8bf9e5;
+    background: #0e393e;
+    border-color: #2a827b;
+  }
+  & .pane {
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 12px 2px max(16px, env(safe-area-inset-bottom));
+    scrollbar-width: thin;
+  }
+  & fieldset,
+  & article,
+  & details {
+    display: grid;
+    gap: 12px;
+    border: 0;
+    padding: 0;
+    margin: 0;
+  }
+  & article,
+  & details {
+    border-radius: 16px;
+    background: var(--sp-panel);
+    padding: 12px;
+    gap: 7px;
+  }
+  & details > * + * {
+    margin-top: 8px;
+  }
+  & summary {
+    color: var(--sp-primary);
+    justify-content: start;
+    background: none;
+    padding: 0;
+    border: 0;
+  }
+  & summary:before {
+    content: "+";
+  }
+  & details[open] summary:before {
+    content: "−";
+  }
+  & .bar {
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: 16px;
+    background: #163653;
+    margin-bottom: 9px;
+  }
+  & .line {
+    justify-content: space-between;
+  }
+  & .line h2 {
+    flex: 1;
+  }
+  & .hero,
+  & .primary {
+    background: #59e2ce;
+    color: #051f2b;
+  }
+  & .hero {
+    justify-content: start;
+    text-align: left;
+    padding: 16px 18px;
+    font-size: 18px;
+    gap: 14px;
+  }
+  & .hero span,
+  & .row span {
+    flex: 1;
+  }
+  & .hero small {
+    color: #124254;
+  }
+  & small {
+    display: block;
+    color: var(--sp-text-secondary);
+    font-size: 13px;
+    font-weight: 450;
+    line-height: 1.34;
+    margin-top: 3px;
+    overflow-wrap: anywhere;
+  }
+  & :is(.tiles, .tools, .double) {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  & .double {
+    align-items: end;
+  }
+  & .tools {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  & .tools > *,
+  & .row {
+    justify-content: start;
+    text-align: left;
+    gap: 11px;
+    padding: 14px;
+  }
+  & .tools svg {
+    color: #65dfce;
+  }
+  & .tools > *:nth-child(3n) svg {
+    color: #9bcaff;
+  }
+  & .tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  & .tile {
+    display: grid;
+    grid-template-columns: 1fr;
+    padding: 6px;
+    gap: 4px;
+    text-align: left;
+    align-content: start;
+  }
+  & .tile span {
+    aspect-ratio: 1.55;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: var(--sp-input);
+    color: #89caff;
+  }
+  & .tile :is(strong, small) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-inline: 5px;
+  }
+  & .tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    min-height: 0;
+  }
+  & label {
+    display: grid;
+    gap: 4px;
+    color: var(--sp-text-secondary);
+    font-size: 13px;
+  }
+  & :is(select, input:not([hidden]), textarea) {
+    display: block;
+    font: inherit;
+    font-size: 16px;
+    min-height: 44px;
+    border-radius: 12px;
+    padding: 10px;
+    border: 1px solid var(--sp-border);
+    background: var(--sp-input);
+    color: var(--sp-text);
+    width: 100%;
+    text-overflow: ellipsis;
+  }
+  & input[hidden] {
+    display: none !important;
+  }
+  & .viewer {
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    background: var(--sp-input);
+    padding: 6px;
+  }
+  & .viewer :is(img, video) {
+    max-height: 34svh;
+    object-fit: contain;
+    border-radius: 12px;
+  }
+  & .viewer audio {
+    width: 100%;
+  }
+  & .sources label {
+    flex: 1;
+  }
+  & .sources button {
+    position: relative;
+    padding: 4px;
+  }
+  & .sources img {
+    height: 74px;
+    width: 90px;
+    object-fit: contain;
+  }
+  & .sources svg {
+    position: absolute;
+    background: var(--sp-bg);
+    right: 0;
+    top: 0;
+  }
+  @media (max-width: 640px) {
+    padding: 6px 9px 0;
+    font-size: 14px;
+    & header {
+      gap: 4px;
+      padding-bottom: 6px;
+    }
+    & h1 {
+      font-size: clamp(16px, 5vw, 20px);
+    }
+    & :is(header, .line) :is(button, a) {
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+    & nav {
+      gap: 2px;
+      padding-bottom: 5px;
+    }
+    & nav button {
+      flex: auto;
+      white-space: nowrap;
+      font-size: clamp(10px, 2.81vw, 12px);
+      flex-direction: column;
+      gap: 3px;
+      padding: 4px 0;
+    }
+    & fieldset {
+      gap: 9px;
+    }
+    & :is(.tiles, .tools) {
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+    }
+    & .tools > * {
+      padding: 10px;
+      gap: 7px;
+      font-size: 13px;
+    }
+    & .tools small {
+      font-size: 12px;
+    }
+    & .tools > *:last-child {
+      grid-column: span 2;
+    }
+    & .hero {
+      padding: 12px;
+    }
+    & .double {
+      gap: 7px;
+    }
+  }
+}
