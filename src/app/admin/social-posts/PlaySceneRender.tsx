@@ -59,6 +59,7 @@ export default function PlaySceneRender({ category,product,preferModal, videoFai
   const saved = readStyle(room ? roomNotes(sceneCorrection(post.prompt)) : sceneCorrection(post.prompt));
   const savedNotes = saved.notes;
   const [cartoon, setCartoon] = useState(post.media_url ? true : saved.cartoon);
+  const [group, chooseGroup] = useState("Product play");
   const ideas = directorIdeas(category,product,month,10);
   const [layers,openLayers]=useState(false);
   const [visited,visit]=useState(false);
@@ -203,12 +204,16 @@ export default function PlaySceneRender({ category,product,preferModal, videoFai
       {cartoon === value ? "✓ " : ""}{value ? "Cartoon" : "Realistic"}
     </button>)}
   </div>;
-  const suggestions = <div className="grid grid-cols-2 gap-2" role="group" aria-label="Video ideas">
-    {ideas.map(idea => <button type="button" className="min-w-0 rounded-xl border border-slate-300 p-2 text-left aria-pressed:bg-indigo-100" key={idea.label} disabled={busy}
+  const groups = Array.from(new Set(ideas.map(idea=>idea.group)));
+  const activeGroup = groups.includes(group) ? group : groups[0];
+  const suggestions = <><label>Idea collection<select className="block min-h-11 w-full rounded-xl" value={activeGroup} disabled={busy} onChange={e=>chooseGroup(e.target.value)}>
+    {groups.map(name=><option key={name}>{name}</option>)}
+  </select></label><div className="grid grid-cols-2 gap-2" role="group" aria-label="Video ideas">
+    {ideas.filter(idea=>idea.group===activeGroup).map(idea => <button type="button" className="min-w-0 rounded-xl border border-slate-300 p-2 text-left aria-pressed:bg-indigo-100" key={idea.label} disabled={busy}
       aria-pressed={notes === idea.prompt} onClick={() => { setNotes(idea.prompt); setUseFrame(false); setError(""); }}>
       <small className="block font-bold text-indigo-700">{idea.group}</small><strong>{idea.label}</strong><span className="block text-xs">{idea.hook}</span>
     </button>)}
-  </div>;
+  </div></>;
   const input = <textarea id="scene-notes" aria-label={room ? "People and actions" : "Scene changes"} className="w-full rounded-lg border px-2 py-1 text-base leading-5"
     rows={post.media_url ? 3 : 2} maxLength={limit} value={notes} disabled={busy}
     onChange={e => { setNotes(e.target.value); setError(""); }}
@@ -295,7 +300,7 @@ export default function PlaySceneRender({ category,product,preferModal, videoFai
       post.media_url ? <>
         <p role="status" className="text-xs font-bold">{obsolete ? "Old clip · Room changed. Use the original for your next draft." : "Video ready · Tap play to review"}</p>
         <video src={post.media_url} poster={post.generated_image_url ?? undefined} controls playsInline preload="metadata" className="mx-auto h-[32svh] max-h-96 w-full rounded-xl bg-black object-contain" />
-        <label className="text-xs font-bold" htmlFor="scene-notes">{room ? "8 ideas · Real room locked for next draft" : "8 ideas for your inflatable · Tap to try"}</label>
+        <label className="text-xs font-bold" htmlFor="scene-notes">{ideas.length + (room ? " ideas · Real room locked for next draft" : " ideas for your inflatable · Tap to try")}</label>
         {suggestions}
         {styles}
         {input}

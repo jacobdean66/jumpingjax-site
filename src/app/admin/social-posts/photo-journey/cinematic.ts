@@ -99,7 +99,7 @@ async function predict(
   const headers = {
     "x-journey-scene": still
       ? "still"
-      : form.has("story")
+      : form.has("story") || form.has("studio")
         ? "action"
         : "motion",
   };
@@ -147,4 +147,13 @@ async function predict(
     onStatus("Submitted · rendering in background");
   });
   return pollJob(result.job, headers["x-journey-scene"], onStatus, signal);
+}
+
+export function generateStudioTake(image:Blob,brief:import("@/lib/social-posts/creative").Brief,still:boolean,onStatus:(message:string)=>void,signal:AbortSignal,checkpoint:Checkpoint){
+ const form=new FormData();
+ form.append("start",image,"shot.jpg");
+ form.append("requestId","journey-"+crypto.randomUUID());
+ form.append("consent",still?"approve-paid-story":"approve-paid-action");
+ form.append("studio",JSON.stringify(brief));
+ return predict(form,still,onStatus,signal,undefined,checkpoint);
 }

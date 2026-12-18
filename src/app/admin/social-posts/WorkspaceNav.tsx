@@ -1,15 +1,16 @@
 import Link from "next/link";
-import { Clapperboard, Files, Radar } from "lucide-react";
+import { Clapperboard, Files, Radar, Sparkles } from "lucide-react";
 
 export default function WorkspaceNav({ view }: { view?: string }) {
   return (
     <nav
       aria-label="Social Posts workspace"
-      className="my-4 grid grid-cols-3 gap-1 rounded-2xl border border-slate-700 bg-slate-950 p-1"
+      className="my-4 grid grid-cols-4 gap-1 rounded-2xl border border-slate-700 bg-slate-950 p-1"
     >
       {(
         [
           ["drafts", "Drafts", Files],
+          ["studio","Studio",Sparkles],
           ["viral", "Viral intelligence", Radar],
           ["modal", "Modal video", Clapperboard],
         ] as const
@@ -22,7 +23,7 @@ export default function WorkspaceNav({ view }: { view?: string }) {
             prefetch={false}
             aria-current={selected ? "page" : undefined}
             href={
-              "/admin/social-posts" + (id === "drafts" ? "" : "?view=" + id)
+              id==="studio"?"/admin/social-posts/studio":"/admin/social-posts" + (id === "drafts" ? "" : "?view=" + id)
             }
             style={{
               background: selected ? "#67e8cb" : "transparent",

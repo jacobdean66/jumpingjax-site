@@ -21,7 +21,7 @@ export function correctedImageDirection(prompt: string) {
   if (!notes) return direction;
   if (notes.startsWith(locationTag)) {
     direction = direction.replace("Set the pictured inflatable on a level grassy lawn in daylight.", "Use the rental setting below.")
-      .replace(/Theme for background decorations only: .*?No added text/, "No added text");
+      .replace("rainbow pennants and a cake table beyond the play zone", "rainbow pennants beyond the play zone");
   }
   return direction.replace(/Use the start of this action as the pose\.[\s\S]*?(?=Use fictional fully clothed children)/,
     "Show the start of the corrected action. Preserve everything else in the reference, including safe play and clear exits. ");

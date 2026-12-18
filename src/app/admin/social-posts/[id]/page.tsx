@@ -33,6 +33,9 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
   const sceneSource = post.media_type === "video" && post.status === "draft" && post.goal?.startsWith(scenePrefix)
     ? playSources().find(s => s.url === post.source_image_url) : null;
   const scene = sceneSource ? buildPlayScene(sceneSource, post.goal!.slice(scenePrefix.length), "", sceneCorrection(post.prompt)) : null;
+  const cards = post.post_placement === "carousel" && post.goal?.startsWith("Studio · ")
+    ? (await listSocialPostAssets(id)).filter(a => a.provider === "creative-studio" && a.url)
+      .sort((a,b) => Number(a.metadata.position) - Number(b.metadata.position)) : [];
   const lastVideo = scene && !post.media_url
     ? (await listSocialPostAssets(id)).find(a => a.asset_type === "video" && a.prediction_id) : null;
   const pendingVideo = lastVideo && !["failed", "canceled"].includes(lastVideo.generation_status ?? "") ? lastVideo.prediction_id : null;
@@ -57,6 +60,7 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
         </div>
         {brief}
         {modal&&<ModalStatus/>}
+        {auth.role === "owner" && !auth.identity.readOnly && <Link className="block py-3 font-bold text-teal-300" href={"/admin/social-posts/studio?item="+encodeURIComponent(sceneSource!.title)}>Direct a new ad in Creative Studio →</Link>}
         <PlaySceneRender category={sceneSource!.category} product={sceneSource!.title} preferModal={modal} videoFailed={lastVideo?.generation_status === "failed"} month={Number(new Intl.DateTimeFormat("en-US", { month: "numeric", timeZone: "America/New_York" }).format(new Date()))} key={post.updated_at + pendingVideo + lastVideo?.generation_status} lastVideoId={lastVideo?.id ?? null} post={post} token={token} motion={scene.motion}
         canEditFrame={samePostFrame(post.generated_image_url, id, process.env.NEXT_PUBLIC_SUPABASE_URL)} owner={auth.role === "owner"} blocked={blocked} pendingVideo={pendingVideo} />
         <details className="border-b border-slate-700">
@@ -67,7 +71,14 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Dashboard navigation</summary>
           {header}
         </details>
-      </> : <>{header}{back}{brief}{editor}</>}
+      </> : <>{header}{back}{brief}
+        {!!cards.length && <section className="my-4"><h2>Carousel · {cards.length} cards</h2>
+          <p>Download each card in order for manual posting. The main preview shows the first card.</p>
+          <div className="flex gap-3">{cards.map((a,i)=><a key={a.id} href={a.url!} target="_blank" rel="noopener noreferrer" className="min-w-0 text-sky-300">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className="max-w-28 rounded-lg" src={a.url!} alt={"Card "+(i+1)}/>Open {i+1}
+          </a>)}</div></section>}
+        {editor}</>}
     </section></main>
   );
 }

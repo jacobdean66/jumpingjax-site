@@ -15,6 +15,8 @@ export const LLM_DEFAULTS = {
 } as const;
 
 export type LlmJsonRequest = {
+  /** Optional owner-approved, normalized Studio thumbnail. */
+  studioJpeg?: string;
   system: string;
   user: string;
   temperature?: number;
@@ -161,7 +163,7 @@ export function createOpenAiJsonClient(options?: {
             request.maxOutputTokens ?? LLM_DEFAULTS.maxOutputTokens,
           messages: [
             { role: "system", content: system },
-            { role: "user", content: user },
+            { role: "user", content: request.studioJpeg ? [{type:"text",text:user},{type:"image_url",image_url:{url:"data:image/jpeg;base64,"+request.studioJpeg,detail:"low"}}] : user },
           ],
         });
 

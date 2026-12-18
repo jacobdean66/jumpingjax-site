@@ -1,0 +1,416 @@
+.social-posts-theme .jjxStudio {
+  --edge: 1px solid var(--sp-border);
+  max-width: 1060px;
+  margin: auto;
+  padding: 10px 16px 16px;
+  display: grid;
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  height: 100svh;
+  min-height: 630px;
+  gap: 10px;
+  color: var(--sp-text);
+  font-size: 15px;
+  line-height: 1.35;
+  & * {
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  & :is(header, .line, .banner, nav, .switches, .shots, .check) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  & header small,
+  .shots small {
+    margin-left: auto;
+  }
+  & h1 {
+    font-size: 21px;
+    font-weight: 780;
+    letter-spacing: -0.03em;
+  }
+  & h2 {
+    font-size: 19px;
+    font-weight: 720;
+    line-height: 1.22;
+  }
+  & :is(p, h1, h2) {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  & :is(small, label) {
+    color: var(--sp-text-secondary);
+    font-size: 13px;
+  }
+  & :is(button, .upload, a, summary) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 7px 12px;
+    border-radius: 12px;
+    background: var(--sp-nested);
+    border: var(--edge);
+    color: var(--sp-text);
+    font-weight: 650;
+    font-size: 14px;
+    cursor: pointer;
+    line-height: 1.2;
+  }
+  & summary {
+    justify-content: start;
+    color: var(--sp-primary);
+  }
+  & summary:before {
+    content: "+";
+  }
+  & details[open] summary:before {
+    content: "−";
+  }
+  & details > * + * {
+    margin-top: 8px;
+  }
+  & :is(button, .upload, a):hover {
+    border-color: var(--sp-primary);
+  }
+  & :is(:focus-visible, .upload:focus-within) {
+    outline: 2px solid var(--sp-focus);
+    outline-offset: 1px;
+  }
+  & :disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+  & button.primary {
+    background: #52e0cc;
+    color: #061a24;
+  }
+  & button[aria-pressed="true"] {
+    border-color: #59ddcb;
+    background: #103d46;
+    color: #8cf9e3;
+  }
+  & nav {
+    border-bottom: var(--edge);
+    padding-bottom: 8px;
+  }
+  & :is(nav, .switches) button {
+    flex: 1;
+    background: transparent;
+    border-color: transparent;
+    padding-inline: 3px;
+  }
+  & .switches {
+    padding: 5px;
+    border-bottom: var(--edge);
+    gap: 2px;
+  }
+  & .banner {
+    background: #203953;
+    padding: 4px 10px;
+    border-radius: 12px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+    max-height: 100px;
+    overflow: auto;
+  }
+  & .banner span {
+    flex: 1;
+  }
+  & .desk {
+    grid-row: 4;
+    display: grid;
+    grid-template-columns: 40% 1fr;
+    gap: 16px;
+    min-height: 0;
+  }
+  & :is(aside, section, article) {
+    background: var(--sp-panel);
+    border: var(--edge);
+    border-radius: 20px;
+    min-height: 0;
+    overflow: hidden;
+  }
+  & aside {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at top, #193957, #0a1727);
+    padding: 14px;
+    gap: 14px;
+    flex-direction: column;
+  }
+  & .stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 9/16;
+    height: calc(100% - 112px);
+    max-width: 100%;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #07101a;
+    box-shadow: 0 6px 24px #04091577;
+  }
+  & .stage :is(canvas, video, .blob) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  & .play {
+    position: absolute;
+    bottom: 5px;
+    left: 5px;
+    padding: 0;
+    width: 44px;
+    background: #07101ac9;
+    border-radius: 50%;
+  }
+  & .seek {
+    position: absolute;
+    bottom: 8px;
+    right: 4px;
+    width: calc(100% - 62px);
+  }
+  & .rail {
+    width: 100%;
+    display: grid;
+    gap: 6px;
+  }
+  & .shots button {
+    flex: 1;
+    font-size: 12px;
+    padding: 5px;
+    flex-wrap: wrap;
+  }
+  & section {
+    display: flex;
+    flex-direction: column;
+  }
+  & .pane {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    padding: 18px;
+  }
+  & fieldset,
+  article {
+    display: grid;
+    gap: 12px;
+    border: 0;
+    margin: 0;
+    padding: 0;
+  }
+  & article {
+    background: var(--sp-card);
+    padding: 14px;
+  }
+  & .line {
+    justify-content: space-between;
+  }
+  & .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: end;
+  }
+  & label {
+    display: grid;
+    gap: 4px;
+  }
+  & .check {
+    display: flex;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  & input[type="checkbox"] {
+    width: 21px !important;
+    min-width: 21px;
+    height: 21px !important;
+    accent-color: var(--sp-accent);
+  }
+  &
+    :is(
+      input:not([type="checkbox"], [type="range"], [type="file"]),
+      textarea,
+      select
+    ) {
+    border: var(--edge);
+    background: var(--sp-input);
+    color: var(--sp-text);
+    width: 100%;
+    border-radius: 11px;
+    padding: 9px;
+    font-size: 16px;
+    min-height: 44px;
+    text-overflow: ellipsis;
+  }
+  & input[type="range"] {
+    accent-color: var(--sp-accent);
+    padding: 0;
+    min-height: 32px;
+  }
+  & .upload {
+    position: relative;
+    overflow: hidden;
+  }
+  & .upload input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    cursor: pointer;
+  }
+  & .warn {
+    color: var(--sp-warning);
+  }
+  & audio {
+    width: 100%;
+    height: 42px;
+  }
+  & .results {
+    display: flex;
+    gap: 8px;
+    overflow: auto;
+  }
+  & .results > div {
+    flex: 1;
+    min-width: 100px;
+    display: grid;
+    justify-items: center;
+    gap: 4px;
+  }
+  & .results :is(video, img) {
+    max-height: 245px;
+    border-radius: 12px;
+  }
+  @media (max-width: 740px) {
+    padding: 5px 9px max(6px, env(safe-area-inset-bottom));
+    gap: 5px;
+    & header h1 {
+      font-size: 18px;
+    }
+    & header a {
+      padding: 8px;
+      border: 0;
+      background: none;
+    }
+    & nav {
+      gap: 3px;
+      padding-bottom: 4px;
+    }
+    & nav button {
+      flex-direction: column;
+      font-size: 12px;
+      gap: 3px;
+      padding: 4px;
+    }
+    & .desk {
+      grid-template-columns: 100%;
+      grid-template-rows: clamp(154px, 25svh, 228px) minmax(0, 1fr);
+      gap: 7px;
+    }
+    & aside {
+      flex-direction: row;
+      padding: 6px 10px;
+      gap: 12px;
+    }
+    & .stage {
+      height: 100%;
+      flex-shrink: 0;
+      border-radius: 10px;
+    }
+    & .rail {
+      gap: 3px;
+    }
+    & .rail strong {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 14px;
+    }
+    & .rail small {
+      font-size: 11px;
+    }
+    & .shots {
+      display: grid;
+      gap: 3px;
+    }
+    & .shots button {
+      min-height: clamp(30px, 5.25svh, 44px);
+      padding: 4px 9px;
+    }
+    & .switches button {
+      font-size: 12px;
+    }
+    & .pane {
+      padding: 11px;
+    }
+    & fieldset,
+    article {
+      gap: 9px;
+    }
+    & .seek {
+      width: calc(100% - 50px);
+    }
+    & .play {
+      left: 0;
+      bottom: 1px;
+    }
+    & .pair {
+      gap: 7px;
+    }
+    & .pair :is(button, .upload) {
+      font-size: 13px;
+      padding: 6px;
+    }
+  }
+}
+.social-posts-theme .jjxStudio {
+  & .zoomButton {
+    padding: 0 4px;
+    justify-content: space-between;
+    background: none;
+    border: 0;
+    min-height: 26px;
+  }
+  & .zoomButton svg {
+    flex-shrink: 0;
+    color: var(--sp-accent);
+  }
+  & :is(nav, .switches) button[aria-pressed="true"] {
+    border-color: #3a776f;
+    background: #103d46;
+  }
+  & .zoom {
+    grid-template-columns: 55% 1fr;
+  }
+  @media (max-width: 740px) {
+    & .zoom {
+      grid-template-columns: 100%;
+      grid-template-rows: minmax(0, 1.8fr) minmax(160px, 1fr);
+    }
+    & .zoom aside {
+      position: relative;
+      padding: 4px;
+    }
+    & .zoom .rail {
+      width: 44px;
+      position: absolute;
+      right: 4px;
+      top: 6px;
+    }
+    & .zoom .rail :is(strong, small, .shots) {
+      display: none;
+    }
+    & .zoomButton {
+      min-height: 44px;
+      justify-content: center;
+    }
+    & .zoom .stage {
+      max-width: calc(100% - 66px);
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import {briefSchema,direction} from "@/lib/social-posts/creative";
 import { createHash, createHmac } from "node:crypto";
 import {
   storySchema,
@@ -204,7 +205,14 @@ export async function POST(req: Request) {
     const block = await paidGenerationProtectionBlock();
     if (block) return fail("Paid generation protection unavailable.", 503);
     let input, prompt;
-    if (still) {
+    if(form.has("studio")&&(still||directed)){
+      const parsed=briefSchema.safeParse(JSON.parse(String(form.get("studio"))));
+      if(!parsed.success)return fail("Review the shot details.");
+      const image=await frame(form.get("start"));
+      if(!image)return fail("Missing studio frame.");
+      prompt=direction(parsed.data,!still);
+      input=still?{image_input:[image],prompt,aspect_ratio:"9:16",output_format:"jpg"}:{image,prompt,duration:5,resolution:"720p",camera_fixed:parsed.data.beat.camera==="Locked"};
+    } else if (still) {
       const parsed = storySchema.safeParse(
         JSON.parse(String(form.get("story"))),
       );
