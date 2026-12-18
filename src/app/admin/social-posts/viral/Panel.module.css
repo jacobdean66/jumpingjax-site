@@ -228,3 +228,24 @@
     width: 100%;
   }
 }
+.stats,
+.pair {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.stats strong {
+  display: block;
+  color: var(--mint);
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+.stats small {
+  font-size: 0.73rem;
+}
+.quote {
+  color: var(--mint);
+}

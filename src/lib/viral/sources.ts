@@ -134,7 +134,7 @@ async function events(): Promise<Item[]> {
 }
 
 // Hosts are constants. Competitor URLs only supply identifiers.
-function identify(value: string) {
+export function identify(value: string) {
   const key = value
     .trim()
     .replace(/^https?:\/\/(www\.)?/i, "")

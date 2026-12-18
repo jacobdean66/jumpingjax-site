@@ -1,8 +1,9 @@
+import { directory as market, updateDirectory } from "./market";
 import { activeGame, matchLocalGame } from "./occasion";
 import { scenePrefix } from "../social-posts/play-scene";
 import { createHash } from "node:crypto";
 import { createServiceRoleClient } from "../supabase/admin";
-import { discover, competitors } from "./sources";
+import { discover, competitors, identify } from "./sources";
 import { score, learning } from "./engine";
 
 // Owner cookies are scoped to one installation. Never accept a browser tenant or API key.
@@ -189,8 +190,52 @@ export async function calendarMatch(s: Data) {
 }
 export async function handle({ action, id, ...body }: Data) {
   let report;
-  const s = await settings();
-  if (action === "calendar") {
+  const latest = (await list("settings"))[0];
+  const s = latest?.settings;
+  if (!s) throw Error("Install the business profile first.");
+  if (action === "business" || action === "accounts") {
+    if (body.version !== latest.id)
+      throw Error("Entry changed. Refresh and retry.");
+    const directory =
+      action === "business"
+        ? updateDirectory(latest.directory, body.business)
+        : latest.directory;
+    let accounts: string[] = s.competitors || [];
+    if (action === "accounts") {
+      if (
+        !Array.isArray(body.accounts) ||
+        body.accounts.length > 32 ||
+        body.accounts.some(
+          (v: unknown) =>
+            typeof v !== "string" || v.length > 150 || !identify(v),
+        )
+      )
+        throw Error(
+          "Entry needs up to 32 direct profile links or YouTube handles.",
+        );
+      accounts = [...new Set<string>(body.accounts)];
+    } else {
+      const previous = market(latest.directory).find(
+        (b) => b.id === body.business.id,
+      )?.social;
+      if (previous && accounts.includes(previous)) {
+        const current = directory.at(-1);
+        accounts = [
+          ...new Set(
+            accounts
+              .map((c) =>
+                c === previous ? (current.hidden ? "" : current.social) : c,
+              )
+              .filter(Boolean),
+          ),
+        ];
+      }
+    }
+    await add("settings", {
+      directory,
+      settings: { ...s, competitors: accounts },
+    });
+  } else if (action === "calendar") {
     const match = await calendarMatch(s);
     if (!match)
       throw Error(
@@ -198,11 +243,15 @@ export async function handle({ action, id, ...body }: Data) {
       );
     id = match.id;
   } else if (action === "settings")
-    await add("settings", { settings: profile(body.settings) });
+    await add("settings", {
+      settings: profile({ ...body.settings, competitors: s.competitors }),
+      directory: latest.directory,
+    });
   else if (action === "restore")
     await add("settings", {
       settings: (await get("settings", id)).payload.settings,
       restored: id,
+      directory: latest.directory,
     });
   else if (action === "search") report = await search(s, body.query || {});
   else if (action === "revisit") {
@@ -344,7 +393,12 @@ export async function handle({ action, id, ...body }: Data) {
   return {
     history,
     calendar: activeGame(current)?.title,
-    versions,
+    directory: versions[0].directory,
+    versions: versions.map(({ id, created, settings }) => ({
+      id,
+      created,
+      settings,
+    })),
     settings: current,
     insights,
     status: report?.status ?? last[0]?.status ?? [],

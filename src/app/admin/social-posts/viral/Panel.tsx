@@ -12,6 +12,8 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
+import Tracker from "./Tracker";
+import type { Business } from "@/lib/viral/market";
 import s from "./Panel.module.css";
 import Trending from "./Trending";
 import { HistoryNav, useSuggestions } from "../marketing/SuggestionHistory";
@@ -55,6 +57,7 @@ type Entry = {
   sceneReady?: boolean;
 };
 type Data = {
+  directory?: Business[];
   calendar?: string;
   settings: SettingsData;
   history: Entry[];
@@ -585,7 +588,7 @@ export default function Panel({ sources }: Library) {
     retry.current = () => void run(action, payload, historyIndex);
     setError("");
     setMessage("");
-    if (action !== "load" && action !== "revisit")
+    if (!["load", "revisit", "business", "accounts"].includes(action))
       anchor.current?.scrollIntoView({ block: "start" });
     setBusy(
       action === "search"
@@ -618,6 +621,7 @@ export default function Panel({ sources }: Library) {
       if (!Array.isArray(state.history))
         throw new Error("Incomplete workspace response.");
       setData(state);
+      if (action === "load" && location.hash === "#competitors") navigate(1);
       if (action === "calendar") {
         navigate(0);
         setSelected(state.history[0]?.id || "");
@@ -627,6 +631,10 @@ export default function Panel({ sources }: Library) {
         if (action === "search" && state.searchId)
           setSearchAt(searches.append(state.searchId));
         else if (historyIndex != null) setSearchAt(historyIndex);
+        if (tab === 1 && action === "search" && !state.matched?.length) {
+          setMessage("No new matches. " + state.status.join(" · "));
+          return;
+        }
         navigate(0);
         setFilter("Matches");
         setMessage(
@@ -654,9 +662,14 @@ export default function Panel({ sources }: Library) {
       }
       if (action === "studio")
         setMessage("Scene prepared. Open the saved draft to review it.");
-      if (["settings", "restore", "metrics"].includes(action))
+      if (
+        ["business", "accounts", "settings", "restore", "metrics"].includes(
+          action,
+        )
+      )
         setMessage(action === "restore" ? "Settings restored." : "Saved.");
     } catch (err) {
+      anchor.current?.scrollIntoView({ block: "start" });
       setError(
         err instanceof Error ? err.message : "Could not complete the request.",
       );
@@ -698,7 +711,7 @@ export default function Panel({ sources }: Library) {
     );
   return (
     <div className={s.root} ref={anchor}>
-      <Trending />
+      {tab !== 1 && <Trending />}
       <div className={s.line}>
         <div>
           <small>{settings?.business} · Research workspace</small>
@@ -816,13 +829,22 @@ export default function Panel({ sources }: Library) {
               )}
             </form>
           )}
-          {(tab === 1 || tab === 5) && (
+          {tab === 1 && (
+            <Tracker
+              changes={data.directory}
+              version={data.versions[0].id}
+              accounts={settings.competitors}
+              run={run}
+              signals={history.map((e) => e.item.competitor)}
+            />
+          )}
+          {tab === 5 && (
             <form
               key={JSON.stringify(settings) + tab}
               className={s.card}
               onSubmit={(ev) => {
                 const changes: Fields = form(ev);
-                for (const key of ["topics", "competitors"])
+                for (const key of ["topics"])
                   if (typeof changes[key] === "string")
                     changes[key] = changes[key]
                       .split(/\n/)
@@ -833,81 +855,58 @@ export default function Panel({ sources }: Library) {
                 void run("settings", { settings: { ...settings, ...changes } });
               }}
             >
-              <h3>{tab === 1 ? "Competitor tracker" : "Research settings"}</h3>
-              {tab === 1 ? (
-                <>
-                  <label>
-                    Public accounts · one per line
-                    <textarea
-                      name="competitors"
-                      rows={5}
-                      defaultValue={settings.competitors.join("\n")}
+              <h3>Research settings</h3>
+              <small>Review jobs in the last 24 hours · {data.usage}</small>
+              <div className={s.grid}>
+                {[
+                  "business",
+                  "industry",
+                  "location",
+                  "audience",
+                  "threshold",
+                  "revisions",
+                ].map((k) => (
+                  <label key={k}>
+                    {label(k)}
+                    <input
+                      name={k}
+                      defaultValue={settings[k]}
+                      min={0}
+                      max={k === "revisions" ? 1 : 100}
+                      type={
+                        ["threshold", "revisions"].includes(k)
+                          ? "number"
+                          : "text"
+                      }
                     />
                   </label>
-                  <Values value={data.insights} />
-                </>
-              ) : (
-                <>
-                  <small>Review jobs in the last 24 hours · {data.usage}</small>
-                  <div className={s.grid}>
-                    {[
-                      "business",
-                      "industry",
-                      "location",
-                      "audience",
-                      "threshold",
-                      "revisions",
-                    ].map((k) => (
-                      <label key={k}>
-                        {label(k)}
-                        <input
-                          name={k}
-                          defaultValue={settings[k]}
-                          min={0}
-                          max={k === "revisions" ? 1 : 100}
-                          type={
-                            ["threshold", "revisions"].includes(k)
-                              ? "number"
-                              : "text"
-                          }
-                        />
-                      </label>
-                    ))}
-                  </div>
-                  {["brand", "facts", "cta", "topics"].map((k) => (
-                    <label key={k}>
-                      {k === "topics"
-                        ? "Topics · one per line"
-                        : k === "cta"
-                          ? "Call to action"
-                          : label(k)}
-                      <textarea
-                        name={k}
-                        rows={k === "topics" ? 6 : 3}
-                        defaultValue={
-                          k === "topics"
-                            ? settings.topics.join("\n")
-                            : settings[k]
-                        }
-                      />
-                    </label>
-                  ))}
-                </>
-              )}
-              <button className={s.primary}>
-                Save {tab === 1 ? "competitors" : "settings"}
-              </button>
+                ))}
+              </div>
+              {["brand", "facts", "cta", "topics"].map((k) => (
+                <label key={k}>
+                  {k === "topics"
+                    ? "Topics · one per line"
+                    : k === "cta"
+                      ? "Call to action"
+                      : label(k)}
+                  <textarea
+                    name={k}
+                    rows={k === "topics" ? 6 : 3}
+                    defaultValue={
+                      k === "topics" ? settings.topics.join("\n") : settings[k]
+                    }
+                  />
+                </label>
+              ))}
+              <button className={s.primary}>Save settings</button>
             </form>
           )}
-          {tab === 1 &&
-            settings.competitors.map((c) => (
-              <button
-                key={c}
-                onClick={() => run("search", { query: { competitor: c } })}
-              >
-                Research {c}
-              </button>
-            ))}
+          {tab === 1 && data.insights.length > 0 && (
+            <details className={s.card}>
+              <summary>Account insights</summary>
+              <Values value={data.insights} />
+            </details>
+          )}
           {tab === 2 && (
             <form className={s.card} onSubmit={(ev) => run("video", form(ev))}>
               <h3>Analyze my video</h3>
@@ -987,7 +986,9 @@ export default function Panel({ sources }: Library) {
                   View all opportunities
                 </button>
               )}
-              {!filtered.length && <p>No matching research yet.</p>}
+              {tab !== 1 && !filtered.length && (
+                <p>No matching research yet.</p>
+              )}
               <div className={filtered.length > 1 ? s.cards : s.stack}>
                 {filtered.slice(0, limit).map((entry) => (
                   <Opportunity
