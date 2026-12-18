@@ -1,5 +1,6 @@
 "use client";
-import Ideas,{IdeaContext} from "../marketing/Ideas";
+import Themes from "../marketing/Themes";
+import {IdeaContext} from "../marketing/Ideas";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { EventControls, type SavedClip } from "./EventControls";
 import { startEvent, readyShot, eventReferences } from "./event";
@@ -1407,19 +1408,14 @@ export default function Studio({
                       }}
                     />
                   </div>
-                  <Ideas kind="World" button="Explore 5 themes" label="Theme" change={v=>{patch({world:worlds.findIndex(w=>w[0]===v)},false);show([])}}/>
-                  <Select
-                    label="Theme"
-                    value={worlds[d.world]?.[0] || "Choose for me"}
-                    list={["Choose for me", ...worlds.map((w) => w[0])]}
-                    change={(v) => {
-                      patch(
-                        { world: worlds.findIndex((w) => w[0] === v) },
-                        false,
-                      );
+                  <div className="line">
+                    <strong>{worlds[d.world]?.[0] || "Choose for me"}</strong>
+                    <Themes single value={worlds[d.world]?.[0]} change={(v)=>{
+                      patch({world:worlds.findIndex(w=>w[0]===v)},false);
                       show([]);
-                    }}
-                  />
+                    }}/>
+                  </div>
+                  {d.world>=0&&<button type="button" onClick={()=>{patch({world:-1},false);show([])}}>Choose for me</button>}
                   <label>
                     Story collection
                     <select

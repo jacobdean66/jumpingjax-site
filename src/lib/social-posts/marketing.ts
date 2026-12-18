@@ -1,3 +1,4 @@
+import { worlds } from "./creative";
 export type MediaKind = "image" | "video" | "audio" | "concept";
 export type Item = {
   id: string;
@@ -163,8 +164,15 @@ export function rankedBriefs(
   return [...briefs].sort((a, b) => score(b.campaign) - score(a.campaign));
 }
 export function shotPrompt(text: string, mode: string) {
+  const themes = /^Creative theme — (.+)\n/.exec(text)?.[1].split(" + ");
+  const premises = themes
+    ? worlds
+        .filter((w) => themes.includes(w[0]) && !text.includes(w[2]))
+        .map((w) => w[2])
+    : [];
   return [
     text.trim(),
+    ...premises,
     mode === "Cinematic"
       ? "A controlled tracking shot, cinematic depth and a steady finish."
       : mode === "Photorealistic"

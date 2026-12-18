@@ -1,4 +1,5 @@
 "use client";
+import Themes from "../marketing/Themes";
 import Ideas from "../marketing/Ideas";
 import type { Kind } from "@/lib/social-posts/idea-deck";
 import { useId, useEffect, useRef, useState } from "react";
@@ -55,7 +56,6 @@ export function Field({
         "Describe the ad": "Direction",
         "Direct the action": "Action",
         "Reaction or payoff": "Reaction",
-        "Ad theme": "Theme",
         "Setting & atmosphere": "Setting",
         "Inflatable motion & details": "Motion",
         "Social caption": "Caption",
@@ -75,18 +75,22 @@ export function Field({
     onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       change(e.target.value),
   };
-  if (kind)
+  if (kind || label === "Ad theme")
     return (
       <div>
         <div className="jjx-field">
           <label htmlFor={id}>{label}</label>
-          <Ideas
-            kind={kind}
-            label={label}
-            value={value}
-            change={change}
-            max={max}
-          />
+          {kind ? (
+            <Ideas
+              kind={kind}
+              label={label}
+              value={value}
+              change={change}
+              max={max}
+            />
+          ) : (
+            <Themes value={value} change={change} max={max} />
+          )}
         </div>
         {multi ? (
           <textarea id={id} rows={2} {...props} />

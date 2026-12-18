@@ -456,12 +456,10 @@ const suggestedCampaigns = SOCIAL_CAMPAIGNS.filter(
 );
 export type Kind =
   | "Prop"
-  | "World"
   | "Campaign"
   | "Destination"
   | "Title"
   | "Direction"
-  | "Theme"
   | "Caption"
   | "Action"
   | "Reaction"
@@ -559,10 +557,11 @@ export function five(kind: Kind, c: Context, turn: number) {
   const actions = actionsFor({ title: subject, category: c.category || "" });
   const style = c.theme?.trim();
   const motifs =
-    kind === "Theme" || c.journey || c.empty
-      ? []
-      : stories.filter((x) => style?.includes(x[0]));
-  const preset = worlds.find((x) => x[0] === style);
+    c.journey || c.empty ? [] : stories.filter((x) => style?.includes(x[0]));
+  const preset = worlds
+    .filter((x) => style?.split(" + ").includes(x[0]))
+    .map((x) => x[2])
+    .join(" ");
   const productOnly = c.empty && !c.journey;
   const palette = c.journey ? journey : stories;
   return Array.from({ length: 5 }, (_, i) => {
@@ -591,12 +590,7 @@ export function five(kind: Kind, c: Context, turn: number) {
       actions[(turn * 2 + (i === 4 ? 1 : 0)) % actions.length] + ".";
     const motion = effects[n % effects.length];
     const physical =
-      !c.journey &&
-      c.category &&
-      !c.empty &&
-      (i === 2 || i === 4) &&
-      !motif &&
-      kind !== "Theme";
+      !c.journey && c.category && !c.empty && (i === 2 || i === 4) && !motif;
     const action = productOnly ? motion : physical ? productAction : act;
     const visual = productOnly ? "Focus on " + detail + "." : action;
     const finish = productOnly
@@ -625,7 +619,7 @@ export function five(kind: Kind, c: Context, turn: number) {
           : "Keep the attraction in the source photo. ");
     const treatment = style
       ? preset
-        ? preset[2] + " "
+        ? preset + " "
         : kind === "Direction" && c.product && !c.campaign
           ? "Style the scene as " + style + ". "
           : ""
@@ -650,8 +644,8 @@ export function five(kind: Kind, c: Context, turn: number) {
       !preset &&
       !c.journey &&
       !c.empty &&
-      kind !== "Theme" &&
-      !indoor && !c.venue
+      !indoor &&
+      !c.venue
         ? themeCue(style, turn, i) + " "
         : "";
     const preview = cue + frame + shot;
@@ -674,7 +668,6 @@ export function five(kind: Kind, c: Context, turn: number) {
             : physical
               ? crew + " · " + angles[n % angles.length]
               : title;
-    const world = worlds[n % worlds.length];
     const campaign = suggestedCampaigns[n % suggestedCampaigns.length];
     const destination =
       (destinations[c.destination || "Place"] || destinations.Place)[
@@ -685,11 +678,9 @@ export function five(kind: Kind, c: Context, turn: number) {
       ".";
     const content: Record<Kind, string> = {
       Prop: props[n % props.length],
-      World: world[0],
       Campaign: campaign.id,
       Destination: destination,
       Title: headline,
-      Theme: theme,
       Direction: direction,
       Scene: direction,
       Caption: caption,
@@ -713,12 +704,7 @@ export function five(kind: Kind, c: Context, turn: number) {
       lens,
       preview,
       option: kind === "Campaign" ? campaign.label : content[kind],
-      example:
-        kind === "Campaign"
-          ? campaign.description
-          : kind === "World"
-            ? world[1] + " " + world[2]
-            : "",
+      example: kind === "Campaign" ? campaign.description : "",
     };
   });
 }

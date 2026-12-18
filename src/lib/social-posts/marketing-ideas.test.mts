@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { worlds } from "./creative";
 import { five, stories, type Kind } from "./idea-deck";
 
 import { evaluateEditedPromptCompliance } from "./agents/agent-compliance-gate";
@@ -11,8 +12,6 @@ test("five choices on every refresh with no repeats between adjacent sets", () =
     "Direction",
     "Title",
     "Caption",
-    "Theme",
-    "World",
     "Action",
     "Reaction",
     "Setting",
@@ -92,4 +91,32 @@ test("custom themes steer the five previews, including when a device reopens the
   assert.ok(sports.every((x, i) => x.preview !== space[i].preview));
   assert.match(sports.map((x) => x.preview).join(" "), /bleachers/);
   assert.match(space.map((x) => x.preview).join(" "), /porthole/);
+});
+
+test("100 distinct, readable themes reach both studios and work in combinations", () => {
+  assert.equal(worlds.length, 100);
+  for (const index of [0, 1, 2, 3])
+    assert.equal(new Set(worlds.map((w) => w[index])).size, 100);
+  for (const [name, , premise] of worlds) {
+    const ads = five("Direction", { theme: name }, 0);
+    assert.ok(
+      ads.every((ad) => ad.direction.includes(premise)),
+      name,
+    );
+    assert.ok(
+      shotPrompt(
+        "Creative theme — " + name + "\nA candid shot.",
+        "Standard",
+      ).includes(premise),
+    );
+  }
+  const mixed = shotPrompt(
+    "Creative theme — " +
+      worlds[21][0] +
+      " + " +
+      worlds[22][0] +
+      "\nWide shot.",
+    "Standard",
+  );
+  assert.ok(mixed.includes(worlds[21][2]) && mixed.includes(worlds[22][2]));
 });

@@ -53,7 +53,6 @@ export default function Ideas({
     if (rows.length && !box.current?.open) box.current?.showModal();
   }, [rows]);
   const multi = [
-    "Theme",
     "Direction",
     "Caption",
     "Setting",
@@ -62,7 +61,7 @@ export default function Ideas({
     "Motion",
     "Narration",
   ].includes(kind);
-  const join = kind === "Theme" ? " + " : " ";
+  const join = " ";
   const selected = picked.join(join);
   const combined = [value.trim(), selected].filter(Boolean).join(join);
   function close() {
@@ -153,11 +152,6 @@ export default function Ideas({
                         <span>{row.preview}</span>
                       )}
                       {row.example && <span>{row.example}</span>}
-                      {kind === "Theme" && (
-                        <span>
-                          {row.action} {row.finish}
-                        </span>
-                      )}
                     </button>
                     {kind === "Direction" && (
                       <div>

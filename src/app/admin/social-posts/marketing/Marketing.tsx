@@ -1,4 +1,5 @@
 "use client";
+import Themes from "./Themes";
 import Ideas, { IdeaContext, advance } from "./Ideas";
 import { five } from "@/lib/social-posts/idea-deck";
 import BrowserHistory from "./BrowserHistory";
@@ -460,13 +461,7 @@ export default function Marketing({ initial }: { initial: string }) {
       <div>
         <div className="line">
           <label htmlFor="jjx-theme">Creative theme</label>
-          <Ideas
-            kind="Theme"
-            button="5 themes"
-            value={theme}
-            change={setTheme}
-            max={150}
-          />
+          <Themes value={theme} change={setTheme} max={150} />
         </div>
         <input
           id="jjx-theme"
