@@ -1,10 +1,12 @@
 "use client";
 import {
   useOnRestore,
+  useDraftCheckpoint,
   useField,
   LatestJourney,
   useResetResult,
 } from "../draft";
+import { flushSync } from "react-dom";
 import { useEffect, useRef, useState } from "react";
 import { Camera, Plus, WandSparkles, ArrowRight, Check, X } from "lucide-react";
 import {
@@ -251,6 +253,7 @@ export default function AutoJourney({ owner }: { owner: string }) {
   );
 }
 function Editor() {
+  const saveCheckpoint = useDraftCheckpoint();
   const resetResult = useResetResult();
   const [portraits, setPortraits] = useField<Portrait[]>("setup.portraits", [
     newPortrait("first"),
@@ -290,8 +293,8 @@ function Editor() {
     "setup.checkpoint",
     null,
   );
-  useOnRestore(async () => {
-    if (!checkpoint) return;
+  async function restore() {
+    if (!checkpoint || controller.current) return;
     const { job, motionIndex } = checkpoint;
     const shots = checkpoint.shots.map((shot) => ({ ...shot }));
     const task = new AbortController();
@@ -320,6 +323,9 @@ function Editor() {
           };
         }
       }
+      setCheckpoint(null);
+      if (shots.length >= 2)
+        setResult({ shots, seconds: timing.seconds, clip: null });
       setError(
         "Recovered completed scenes. No additional paid steps were started.",
       );
@@ -330,11 +336,9 @@ function Editor() {
     } finally {
       controller.current = null;
       setBusy("");
-      setCheckpoint(null);
-      if (shots.length >= 2)
-        setResult({ shots, seconds: timing.seconds, clip: null });
     }
-  });
+  }
+  useOnRestore(() => void restore());
   async function build() {
     if (!valid || !consent || controller.current) return;
     const job = new AbortController();
@@ -346,6 +350,19 @@ function Editor() {
     setError("");
     setBusy("Preparing portraits");
     let clip: Blob | null = null;
+    let awaitingReceipt = false;
+    const beforeRequest =
+      (motionIndex?: number) => async (reference: string | null) => {
+        awaitingReceipt = !!reference;
+        flushSync(() =>
+          setCheckpoint(
+            reference
+              ? { shots: [...shots], job: reference, motionIndex }
+              : null,
+          ),
+        );
+        await saveCheckpoint();
+      };
     try {
       const { videoCodec, encode } = await import("./encode");
       await videoCodec();
@@ -367,9 +384,11 @@ function Editor() {
           (msg) => setBusy(label + " · " + msg),
           signal,
           (job) => setCheckpoint({ shots: [...shots], job }),
+          beforeRequest(),
         );
         const shot = await prepare(file, !cinematic && step.people === 1);
         shots.push(shot);
+        awaitingReceipt = false;
         setCheckpoint({ shots: [...shots] });
         setFrames(shots.map((s) => s.thumb));
       }
@@ -385,11 +404,13 @@ function Editor() {
             signal,
             true,
             (job) => setCheckpoint({ shots: [...shots], job, motionIndex: i }),
+            beforeRequest(i),
           );
           shots[i] = {
             ...shots[i],
             cinematic: { video, end: shots[i + 1].id },
           };
+          awaitingReceipt = false;
           setCheckpoint({ shots: [...shots] });
         }
       }
@@ -410,9 +431,11 @@ function Editor() {
     } finally {
       controller.current = null;
       setBusy("");
-      setCheckpoint(null);
-      if (shots.length >= 2)
-        setResult({ shots, seconds: timing.seconds, clip });
+      if (!awaitingReceipt) {
+        setCheckpoint(null);
+        if (shots.length >= 2)
+          setResult({ shots, seconds: timing.seconds, clip });
+      }
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
   }
@@ -512,7 +535,7 @@ function Editor() {
             }
           >
             <fieldset
-              disabled={!!busy}
+              disabled={!!busy || !!checkpoint}
               className="min-w-0 space-y-4"
               onChange={() => setConsent(false)}
             >
@@ -747,6 +770,33 @@ function Editor() {
                     onClick={() => controller.current?.abort()}
                   >
                     Stop remaining work
+                  </button>
+                </div>
+              ) : checkpoint ? (
+                <div className="space-y-2">
+                  <button className="rounded-xl border p-3" onClick={restore}>
+                    Resume existing render · Free
+                  </button>
+                  <button
+                    className="rounded-xl border p-3"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Forget this request? This won’t cancel charges.",
+                        )
+                      ) {
+                        setCheckpoint(null);
+                        setError("");
+                        if (checkpoint.shots.length >= 2)
+                          setResult({
+                            shots: checkpoint.shots,
+                            seconds: timing.seconds,
+                            clip: null,
+                          });
+                      }
+                    }}
+                  >
+                    Keep completed scenes only
                   </button>
                 </div>
               ) : (

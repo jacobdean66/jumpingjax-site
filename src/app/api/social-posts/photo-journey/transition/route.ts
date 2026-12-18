@@ -9,7 +9,8 @@ import sharp from "sharp";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
 import { paidGenerationProtectionBlock } from "@/lib/social-posts/agents/agent-protection-mode";
 import { socialPostAdminRateLimitResponse } from "@/lib/social-posts/social-post-admin-rate-limit";
-import { buildSocialPostAdminRateLimitClientKey } from "@/lib/social-posts/social-post-admin-rate-limit-core";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { buildAgentIdempotencyStoreKey } from "@/lib/social-posts/agents/agent-durable-store";
 import {
   beginAgentIdempotentActionAsync,
   completeAgentIdempotentActionAsync,
@@ -67,7 +68,12 @@ export async function POST(req: Request) {
     createHmac("sha256", token)
       .update("journey:" + model + ":" + id)
       .digest("hex");
-  const job = req.headers.get("x-journey-job");
+  // Stable across mobile network changes, scoped to the signed-in owner.
+  const clientKey =
+    "journey-owner-" +
+    createHash("sha256").update(String(auth.identity.id)).digest("hex");
+  const action = still ? "generate-image" : "generate-media";
+  let job = req.headers.get("x-journey-job");
   const recent = req.headers.get("x-journey-scene") === "recent";
   const limited = await socialPostAdminRateLimitResponse(req, {
     route: "/api/social-posts/photo-journey/transition",
@@ -109,6 +115,30 @@ export async function POST(req: Request) {
         { takes },
         { headers: { "Cache-Control": "private, no-store" } },
       );
+    }
+    if (job?.startsWith("journey-")) {
+      // The submission response may have been lost. Only read an existing
+      // receipt here. Never call begin or submit from the recovery path.
+      if (!/^journey-[a-f0-9-]{36}$/.test(job))
+        return fail("Invalid request reference.", 400);
+      const storeKey = buildAgentIdempotencyStoreKey({
+        action,
+        clientKey,
+        idempotencyKey: job,
+        fingerprint: "",
+      });
+      const { data, error } = await createServiceRoleClient()
+        .from("social_agent_idempotency_records")
+        .select("response_body")
+        .eq("store_key", storeKey)
+        .eq("state", "completed")
+        .gt("expires_at", new Date().toISOString())
+        .maybeSingle();
+      if (error) return fail("Could not check the render receipt.", 503);
+      const receipt = data?.response_body?.job;
+      if (typeof receipt !== "string" || !receipt)
+        return fail("No completed submission receipt yet.", 425);
+      job = receipt;
     }
     if (job) {
       const [id, mac] = job.split(".");
@@ -256,8 +286,8 @@ export async function POST(req: Request) {
       .update(JSON.stringify(input))
       .digest("hex");
     const idem = await beginAgentIdempotentActionAsync({
-      clientKey: buildSocialPostAdminRateLimitClientKey(req, null),
-      action: still ? "generate-image" : "generate-media",
+      clientKey,
+      action,
       idempotencyKey: key,
       fingerprint,
     });
@@ -286,6 +316,7 @@ export async function POST(req: Request) {
       storeKey: idem.storeKey,
       fingerprint,
       status: 202,
+      receiptTtlMs: 60 * 60 * 1000,
       body,
     }).catch(() => undefined);
     return Response.json(body, { status: 202 });

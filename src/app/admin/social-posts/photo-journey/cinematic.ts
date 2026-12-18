@@ -21,6 +21,7 @@ export async function generatePair(
   signal: AbortSignal,
   storyMotion = false,
   onJob?: (job: string) => void,
+  checkpoint?: Checkpoint,
 ) {
   const form = new FormData();
   form.append("start", await jpeg(first), "start.jpg");
@@ -28,9 +29,10 @@ export async function generatePair(
   form.append("requestId", "journey-" + crypto.randomUUID());
   form.append("consent", "approve-paid-pair");
   if (storyMotion) form.append("storyMotion", "yes");
-  const blob = await predict(form, false, onStatus, signal, onJob);
+  const blob = await predict(form, false, onStatus, signal, onJob, checkpoint);
   return loadClip(blob);
 }
+type Checkpoint = (requestId: string | null) => Promise<void>;
 export async function animateScene(
   first: Shot,
   story: Story,
@@ -38,6 +40,7 @@ export async function animateScene(
   onStatus: (message: string) => void,
   signal: AbortSignal,
   onJob?: (job: string) => void,
+  checkpoint?: Checkpoint,
 ) {
   const form = new FormData();
   form.append("start", await jpeg(first), "opening.jpg");
@@ -45,7 +48,9 @@ export async function animateScene(
   form.append("step", String(step));
   form.append("consent", "approve-paid-action");
   form.append("requestId", "journey-" + crypto.randomUUID());
-  return loadClip(await predict(form, false, onStatus, signal, onJob));
+  return loadClip(
+    await predict(form, false, onStatus, signal, onJob, checkpoint),
+  );
 }
 export const videoFiles = new WeakMap<HTMLVideoElement, Blob>();
 export async function loadClip(blob: Blob) {
@@ -70,6 +75,7 @@ export async function generateScene(
   onStatus: (message: string) => void,
   signal: AbortSignal,
   onJob?: (job: string) => void,
+  checkpoint?: Checkpoint,
 ) {
   const form = new FormData();
   for (const ref of refs)
@@ -78,7 +84,7 @@ export async function generateScene(
   form.append("consent", "approve-paid-story");
   form.append("story", JSON.stringify(story));
   form.append("step", String(step));
-  const image = await predict(form, true, onStatus, signal, onJob);
+  const image = await predict(form, true, onStatus, signal, onJob, checkpoint);
   return new File([image], "scene.jpg", { type: "image/jpeg" });
 }
 async function predict(
@@ -87,6 +93,7 @@ async function predict(
   onStatus: (message: string) => void,
   signal: AbortSignal,
   onJob?: (job: string) => void,
+  checkpoint?: Checkpoint,
 ) {
   const url = "/api/social-posts/photo-journey/transition";
   const headers = {
@@ -96,15 +103,44 @@ async function predict(
         ? "action"
         : "motion",
   };
-  const started = await fetch(url, {
-    method: "POST",
-    headers,
-    body: form,
-    signal,
-  });
-  const result = await started.json();
-  if (!started.ok || !result.job)
-    throw Error(result.error || "Could not start this transition.");
+  const reference = String(form.get("requestId"));
+  signal.throwIfAborted();
+  if (checkpoint) {
+    await checkpoint(reference);
+    if (signal.aborted) await checkpoint(null);
+  }
+  signal.throwIfAborted();
+  let started: Response;
+  let result;
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  const timer = setTimeout(cancel, 65000);
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    started = await fetch(url, {
+      method: "POST",
+      headers,
+      body: form,
+      signal: controller.signal,
+    });
+    result = await started.json();
+  } catch (error) {
+    signal.throwIfAborted();
+    if (!checkpoint) throw error;
+    return pollJob(reference, headers["x-journey-scene"], onStatus, signal);
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", cancel);
+  }
+  if (!started.ok || !result?.job) {
+    if (
+      checkpoint &&
+      (started.status >= 500 || started.status === 408 || started.ok)
+    )
+      return pollJob(reference, headers["x-journey-scene"], onStatus, signal);
+    await checkpoint?.(null);
+    throw Error(result?.error || "Could not start this transition.");
+  }
   // Commit the job reference before yielding to background timers.
   flushSync(() => {
     onJob?.(result.job);

@@ -1,6 +1,7 @@
 "use client";
 import Music from "../Music";
-import { useOnRestore, useField } from "../draft";
+import { flushSync } from "react-dom";
+import { useDraftCheckpoint, useOnRestore, useField } from "../draft";
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, ArrowDown, Plus, Trash2 } from "lucide-react";
 import {
@@ -43,6 +44,7 @@ export default function Director({
   busy: string;
   setBusy: (text: string) => void;
 }) {
+  const saveCheckpoint = useDraftCheckpoint();
   const [rows, setRows] = useField("direct.rows", () => starter("Journey"));
   const [look, setLook] = useField<(typeof looks)[number]>(
       "direct.look",
@@ -149,6 +151,13 @@ export default function Director({
     setClip(null);
   }
   async function upload(row: Scene, file: File) {
+    if (
+      row.video &&
+      !window.confirm(
+        "Replacing the opening image removes this clip. Continue?",
+      )
+    )
+      return;
     setBusy("Preparing image");
     setError("");
     try {
@@ -283,6 +292,8 @@ export default function Director({
             endText,
             music,
           },
+          () =>
+            setBusy("Exporting with browser fallback · Keep this page open"),
         );
         setClip({ blob, url: URL.createObjectURL(blob) });
         return;
@@ -311,6 +322,16 @@ export default function Director({
             ...(previous ? [previous].flat() : []).filter((p) => p.index !== i),
             { job, index: i, kind },
           ]);
+        const checkpoint = async (reference: string | null) => {
+          flushSync(() => {
+            if (reference) remember(reference);
+            else
+              setPending((old) =>
+                old ? [old].flat().filter((p) => p.index !== i) : null,
+              );
+          });
+          await saveCheckpoint();
+        };
         signal.throwIfAborted();
         const row = rows[i];
         const label =
@@ -337,6 +358,7 @@ export default function Director({
                 status,
                 signal,
                 remember,
+                checkpoint,
               );
           const frame = await prepare(file, false);
           release(row);
@@ -357,6 +379,7 @@ export default function Director({
                 status,
                 signal,
                 remember,
+                checkpoint,
               );
           release(row);
           pool.current.add(video.src);
@@ -410,7 +433,7 @@ export default function Director({
                 controller.current?.abort();
               }}
             >
-              Stop queue
+              {busy.startsWith("Exporting") ? "Cancel export" : "Stop queue"}
             </button>
           )}
         </div>
@@ -424,6 +447,73 @@ export default function Director({
   );
   return (
     <div className="min-w-0 space-y-4">
+      <nav
+        aria-label="Scene progress"
+        className="rounded-2xl border border-slate-700 bg-slate-900 p-3"
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-sm">
+          <strong>
+            {rows.length - unfilmed} of {rows.length} clips ready · {duration}s
+          </strong>
+          <a className="text-teal-200 underline" href="#journey-export">
+            Review &amp; export ↓
+          </a>
+        </div>
+        <div
+          className="grid gap-2"
+          style={{
+            gridTemplateColumns: "repeat(" + rows.length + ",minmax(0,1fr))",
+          }}
+        >
+          {rows.map((r, i) => {
+            const job = jobs.find((j) => j.index === i);
+            const state = job
+              ? busy
+                ? job.job.startsWith("journey-")
+                  ? "Sending"
+                  : "Rendering"
+                : "Resume"
+              : r.video
+                ? "Ready"
+                : r.frame
+                  ? "Image"
+                  : "Plan";
+            return (
+              <a
+                key={r.key}
+                href={"#journey-shot-" + i}
+                className="overflow-hidden rounded-xl border border-slate-600 bg-slate-950 text-center"
+              >
+                <div className="relative h-16 bg-slate-800">
+                  {r.frame && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={r.frame.thumb}
+                      className="h-full w-full object-cover"
+                      alt=""
+                    />
+                  )}
+                  <span className="absolute left-1 top-1 rounded bg-black/75 px-1.5 text-sm font-bold text-white">
+                    {i + 1}
+                  </span>
+                </div>
+                <span
+                  className={
+                    "block py-2 text-xs font-semibold " +
+                    (job
+                      ? "text-amber-200"
+                      : r.video
+                        ? "text-teal-200"
+                        : "text-slate-300")
+                  }
+                >
+                  {state}
+                </span>
+              </a>
+            );
+          })}
+        </div>
+      </nav>
       <fieldset
         className="min-w-0 space-y-4"
         disabled={!!busy || jobs.length > 0}
@@ -484,6 +574,7 @@ export default function Director({
           const patch = (p: Partial<Scene>) => update(r.key, p);
           return (
             <section
+              id={"journey-shot-" + i}
               key={r.key}
               className="min-w-0 space-y-3 rounded-3xl border border-slate-700 bg-slate-900 p-4 sm:p-6"
             >
@@ -515,7 +606,7 @@ export default function Director({
                     disabled={rows.length === 1}
                     onClick={() => {
                       if (
-                        r.frame &&
+                        (r.frame || r.video) &&
                         !window.confirm("Remove this scene and its media?")
                       )
                         return;
@@ -756,16 +847,19 @@ export default function Director({
           </button>
         )}
       </fieldset>
-      <section className="space-y-3 rounded-3xl border border-teal-400 bg-slate-900 p-4">
+      <section
+        id="journey-export"
+        className="space-y-3 rounded-3xl border border-teal-400 bg-slate-900 p-4"
+      >
         <h2 className="text-xl font-bold">4 · Review &amp; export</h2>
         <p>
           {rows.length} scenes · {duration} seconds · 720 × 1280
         </p>
         <p className="text-sm">
-          If a render stopped, choose Recover clip on that scene first. Review
-          opening images before paying for motion. AI takes are five seconds
-          each. Playback adjusts their speed. Changes to timing, titles and
-          music are free.
+          If a render stops, resume it for free. If no request is saved, use
+          Recover clip on the scene. Review opening images before paying for
+          motion. AI takes are five seconds each. Playback adjusts their speed.
+          Changes to timing, titles and music are free.
         </p>
         {!valid && (
           <p className="text-amber-200">

@@ -185,6 +185,7 @@ export async function completeAgentIdempotentActionAsync(input: {
   fingerprint: string;
   status: number;
   body: unknown;
+  receiptTtlMs?: number;
 }): Promise<void> {
   if (usesProcessLocalAgentProtection()) {
     completeAgentIdempotentAction(input);

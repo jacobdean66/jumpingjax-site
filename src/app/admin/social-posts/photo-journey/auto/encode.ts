@@ -138,7 +138,16 @@ export async function encode(
           let sampleIndex = 0;
           for await (const sample of sink.canvasesAtTimestamps(timestamps)) {
             if (!sample) throw Error("Unable to decode a generated frame.");
-            canvas.getContext("2d")!.drawImage(sample.canvas, 0, 0, 720, 1280);
+            const ctx = canvas.getContext("2d")!;
+            const { width, height } = sample.canvas;
+            const scale = Math.min(720 / width, 1280 / height);
+            const w = width * scale,
+              h = height * scale;
+            if (w < 720 || h < 1280) {
+              ctx.fillStyle = "#091424";
+              ctx.fillRect(0, 0, 720, 1280);
+            }
+            ctx.drawImage(sample.canvas, (720 - w) / 2, (1280 - h) / 2, w, h);
             if (edit)
               screen!.draw(
                 shots,

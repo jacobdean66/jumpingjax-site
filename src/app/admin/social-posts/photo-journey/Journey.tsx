@@ -1,6 +1,7 @@
 "use client";
+import { flushSync } from "react-dom";
 import Music from "./Music";
-import { useOnRestore, useField } from "./draft";
+import { useDraftCheckpoint, useOnRestore, useField } from "./draft";
 import { useEffect, useRef, useState } from "react";
 import Album from "./Album";
 import { loadClip, pollJob, generatePair } from "./cinematic";
@@ -18,6 +19,7 @@ export default function Journey({
   onStart?: (file: File) => void;
   initial?: { shots: Shot[]; seconds: number; clip: Blob | null };
 } = {}) {
+  const saveCheckpoint = useDraftCheckpoint();
   const prefix = initial ? "result." : "manual.";
   const [shots, setShots] = useField<Shot[]>(
       prefix + "shots",
@@ -151,14 +153,25 @@ export default function Journey({
     )
       return;
     setError("");
-    setBusy("Starting paid transition…");
+    setBusy(resume ? "Checking existing render…" : "Starting paid transition…");
     const job = new AbortController();
     controller.current = job;
     try {
       const video = resume
         ? await loadClip(await pollJob(resume, "motion", setBusy, job.signal))
-        : await generatePair(first, last, setBusy, job.signal, false, (job) =>
-            setPending({ job, index: i }),
+        : await generatePair(
+            first,
+            last,
+            setBusy,
+            job.signal,
+            false,
+            (job) => setPending({ job, index: i }),
+            async (reference) => {
+              flushSync(() =>
+                setPending(reference ? { job: reference, index: i } : null),
+              );
+              await saveCheckpoint();
+            },
           );
       videos.current.add(video);
       edit(
@@ -170,7 +183,6 @@ export default function Journey({
       setPending(null);
       setSeconds(5);
     } catch (e) {
-      if (!job.signal.aborted) setPending(null);
       setError(
         (e instanceof Error ? e.message : "Render interrupted.") +
           " No automatic retry. Check provider activity before paying again.",
@@ -223,9 +235,34 @@ export default function Journey({
           Local effects stay on this device. Paid AI sends only the approved
           pair to Replicate.
         </p>
+        {pending && !busy && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              className={primary}
+              onClick={() => cinematic(pending.index, pending.job)}
+            >
+              Resume pair {pending.index + 1} · Free
+            </button>
+            <button
+              className={button}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    "Forget the submitted transition? This won’t cancel charges.",
+                  )
+                ) {
+                  setPending(null);
+                  setError("");
+                }
+              }}
+            >
+              Forget pending transition
+            </button>
+          </div>
+        )}
       </header>
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <fieldset disabled={!!busy} className="min-w-0 space-y-4">
+        <fieldset disabled={!!busy || !!pending} className="min-w-0 space-y-4">
           <label className="block font-bold">
             Add photos
             <input
@@ -500,7 +537,7 @@ export default function Journey({
             ) : (
               <button
                 className={primary}
-                disabled={loadingMusic || !!busy || !pairs}
+                disabled={loadingMusic || !!busy || !!pending || !pairs}
                 onClick={render}
               >
                 Make MP4

@@ -57,6 +57,7 @@ type Draft = {
   write: (key: string, value: unknown) => void;
   clear: () => Promise<void>;
   close: () => void;
+  settled: () => Promise<void>;
 };
 const Context = createContext<Draft | null>(null);
 async function openDraft(
@@ -84,6 +85,7 @@ async function openDraft(
     const changes = new Map<string, unknown>();
     const failed = new Set<string>();
     let pending = 0;
+    const listeners = new Set<() => void>();
     function flush() {
       if (closed) return;
       const batch = new Map(changes);
@@ -94,6 +96,10 @@ async function openDraft(
           if (ok) failed.delete(key);
           else failed.add(key);
         pending--;
+        if (!pending) {
+          for (const done of listeners) done();
+          listeners.clear();
+        }
         if (!closed)
           status(
             failed.size
@@ -127,6 +133,12 @@ async function openDraft(
         changes.set(key, value);
         status("Saving…");
       },
+      async settled() {
+        // Let useField's batched IndexedDB transaction begin before checking it.
+        await Promise.resolve();
+        if (pending && !closed)
+          await new Promise<void>((resolve) => listeners.add(resolve));
+      },
       clear() {
         return new Promise<void>((resolve, reject) => {
           const tx = db.transaction("fields", "readwrite", {
@@ -149,6 +161,12 @@ async function openDraft(
     db.close();
     throw e;
   }
+}
+export function useDraftCheckpoint() {
+  const draft = useContext(Context);
+  return async () => {
+    await draft?.settled();
+  };
 }
 export function useField<T>(key: string, initial: T | (() => T)) {
   const draft = useContext(Context);
