@@ -1,3 +1,4 @@
+import { postLink } from "./profiles";
 import { directory as market, updateDirectory } from "./market";
 import { activeGame, matchLocalGame } from "./occasion";
 import { scenePrefix } from "../social-posts/play-scene";
@@ -193,7 +194,29 @@ export async function handle({ action, id, ...body }: Data) {
   const latest = (await list("settings"))[0];
   const s = latest?.settings;
   if (!s) throw Error("Install the business profile first.");
-  if (action === "business" || action === "accounts") {
+  if (action === "saveCompetitorPost") {
+    const competitor = trim(body.competitor);
+    const link = postLink(competitor, trim(body.url));
+    const description = trim(body.description);
+    if (!identify(competitor) || !link || !description)
+      throw Error(
+        "Entry needs a post link from the selected platform and a caption or notes.",
+      );
+    const item = {
+      ...link,
+      competitor,
+      description,
+      title: description.slice(0, 90),
+      format: "Saved link",
+      published: null,
+      metrics: {},
+    };
+    await add(
+      "result",
+      { item, score: score(item, s, await library()) },
+      hash(["saved-post", competitor, item.url]),
+    );
+  } else if (action === "business" || action === "accounts") {
     if (body.version !== latest.id)
       throw Error("Entry changed. Refresh and retry.");
     const directory =
@@ -412,5 +435,36 @@ export async function handle({ action, id, ...body }: Data) {
     })),
     matched: report?.ids,
     searchId: report?.searchId,
+  };
+}
+
+// Competitor posts have their own pagination so general research cannot push them out.
+export async function competitorFeed(account: string, offset: number) {
+  let query = read("result").not("payload->item->>competitor", "is", null);
+  if (account) query = query.eq("payload->item->>competitor", account);
+  const start = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
+  const { data } = await query
+    .order("created", { ascending: false })
+    .order("id")
+    .range(start, start + 24)
+    .throwOnError();
+  const recent = start ? [] : await list("search", 40);
+  const scans: Record<string, { message: string; created: string }> = {};
+  for (const report of recent)
+    for (const status of report.status || []) {
+      const [profile, ...rest] = status.split(" · ");
+      if (
+        !scans[profile] &&
+        identify(profile) &&
+        (/\.com\//.test(profile) || profile === report.query?.competitor)
+      )
+        scans[profile] = { message: rest.join(" · "), created: report.created };
+    }
+  return {
+    posts: data
+      .slice(0, 24)
+      .map((row) => ({ ...row.payload, id: row.id, created: row.created })),
+    next: data.length > 24 ? start + 24 : null,
+    scans,
   };
 }

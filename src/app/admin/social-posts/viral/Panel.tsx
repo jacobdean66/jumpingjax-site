@@ -12,6 +12,7 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
+import { profileLink } from "@/lib/viral/profiles";
 import Tracker from "./Tracker";
 import type { Business } from "@/lib/viral/market";
 import s from "./Panel.module.css";
@@ -546,12 +547,266 @@ async function waitForReviews(
   }
   return state;
 }
+type Feed = {
+  posts: Entry[];
+  next: number | null;
+  scans: Record<string, { message: string; created: string }>;
+};
+async function readPosts(
+  account: string,
+  offset: number,
+  signal?: AbortSignal,
+): Promise<Feed> {
+  const response = await fetch("/api/social-posts/viral", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "competitorFeed", account, offset }),
+    signal: signal || AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw Error();
+  return response.json();
+}
+function CompetitorPosts({
+  accounts,
+  account,
+  pick,
+  sources,
+  run,
+  data,
+}: {
+  accounts: string[];
+  account: string;
+  pick: (a: string) => void;
+  sources: Library["sources"];
+  run: (action: string, payload: Fields) => void;
+  data: Data;
+}) {
+  const [feed, set] = useState<Feed>();
+  const [error, fail] = useState(false);
+  const [retry, again] = useState(0);
+  const [more, loading] = useState(false);
+  const [limit, show] = useState(6);
+  const [preview, view] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    readPosts(
+      account,
+      0,
+      AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
+    )
+      .then((result) => {
+        if (!controller.signal.aborted) set(result);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) fail(true);
+      });
+    return () => controller.abort();
+  }, [account, data, retry]);
+  const choices = [
+    ...new Set([
+      ...accounts,
+      ...Object.keys(feed?.scans || {}),
+      ...data.history.flatMap((e) =>
+        e.item.competitor ? [e.item.competitor] : [],
+      ),
+      ...(account ? [account] : []),
+    ]),
+  ];
+  const profile = profileLink(account);
+  const posts = [
+    ...new Map(
+      (feed?.posts || [])
+        .slice()
+        .reverse()
+        .map((e) => [e.item.url, e]),
+    ).values(),
+  ].reverse();
+  const scan = feed?.scans[account];
+  const unavailable =
+    scan && /token|professional ID|Page ID|permission/i.test(scan.message);
+  async function older() {
+    if (feed?.next == null) return;
+    loading(true);
+    try {
+      const result = await readPosts(account, feed.next);
+      set({
+        ...result,
+        posts: [...feed.posts, ...result.posts],
+        scans: feed.scans,
+      });
+      show(limit + 6);
+    } catch {
+      fail(true);
+    } finally {
+      loading(false);
+    }
+  }
+  return (
+    <section className={s.card} aria-label="Competitor posts">
+      <div className={s.line}>
+        <h3>Competitor posts</h3>
+        <button
+          onClick={() => {
+            fail(false);
+            again(retry + 1);
+          }}
+        >
+          Refresh saved posts
+        </button>
+      </div>
+      <label>
+        Show posts from
+        <select value={account} onChange={(e) => pick(e.target.value)}>
+          <option value="">All competitors</option>
+          {choices.map((c) => (
+            <option key={c} value={c}>
+              {c.replace(/^https?:\/\/(www\.)?/, "")}
+            </option>
+          ))}
+        </select>
+      </label>
+      {!account && choices.length > 0 && (
+        <div className={s.grid}>
+          {choices.map((c) => (
+            <button key={c} onClick={() => pick(c)}>
+              View {c.replace(/^https?:\/\/(www\.)?/, "")}
+            </button>
+          ))}
+        </div>
+      )}
+      {profile && (
+        <>
+          <div className={s.line}>
+            <a href={profile.url} target="_blank" rel="noopener noreferrer">
+              Open profile ↗
+            </a>
+            <button
+              onClick={() => run("search", { query: { competitor: account } })}
+            >
+              Scan now
+            </button>
+          </div>
+          {scan && (
+            <p role="status">
+              Last scan · {date(scan.created)} ·{" "}
+              {unavailable
+                ? "Automatic access unavailable. " + scan.message + " required."
+                : scan.message}
+            </p>
+          )}
+          {profile.frame && (
+            <>
+              <button
+                className={s.primary}
+                aria-expanded={preview}
+                onClick={() => view(!preview)}
+              >
+                {preview ? "Hide public posts" : "View public posts here"}
+              </button>
+              {preview && (
+                <>
+                  <iframe
+                    className={s.profile}
+                    title={account + " public posts"}
+                    referrerPolicy="no-referrer"
+                    src={profile.frame}
+                  />
+                  <small>
+                    If the preview is unavailable, open the profile directly.
+                    Only scanned or manually saved posts can be analyzed here.
+                  </small>
+                </>
+              )}
+              <details>
+                <summary>Save a post link for analysis</summary>
+                <form
+                  onSubmit={(ev) => {
+                    const values = form(ev);
+                    run("saveCompetitorPost", {
+                      ...values,
+                      competitor: account,
+                    });
+                  }}
+                >
+                  <label>
+                    Post link
+                    <input
+                      name="url"
+                      required
+                      type="url"
+                      placeholder={profile.url + "/…"}
+                    />
+                  </label>
+                  <label>
+                    Caption or notes
+                    <textarea
+                      name="description"
+                      rows={3}
+                      maxLength={2000}
+                      required
+                    />
+                  </label>
+                  <button>Save and analyze</button>
+                </form>
+              </details>
+            </>
+          )}
+        </>
+      )}
+      {error && (
+        <p role="alert">Couldn’t load saved posts. Refresh to try again.</p>
+      )}
+      {!feed && !error && <p>Loading saved posts…</p>}
+      {feed && !posts.length && (
+        <p>
+          No posts saved yet.{" "}
+          {account
+            ? "Open the profile to see what’s public."
+            : "Choose a profile to see public posts or scan an account below."}
+        </p>
+      )}
+      {posts.length > 0 && (
+        <>
+          <strong>Saved posts · recently collected first</strong>
+          <div className={s.cards}>
+            {posts.slice(0, limit).map((entry) => (
+              <Opportunity
+                key={entry.id}
+                entry={entry}
+                sources={sources}
+                run={run}
+              />
+            ))}
+          </div>
+        </>
+      )}
+      {limit < posts.length ? (
+        <button onClick={() => show(limit + 6)}>Show more posts</button>
+      ) : (
+        feed?.next != null && (
+          <button disabled={more} onClick={older}>
+            {more ? "Loading…" : "Load older scans"}
+          </button>
+        )
+      )}
+    </section>
+  );
+}
+
 export default function Panel({ sources }: Library) {
   const [data, setData] = useState<Data>();
   const searches = useSuggestions<string>("research");
   const [searchAt, setSearchAt] = useState<number | null>(null);
   function revisit(index: number) {
     void run("revisit", { id: searches.entries[index] }, index);
+  }
+  const [account, pickAccount] = useState("");
+  const feedAnchor = useRef<HTMLDivElement>(null);
+  function showAccount(value: string) {
+    pickAccount(value);
+    requestAnimationFrame(() =>
+      feedAnchor.current?.scrollIntoView({ block: "start" }),
+    );
   }
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState("Loading research…");
@@ -622,6 +877,10 @@ export default function Panel({ sources }: Library) {
         throw new Error("Incomplete workspace response.");
       setData(state);
       if (action === "load" && location.hash === "#competitors") navigate(1);
+      if (action === "saveCompetitorPost") {
+        showAccount(String(payload.competitor));
+        setMessage("Post saved.");
+      }
       if (action === "calendar") {
         navigate(0);
         setSelected(state.history[0]?.id || "");
@@ -631,8 +890,13 @@ export default function Panel({ sources }: Library) {
         if (action === "search" && state.searchId)
           setSearchAt(searches.append(state.searchId));
         else if (historyIndex != null) setSearchAt(historyIndex);
-        if (tab === 1 && action === "search" && !state.matched?.length) {
-          setMessage("No new matches. " + state.status.join(" · "));
+        if (tab === 1 && action === "search") {
+          showAccount(String((payload.query as Fields).competitor));
+          setMessage(
+            state.matched?.length
+              ? "Scan complete."
+              : "No new matches. " + state.status.join(" · "),
+          );
           return;
         }
         navigate(0);
@@ -830,6 +1094,19 @@ export default function Panel({ sources }: Library) {
             </form>
           )}
           {tab === 1 && (
+            <div ref={feedAnchor} style={{ scrollMarginTop: "5rem" }}>
+              <CompetitorPosts
+                key={account}
+                account={account}
+                pick={showAccount}
+                accounts={settings.competitors}
+                run={run}
+                sources={sources}
+                data={data}
+              />
+            </div>
+          )}
+          {tab === 1 && (
             <Tracker
               changes={data.directory}
               version={data.versions[0].id}
@@ -979,16 +1256,14 @@ export default function Panel({ sources }: Library) {
                 Earlier searches · {searches.entries.length}
               </button>
             ))}
-          {tab <= 2 && (
+          {(tab === 0 || tab === 2) && (
             <>
               {selected && (
                 <button onClick={() => setSelected("")}>
                   View all opportunities
                 </button>
               )}
-              {tab !== 1 && !filtered.length && (
-                <p>No matching research yet.</p>
-              )}
+              {!filtered.length && <p>No matching research yet.</p>}
               <div className={filtered.length > 1 ? s.cards : s.stack}>
                 {filtered.slice(0, limit).map((entry) => (
                   <Opportunity

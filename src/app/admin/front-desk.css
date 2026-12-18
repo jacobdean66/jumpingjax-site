@@ -80,6 +80,18 @@
 .desk-node:nth-of-type(4) { left: 84%; top: 50%; --tone: #87c6ff; }
 .desk-node:nth-of-type(5) { left: 32%; top: 80%; --tone: #ffab94; }
 .desk-node:nth-of-type(6) { left: 68%; top: 80%; --tone: #adeda2; }
+/* Space seven owner shortcuts around Schedule. Staff retain the six original positions. */
+.desk-map:has(.desk-marketing) .desk-node:not(.desk-center) {
+  width: 26.5cqw;
+  font-size: min(3.35cqw, 22px);
+}
+.desk-map:has(.desk-marketing) .desk-node:nth-of-type(1) { left: 34.4%; top: 17.6%; }
+.desk-map:has(.desk-marketing) .desk-node:nth-of-type(2) { left: 65.6%; top: 17.6%; }
+.desk-map:has(.desk-marketing) .desk-node:nth-of-type(3) { left: 15%; top: 42%; }
+.desk-map:has(.desk-marketing) .desk-node:nth-of-type(4) { left: 85%; top: 42%; }
+.desk-map:has(.desk-marketing) .desk-node:nth-of-type(5) { left: 21.9%; top: 72.4%; }
+.desk-map:has(.desk-marketing) .desk-node:nth-of-type(6) { left: 78.1%; top: 72.4%; }
+.desk-marketing { left: 50%; top: 86%; --tone: #67ebff; }
 .desk-node svg { width: 9cqw; height: 9cqw; color: var(--tone); }
 .desk-center {
   top: 50%;

@@ -249,3 +249,11 @@
 .quote {
   color: var(--mint);
 }
+.root iframe.profile {
+  aspect-ratio: auto;
+  height: 520px;
+  max-height: 70dvh;
+  max-width: 500px;
+  margin-inline: auto;
+  background: white;
+}

@@ -3,7 +3,7 @@ import { trendList } from "@/lib/viral/now";
 import { previewUrl } from "@/lib/viral/preview";
 import { prepareStudio } from "@/lib/viral/studio";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
-import { handle } from "@/lib/viral/store";
+import { competitorFeed, handle } from "@/lib/viral/store";
 export const maxDuration = 60;
 export async function POST(req: Request) {
   const reply = (data: unknown, status = 200) =>
@@ -28,6 +28,13 @@ export async function POST(req: Request) {
     const raw = await req.text();
     if (raw.length > 32000) return reply({ error: "Shorten the input." }, 413);
     const body = JSON.parse(raw);
+    if (body.action === "competitorFeed")
+      return reply(
+        await competitorFeed(
+          String(body.account || "").slice(0, 150),
+          body.offset,
+        ),
+      );
     if (body.action === "trendCache") {
       const current = await savedCharts().catch(() => null);
       if (body.peek) return reply(current);

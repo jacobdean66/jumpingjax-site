@@ -78,3 +78,52 @@ test("source errors cannot leak credentials", async (t) => {
   assert.match(status.join(""), /unavailable/);
   assert.doesNotMatch(status.join(""), /secret/);
 });
+
+test("competitor scans include ordinary Instagram and Facebook posts with previews", async (t) => {
+  const photo = "https://example.com/image.jpg";
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url.includes("business_discovery"))
+      return Response.json({
+        business_discovery: {
+          media: {
+            data: [
+              {
+                media_type: "IMAGE",
+                media_product_type: "FEED",
+                caption: "Birthday setup",
+                media_url: photo,
+                permalink: "https://instagram.com/p/123/",
+              },
+            ],
+          },
+        },
+      });
+    if (url.includes("/posts?"))
+      return Response.json({
+        data: [
+          {
+            message: "Field day",
+            full_picture: photo,
+            permalink_url: "https://facebook.com/example/posts/124",
+          },
+        ],
+      });
+    return new Response("", { status: 403 });
+  });
+  for (const platform of ["facebook", "instagram"]) {
+    const competitor = "https://" + platform + ".com/example";
+    const result = await discover(
+      {},
+      { competitor },
+      {
+        instagramId: "test",
+        instagramToken: "test",
+        facebookId: "test",
+        facebookToken: "test",
+      },
+    );
+    assert.equal(result.items.length, 1);
+    assert.equal(result.items[0].competitor, competitor);
+    assert.equal(result.items[0].thumbnail, photo);
+  }
+});

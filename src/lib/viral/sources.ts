@@ -320,7 +320,7 @@ async function social(
       });
   } else if (platform === "instagram") {
     const fields =
-      "media.limit(25){caption,permalink,media_product_type,like_count,comments_count,timestamp}";
+      "media.limit(25){caption,permalink,media_type,media_url,thumbnail_url,media_product_type,like_count,comments_count,timestamp}";
     const query = user
       ? "business_discovery.username(" +
         user +
@@ -339,14 +339,22 @@ async function social(
     ).json();
     const account = user ? res.business_discovery : res;
     for (const v of account.media.data)
-      if (v.media_product_type === "REELS")
+      if (user || v.media_product_type === "REELS")
         items.push({
           platform,
-          title: plain(v.caption).slice(0, 90) || "Reel",
+          title: plain(v.caption).slice(0, 90) || "Instagram post",
           description: plain(v.caption),
           url: v.permalink,
           published: v.timestamp,
-          format: "reel video",
+          format:
+            v.media_product_type === "REELS"
+              ? "reel video"
+              : v.media_type === "VIDEO"
+                ? "video"
+                : "photo",
+          thumbnail: secure(
+            v.media_type === "VIDEO" ? v.thumbnail_url : v.media_url,
+          ),
           metrics: {
             likes: v.like_count,
             comments: v.comments_count,
@@ -354,16 +362,45 @@ async function social(
           },
         });
   } else {
-    const res = await (
-      await get(
-        "https://graph.facebook.com/v27.0/" +
-          (user || c.facebookId) +
-          "/videos?fields=description,created_time,permalink_url,length&limit=25",
-        c.facebookToken,
-      )
-    ).json();
+    if (user) {
+      try {
+        const posts = await (
+          await get(
+            "https://graph.facebook.com/v27.0/" +
+              user +
+              "/posts?fields=message,created_time,permalink_url,full_picture&limit=25",
+            c.facebookToken,
+          )
+        ).json();
+        for (const v of posts.data)
+          if (secure(v.permalink_url))
+            items.push({
+              platform,
+              title: plain(v.message).slice(0, 90) || "Facebook post",
+              description: plain(v.message),
+              published: v.created_time,
+              url: v.permalink_url,
+              thumbnail: secure(v.full_picture),
+              format: "post",
+              metrics: {},
+            });
+      } catch {
+        /* Some accounts only permit video access. */
+      }
+    }
+    const res = await get(
+      "https://graph.facebook.com/v27.0/" +
+        (user || c.facebookId) +
+        "/videos?fields=description,created_time,permalink_url,length&limit=25",
+      c.facebookToken,
+    )
+      .then((r) => r.json())
+      .catch((err) => {
+        if (items.length) return { data: [] };
+        throw err;
+      });
     for (const v of res.data)
-      if (v.permalink_url?.includes("/reel/"))
+      if (v.permalink_url && (user || v.permalink_url.includes("/reel/")))
         items.push({
           platform,
           title: plain(v.description).slice(0, 90) || "Reel",
@@ -372,7 +409,7 @@ async function social(
             secure(v.permalink_url) ||
             "https://www.facebook.com" + v.permalink_url,
           published: v.created_time,
-          format: "reel video",
+          format: v.permalink_url.includes("/reel/") ? "reel video" : "video",
           metrics: { duration: v.length },
         });
   }

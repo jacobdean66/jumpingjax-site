@@ -1,6 +1,6 @@
 import DeskLink from "./receptionist/DeskLink";
 import Link from "next/link";
-import { BrainCircuit, CalendarClock, CreditCard, Mail, ReceiptText, TicketCheck, Truck } from "lucide-react";
+import { BrainCircuit, CalendarClock, CreditCard, Mail, Megaphone, ReceiptText, TicketCheck, Truck } from "lucide-react";
 import type { AdminRole } from "@/lib/admin/delivery-auth";
 import { AdminNavigation } from "./AdminNavigation";
 import { AdminMotionToggle } from "./AdminExperience";
@@ -39,6 +39,12 @@ export function FrontDeskDashboard({ role, name }: { role: AdminRole; name: stri
             {label}
           </Link>
         ))}
+        {role === "owner" && (
+          <Link className="desk-node desk-marketing" href="/admin/social-posts" prefetch={false}>
+            <Megaphone aria-hidden="true" />
+            Marketing Studio
+          </Link>
+        )}
         <Link className="desk-node desk-center" href="/admin/schedule" prefetch={false}>
           <BrainCircuit aria-hidden="true" />
           Schedule
