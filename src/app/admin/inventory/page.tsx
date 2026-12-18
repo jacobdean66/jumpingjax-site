@@ -221,7 +221,7 @@ export default async function AdminInventoryPage({ searchParams }: Props) {
           </form>
         ) : null}
         <Link
-          href={inventoryHref(token)}
+          href={inventoryHref(token) + "#inventory-editor"}
           className="rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-black text-slate-700 hover:bg-slate-50"
         >
           Add New Item
@@ -287,7 +287,7 @@ export default async function AdminInventoryPage({ searchParams }: Props) {
       </section>
 
       <div className="mt-8 grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <section id="inventory-list" style={{ scrollMarginTop: "7rem" }} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <div className="flex items-end justify-between gap-4 border-b border-slate-200 pb-4">
             <div>
               <p className="text-xs font-black uppercase tracking-[0.14em] text-slate-500">

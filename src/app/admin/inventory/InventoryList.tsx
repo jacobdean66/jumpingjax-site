@@ -83,7 +83,7 @@ export function InventoryList({
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search inflatables by name…"
+          placeholder="Search inventory by name…"
           className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm font-semibold text-slate-900 outline-none ring-sky-300 placeholder:text-slate-400 focus:border-sky-400 focus:bg-white focus:ring-2"
         />
       </label>
@@ -126,7 +126,7 @@ export function InventoryList({
                 ? `&visibility=${encodeURIComponent(visibilityFilter)}`
                 : ""
             }&item=${encodeURIComponent(row.id)}`;
-            const itemHref = `/admin/inventory?${itemQuery}`;
+            const itemHref = `/admin/inventory?${itemQuery}#inventory-editor`;
             const selected = selectedItemId === row.id;
             return (
               <div

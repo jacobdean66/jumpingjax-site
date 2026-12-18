@@ -10,7 +10,26 @@ import {
 } from "lucide-react";
 import { listed, type Item, type Reply } from "@/lib/receptionist/desk/sol";
 
+import {
+  editor,
+  list,
+  navigation,
+  searchPages,
+  type Destination,
+} from "@/lib/receptionist/desk/pages";
 import { post, PhoneLink } from "./PhoneLink";
+function PageLinks({ pages }: { pages: Destination[] }) {
+  if (!pages.length) return null;
+  return (
+    <div className="jax-pages">
+      {pages.map((p) => (
+        <a href={p.href} key={p.href}>
+          {p.label} <ArrowUpRight size={15} aria-hidden />
+        </a>
+      ))}
+    </div>
+  );
+}
 function Rental({ item }: { item: Item }) {
   const [row, set] = useState(item),
     [price, edit] = useState(String(item.starting_price ?? "")),
@@ -57,7 +76,13 @@ function Rental({ item }: { item: Item }) {
             : "Hidden"}{" "}
       · {row.starting_price == null ? "Price unset" : "$" + row.starting_price}
       <div className="line">
-        <Link href={"/admin/inventory?item=" + encodeURIComponent(row.id)}>
+        <Link
+          href={
+            "/admin/inventory?item=" +
+            encodeURIComponent(row.id) +
+            "#inventory-editor"
+          }
+        >
           Inventory <ArrowUpRight size={16} />
         </Link>
         {listed(row) && (
@@ -123,6 +148,9 @@ export function Sol({
   owner: boolean;
   go: (tab: string) => void;
 }) {
+  const role = owner ? "owner" : "employee";
+  const [filter, search] = useState("");
+  const found = searchPages(role, filter);
   const [q, type] = useState(""),
     [busy, lock] = useState(false),
     [error, tell] = useState(""),
@@ -217,6 +245,21 @@ export function Sol({
             Ask about the desk{owner ? ", inventory or website" : ""}. Leave out
             names, contact details and payment information.
           </p>
+          <details className="jax-directory">
+            <summary>Find a page</summary>
+            <input
+              type="search"
+              aria-label="Find a page"
+              placeholder="Search pages and tasks"
+              value={filter}
+              onChange={(e) => search(e.target.value)}
+            />
+            {found.length ? (
+              <PageLinks pages={found} />
+            ) : (
+              <p>No matching page for this login.</p>
+            )}
+          </details>
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -283,7 +326,18 @@ export function Sol({
                 <article className="sol-turn" key={i}>
                   <strong>{q}</strong>
                   <p style={{ whiteSpace: "pre-wrap" }}>{answer}</p>
-                  {model !== "Saved answer" && (
+                  <PageLinks
+                    pages={
+                      navigation(
+                        role,
+                        q,
+                        turns.slice(Math.max(0, i - 2), i).map((t) => t.q),
+                        answer,
+                      ).links
+                    }
+                  />
+                  {model === "Site directory" && <small>Site directory</small>}
+                  {model !== "Site directory" && model !== "Saved answer" && (
                     <>
                       <small>
                         {model || "Direct checks"} ·{" "}
@@ -405,9 +459,13 @@ export function Sol({
                 <Activity size={18} />
                 Check website
               </button>
-              <Link href="/admin/inventory">
+              <Link href={editor}>
                 <PackageSearch size={18} />
-                Inventory
+                Add New Item
+              </Link>
+              <Link href={list}>
+                <PackageSearch size={18} />
+                Edit inventory
               </Link>
               <button onClick={() => go("Knowledge")}>
                 Receptionist knowledge

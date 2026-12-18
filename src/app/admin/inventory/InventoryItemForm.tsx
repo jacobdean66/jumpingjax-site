@@ -278,6 +278,8 @@ export function InventoryItemForm({ token, item, draft: proposedDraft, cancelHre
 
   return (
     <form
+      id="inventory-editor"
+      style={{ scrollMarginTop: "7rem" }}
       action="/api/admin/inventory/item"
       method="post"
       encType="multipart/form-data"

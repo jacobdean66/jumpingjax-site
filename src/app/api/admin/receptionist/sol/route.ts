@@ -5,7 +5,7 @@ import {
 } from "@/lib/agent-manager/slide-availability-evidence";
 import { revalidatePath } from "next/cache";
 import { verifyAdminAccess } from "@/lib/admin/session";
-import { adminSearchEntries } from "@/lib/admin/navigation";
+import { directory, navigation } from "@/lib/receptionist/desk/pages";
 import {
   getPermanentAgentConnection,
   permanentAgentOwnerScope,
@@ -366,11 +366,17 @@ export async function POST(req: Request) {
       503,
     );
   }
-  const evidence = await inspect(v.question, owner).catch(
-    () => ({}) as Evidence,
+  const nav = navigation(
+    auth.role,
+    v.question,
+    v.history.map((t) => t.q),
   );
+  const evidence: Evidence = nav.direct
+    ? {}
+    : await inspect(v.question, owner).catch(() => ({}) as Evidence);
   const upstream = getPermanentAgentConnection();
-  const fallback = (answer: string) => privateJson({ answer, evidence });
+  const fallback = (answer: string) =>
+    privateJson({ answer: nav.direct ?? answer, evidence });
   if (!upstream)
     return fallback("Sol is disconnected. Only direct checks are shown.");
   const headers = {
@@ -378,7 +384,7 @@ export async function POST(req: Request) {
     "X-Jumping-Jax-Owner": permanentAgentOwnerScope(auth.identity.id),
     "Content-Type": "application/json",
   };
-  if (owner) {
+  if (owner && !nav.direct) {
     try {
       const response = await fetch(
         new URL("/api/internal/jumping-jax/published", upstream.origin),
@@ -401,9 +407,10 @@ export async function POST(req: Request) {
   const context = {
     ...evidence,
     role: auth.role,
-    tools: adminSearchEntries(auth.role)
-      .map((x) => x.item.label)
-      .slice(0, 60),
+    navigationAnswer: nav.direct,
+    inventoryGuide: nav.directions,
+    tools: directory(auth.role).map((p) => [p.group, p.label, p.href]),
+    shortcuts: nav.links.map((p) => p.label),
     desk: [
       "Live calls",
       "Conversations",
@@ -430,6 +437,8 @@ export async function POST(req: Request) {
     history: v.history,
     thread: v.thread,
   };
+  if (Buffer.byteLength(JSON.stringify(payload)) > 13500)
+    context.tools = context.tools.map(([, label]) => [label]);
   while (
     Buffer.byteLength(JSON.stringify(payload)) > 13500 &&
     payload.history.length
