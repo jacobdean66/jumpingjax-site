@@ -244,6 +244,36 @@ export function Sol({
                     </pre>
                   </details>
                 )}
+                {e.handbook?.map((row, index) => (
+                  <details key={index}>
+                    <summary>Handbook · {row.topic}</summary>
+                    <p>{row.body}</p>
+                  </details>
+                ))}
+                {e.weekend && (
+                  <details>
+                    <summary>
+                      Slide holds · {e.weekend.saturday} – {e.weekend.sunday}
+                    </summary>
+                    {e.weekend.status !== "observed" ? (
+                      <p>Booking holds unavailable.</p>
+                    ) : (
+                      <>
+                        <p>
+                          Check availability before confirming a rental. These
+                          are existing booking holds only.
+                        </p>
+                        {e.weekend.items?.map((item, i) => (
+                          <p key={i}>
+                            {item.title} · Sat{" "}
+                            {item.blockedSaturday ? "held" : "no hold"} · Sun{" "}
+                            {item.blockedSunday ? "held" : "no hold"}
+                          </p>
+                        ))}
+                      </>
+                    )}
+                  </details>
+                )}
                 {e.page && <small>{e.page}</small>}
                 {e.vercel && (
                   <div className="sol-item">

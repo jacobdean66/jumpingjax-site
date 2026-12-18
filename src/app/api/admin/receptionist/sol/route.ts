@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  isNextWeekendSlideQuestion,
+  readNextWeekendSlideEvidence,
+} from "@/lib/agent-manager/slide-availability-evidence";
 import { revalidatePath } from "next/cache";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { adminSearchEntries } from "@/lib/admin/navigation";
@@ -10,6 +14,7 @@ import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { live, waiting, type Call } from "@/lib/receptionist/desk/model";
 import {
+  relevantHandbook,
   matchItems,
   listed,
   type Item,
@@ -118,6 +123,24 @@ async function inspect(q: string, owner: boolean) {
     }
   };
   const tasks = [calls(), inventory()];
+  if (isNextWeekendSlideQuestion(q)) {
+    tasks.push(
+      readNextWeekendSlideEvidence().then(
+        ({ status, saturday, sunday, items }) => {
+          e.weekend = {
+            status,
+            saturday,
+            sunday,
+            items: items?.map(({ title, blockedSaturday, blockedSunday }) => ({
+              title,
+              blockedSaturday,
+              blockedSunday,
+            })),
+          };
+        },
+      ),
+    );
+  }
   if (owner) {
     if (
       /src\/|git|deploy|vercel|diagnos|website|source|code|connection|system|production|release|supabase|database/i.test(
@@ -252,7 +275,12 @@ export async function POST(req: Request) {
         .select(columns)
         .eq("id", v.id)
         .single();
-      if (data && Object.entries(v.change).every(([k, val]) => data[k as keyof typeof data] === val))
+      if (
+        data &&
+        Object.entries(v.change).every(
+          ([k, val]) => data[k as keyof typeof data] === val,
+        )
+      )
         return privateJson({ item: data });
     } catch {}
     return privateJson(
@@ -267,6 +295,31 @@ export async function POST(req: Request) {
   const fallback = (answer: string) => privateJson({ answer, evidence });
   if (!upstream)
     return fallback("Sol is disconnected. Only direct checks are shown.");
+  const headers = {
+    Authorization: "Bearer " + upstream.token,
+    "X-Jumping-Jax-Owner": permanentAgentOwnerScope(auth.identity.id),
+    "Content-Type": "application/json",
+  };
+  if (owner) {
+    try {
+      const response = await fetch(
+        new URL("/api/internal/jumping-jax/published", upstream.origin),
+        {
+          headers,
+          redirect: "error",
+          cache: "no-store",
+          signal: AbortSignal.timeout(2500),
+        },
+      );
+      if (response.ok)
+        evidence.handbook = relevantHandbook(
+          v.question,
+          (await response.json()).entries,
+        );
+    } catch {
+      /* Sol still receives available desk checks. */
+    }
+  }
   const context = {
     ...evidence,
     role: auth.role,
@@ -299,16 +352,19 @@ export async function POST(req: Request) {
     payload.history.length
   )
     payload.history.shift();
+  if (Buffer.byteLength(JSON.stringify(payload)) > 13500) delete context.source;
+  if (Buffer.byteLength(JSON.stringify(payload)) > 13500)
+    delete context.handbook;
+  if (Buffer.byteLength(JSON.stringify(payload)) > 13500)
+    return fallback(
+      "These results are too large for one answer. Narrow the question or use the direct checks.",
+    );
   try {
     const r = await fetch(
       new URL("/api/internal/jumping-jax/sol", upstream.origin),
       {
         method: "POST",
-        headers: {
-          Authorization: "Bearer " + upstream.token,
-          "X-Jumping-Jax-Owner": permanentAgentOwnerScope(auth.identity.id),
-          "Content-Type": "application/json",
-        },
+        headers,
         body: JSON.stringify(payload),
         cache: "no-store",
         redirect: "error",

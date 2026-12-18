@@ -10,6 +10,17 @@ export type Item = {
   source: string | null;
 };
 export type Evidence = {
+  handbook?: { topic: string; body: string }[];
+  weekend?: {
+    status: "unavailable" | "observed";
+    saturday: string;
+    sunday: string;
+    items?: {
+      title: string;
+      blockedSaturday: boolean;
+      blockedSunday: boolean;
+    }[];
+  };
   calls?: { live: number; open: number; limited: boolean };
   inventory?: { total: number; approved: number; matches: Item[] };
   publicRentals?: { title: string; slug: string; price: number | null }[];
@@ -43,4 +54,48 @@ export function matchItems(items: Item[], question: string) {
     .sort((a, b) => b.score - a.score)
     .slice(0, 6)
     .map((r) => r.item);
+}
+
+export function relevantHandbook(
+  question: string,
+  entries: { topic: string; body: string; category: string }[],
+) {
+  const words = [
+    ...new Set(question.toLowerCase().match(/[a-z]{3,}/g) ?? []),
+  ].filter(
+    (w) =>
+      ![
+        "the",
+        "and",
+        "for",
+        "how",
+        "what",
+        "can",
+        "you",
+        "our",
+        "with",
+        "that",
+        "does",
+        "are",
+      ].includes(w),
+  );
+  return entries
+    .filter((row) => row.category === "Handbook")
+    .map((row) => ({
+      row,
+      score: words.reduce(
+        (n, w) =>
+          n +
+          (row.topic.toLowerCase().includes(w)
+            ? 3
+            : row.body.toLowerCase().includes(w)
+              ? 1
+              : 0),
+        0,
+      ),
+    }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map(({ row }) => ({ topic: row.topic, body: row.body.slice(0, 600) }));
 }
