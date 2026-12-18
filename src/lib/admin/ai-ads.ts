@@ -77,15 +77,38 @@ export async function recoverAd(
       next: source === "memory" ? { source: "references", offset: 0 } : null,
       missing: 0,
     };
+  const missing = await storeAd(source, row);
+  return { next: { source, offset: offset + 1 }, missing };
+}
+
+export async function storeAd(
+  source: "browser" | "references" | "memory",
+  row: {
+    id: string;
+    signed_url?: string;
+    video_url?: string;
+    image_url?: string;
+    prompt?: string;
+    source_note?: string;
+    content?: string;
+    name?: string;
+    created_at?: string;
+    role?: string;
+    model?: string;
+    duration?: number;
+    rating?: string;
+    storage_path?: string;
+  },
+) {
   if (!row?.id || !/^[-\w]+$/.test(String(row.id))) throw Error();
   const db = createServiceRoleClient();
-  const files =
+  const files: [string, string | undefined | null][] =
     source === "references"
       ? [["reference", row.signed_url]]
-      : [
+      : ([
           ["video", row.video_url],
           ["image", row.image_url],
-        ].filter((pair) => pair[1]);
+        ].filter((pair) => pair[1]) as [string, string][]);
   if (!files.length) files.push(["idea", null]);
   let missing = 0;
   for (const [slot, url] of files) {
@@ -125,25 +148,23 @@ export async function recoverAd(
         (kind === "concept" && slot !== "idea"
           ? " (original unavailable)"
           : "");
-      const saved = await db
-        .from("marketing_library")
-        .upsert({
-          id,
-          title,
-          kind,
-          storage_path,
-          prompt,
-          origin: "AI Ads",
-          created_at: row.created_at,
-          metadata: {
-            role: row.role,
-            model: row.model,
-            duration: row.duration,
-            content: row.content,
-            rating: row.rating,
-            original_path: row.storage_path,
-          },
-        });
+      const saved = await db.from("marketing_library").upsert({
+        id,
+        title,
+        kind,
+        storage_path,
+        prompt,
+        origin: "AI Ads",
+        created_at: row.created_at,
+        metadata: {
+          role: row.role,
+          model: row.model,
+          duration: row.duration,
+          content: row.content,
+          rating: row.rating,
+          original_path: row.storage_path,
+        },
+      });
       if (saved.error) throw Error();
     }
     if (row.rating && slot === files[0][0]) {
@@ -156,5 +177,5 @@ export async function recoverAd(
       if (vote.error) throw Error();
     }
   }
-  return { next: { source, offset: offset + 1 }, missing };
+  return missing;
 }

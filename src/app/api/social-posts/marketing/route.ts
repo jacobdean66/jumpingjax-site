@@ -1,4 +1,4 @@
-import { recoverAd } from "@/lib/admin/ai-ads";
+import { recoverAd, storeAd } from "@/lib/admin/ai-ads";
 import { z } from "zod";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
@@ -39,7 +39,23 @@ const uploads = [
   "audio/x-wav",
   "audio/ogg",
 ] as const;
+const historyUrl = z
+  .string()
+  .max(4096)
+  .refine((v) => !v || v.startsWith("https://"))
+  .optional();
 const requests = z.discriminatedUnion("op", [
+  z.object({
+    op: z.literal("history"),
+    consent: z.literal("private-import"),
+    id: z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/),
+    prompt: z.string().max(8000),
+    duration: z.union([z.literal(5), z.literal(10)]),
+    createdAt: z.string().datetime(),
+    qualityMode: z.enum(["draft", "high"]),
+    imageUrl: historyUrl,
+    videoUrl: historyUrl,
+  }),
   z.object({
     op: z.literal("archive"),
     source: z.enum(["memory", "references"]),
@@ -136,6 +152,18 @@ export async function POST(req: Request) {
   });
   if (limited) return limited;
   try {
+    if (a.op === "history") {
+      const missing = await storeAd("browser", {
+        id: a.id,
+        prompt: a.prompt,
+        video_url: a.videoUrl,
+        image_url: a.imageUrl,
+        duration: a.duration,
+        created_at: a.createdAt,
+        model: a.qualityMode,
+      });
+      return Response.json({ missing });
+    }
     if (a.op === "archive") {
       try {
         return Response.json(await recoverAd(a.source, a.offset));
@@ -150,19 +178,17 @@ export async function POST(req: Request) {
     if (a.op === "rate") {
       const { id, vote, views, responses, inquiries, bookings, spend, notes } =
         a;
-      const r = await db
-        .from("marketing_feedback")
-        .upsert({
-          id,
-          vote,
-          views,
-          responses,
-          inquiries,
-          bookings,
-          spend,
-          notes,
-          updated_at: new Date().toISOString(),
-        });
+      const r = await db.from("marketing_feedback").upsert({
+        id,
+        vote,
+        views,
+        responses,
+        inquiries,
+        bookings,
+        spend,
+        notes,
+        updated_at: new Date().toISOString(),
+      });
       if (r.error) throw Error();
       return Response.json({ ok: true });
     }
@@ -195,16 +221,14 @@ export async function POST(req: Request) {
     if (!getSocialCampaign(a.campaign)) return fail("Select a campaign.");
     if (a.op === "concept") {
       const id = "concept:" + crypto.randomUUID();
-      const r = await db
-        .from("marketing_library")
-        .insert({
-          id,
-          title: a.title,
-          prompt: a.prompt,
-          origin: "Saved idea",
-          kind: "concept",
-          campaign: a.campaign,
-        });
+      const r = await db.from("marketing_library").insert({
+        id,
+        title: a.title,
+        prompt: a.prompt,
+        origin: "Saved idea",
+        kind: "concept",
+        campaign: a.campaign,
+      });
       if (r.error) throw Error();
       return Response.json({ id });
     }

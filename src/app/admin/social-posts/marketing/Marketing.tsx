@@ -1,4 +1,5 @@
 "use client";
+import BrowserHistory from "./BrowserHistory";
 import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -833,6 +834,7 @@ export default function Marketing({ initial }: { initial: string }) {
               </small>
               {filter === "AI Ads" && (
                 <>
+                  <BrowserHistory refresh={refresh} />
                   <p>
                     {desk.archive
                       ? "Imported items stay in this library."
@@ -846,6 +848,16 @@ export default function Marketing({ initial }: { initial: string }) {
                       : "Recover archive"}
                   </button>
                 </>
+              )}
+              {filter === "All" && (
+                <button
+                  onClick={() => {
+                    filterBy("AI Ads");
+                    search("");
+                  }}
+                >
+                  Recover previous AI Ads
+                </button>
               )}
               <div className="tiles">
                 {available.slice(0, limit).map(libraryCard)}
