@@ -1,3 +1,5 @@
+import { pollJob } from "./poll";
+export { pollJob };
 import { flushSync } from "react-dom";
 import type { Story } from "@/lib/social-posts/auto-journey";
 import type { Shot } from "./engine";
@@ -109,38 +111,4 @@ async function predict(
     onStatus("Submitted · rendering in background");
   });
   return pollJob(result.job, headers["x-journey-scene"], onStatus, signal);
-}
-// A resumed request can only read an existing job, never submit another one.
-export async function pollJob(
-  job: string,
-  scene: string,
-  onStatus: (message: string) => void,
-  signal: AbortSignal,
-) {
-  if (!job) throw Error("Missing render reference.");
-  const url = "/api/social-posts/photo-journey/transition";
-  const still = scene === "still";
-  for (let i = 0; i < 120; i++) {
-    await new Promise((resolve) => setTimeout(resolve, 4000));
-    signal.throwIfAborted();
-    onStatus("Rendering · " + (i + 1) * 4 + "s elapsed");
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "x-journey-scene": scene, "x-journey-job": job },
-      signal,
-    });
-    if (!response.ok)
-      throw Error(
-        (await response.json()).error || "Could not retrieve the transition.",
-      );
-    if (
-      response.headers
-        .get("content-type")
-        ?.startsWith(still ? "image/jpeg" : "video/mp4")
-    )
-      return response.blob();
-  }
-  throw Error(
-    "Render still pending. Check Replicate before starting another paid render.",
-  );
 }

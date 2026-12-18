@@ -235,7 +235,7 @@ export default function Director({
     indices: number[],
     resumeJobs?: Pending[],
   ) {
-    if (controller.current || busy) return;
+    if (controller.current || busy || (jobs.length && !resumeJobs)) return;
     if (!resumeJobs && kind !== "export") {
       if (!valid) {
         setError("Complete the portraits, ages and destination first.");
@@ -370,7 +370,6 @@ export default function Director({
         );
       });
     } catch (e) {
-      if (!signal.aborted) setPending(null);
       setError(
         (signal.aborted
           ? "Stopped."
@@ -379,22 +378,23 @@ export default function Director({
             : "Generation interrupted.") +
           (kind === "export"
             ? " Your clips are still here."
-            : " Completed work stays here. Use Recover clip on the affected scene before paying again."),
+            : " Completed work stays here. Resume existing renders or use Recover clip before paying again."),
       );
     } finally {
       controller.current = null;
       setBusy("");
     }
   }
-  useOnRestore(() => {
-    const jobs = pending ? [pending].flat() : [];
+  const jobs = pending ? [pending].flat() : [];
+  function resumeExisting() {
     if (jobs.length)
       void run(
         jobs[0].kind,
         jobs.map((j) => j.index),
         jobs,
       );
-  });
+  }
+  useOnRestore(resumeExisting);
   const status = (
     <>
       {busy && (
@@ -407,7 +407,6 @@ export default function Director({
             <button
               className={btn + " pointer-events-auto shrink-0"}
               onClick={() => {
-                setPending(null);
                 controller.current?.abort();
               }}
             >
@@ -425,7 +424,10 @@ export default function Director({
   );
   return (
     <div className="min-w-0 space-y-4">
-      <fieldset className="min-w-0 space-y-4" disabled={!!busy}>
+      <fieldset
+        className="min-w-0 space-y-4"
+        disabled={!!busy || jobs.length > 0}
+      >
         <div className="rounded-3xl border border-slate-700 bg-slate-900 p-4 sm:p-6">
           <h2 className="text-xl font-black">3 · Direct the scenes</h2>
           <p className="mt-2 text-sm">
@@ -770,7 +772,37 @@ export default function Director({
             Complete each portrait, both ages and the destination.
           </p>
         )}
-        {missing > 0 ? (
+        {jobs.length > 0 ? (
+          <div className="space-y-2 rounded-xl bg-slate-950 p-3">
+            <p>Submitted scenes · {jobs.map((j) => j.index + 1).join(", ")}</p>
+            {!busy && (
+              <>
+                <p>
+                  Check existing renders without paying again. Completed clips
+                  stay in this journey.
+                </p>
+                <button className={primary} onClick={resumeExisting}>
+                  Resume existing renders · Free
+                </button>
+                <button
+                  className={btn}
+                  onClick={() => {
+                    if (
+                      window.confirm(
+                        "Forget these render references? This does not cancel submitted work. Starting over may cost extra.",
+                      )
+                    ) {
+                      setPending(null);
+                      setError("");
+                    }
+                  }}
+                >
+                  Forget pending renders
+                </button>
+              </>
+            )}
+          </div>
+        ) : missing > 0 ? (
           <button
             className={primary}
             disabled={!valid || !!busy}
@@ -837,7 +869,7 @@ export default function Director({
           />
           <button
             className={primary}
-            disabled={loadingMusic || !!unfilmed || !!busy}
+            disabled={loadingMusic || jobs.length > 0 || !!unfilmed || !!busy}
             onClick={() => run("export", [])}
           >
             Make MP4
