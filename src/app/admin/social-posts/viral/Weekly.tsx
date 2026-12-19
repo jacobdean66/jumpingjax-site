@@ -1,9 +1,8 @@
 import { PostChoice, PostActions } from "./PostAnalysis";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useState } from "react";
 import { profileLink } from "@/lib/viral/profiles";
-import type { Snapshot } from "@/lib/viral/week";
+import type { useWeekly } from "./useWeekly";
 import s from "./Panel.module.css";
-type Report = Snapshot & { profiles: { name: string; urls: string[] }[] };
 const stamp = (time: string) =>
   new Date(time).toLocaleString("en-US", {
     timeZone: "America/New_York",
@@ -15,47 +14,15 @@ const stamp = (time: string) =>
 export default function Weekly({
   account,
   pick,
-  version,
+  weekly,
 }: {
   account: string;
   pick: (v: string) => void;
-  version: string;
+  weekly: ReturnType<typeof useWeekly>;
 }) {
   const choice = useContext(PostChoice);
-  const [report, set] = useState<Report>();
-  const [refresh, check] = useState(0);
-  const [busy, loading] = useState(true);
-  const [failed, fail] = useState(false);
+  const { report, busy, failed, refresh, unread, mark } = weekly;
   const [limit, more] = useState(12);
-  useEffect(() => {
-    const controller = new AbortController();
-    const signal = AbortSignal.any([
-      controller.signal,
-      AbortSignal.timeout(45000),
-    ]);
-    fetch("/api/social-posts/viral", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "weeklyActivity", refresh: refresh > 0 }),
-      signal,
-    })
-      .then(async (r) => {
-        if (!r.ok) throw Error();
-        const v = await r.json();
-        if (!Array.isArray(v.posts) || !v.profiles) throw Error();
-        if (!controller.signal.aborted) {
-          set(v);
-          fail(false);
-        }
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) fail(true);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) loading(false);
-      });
-    return () => controller.abort();
-  }, [refresh, version]);
   const profiles = report?.profiles || [];
   const owner = (a: string) => profiles.find((p) => p.urls.includes(a));
   const selected = owner(account);
@@ -70,13 +37,7 @@ export default function Weekly({
     <section className={s.card} aria-label="Weekly activity">
       <div className={s.line}>
         <h3>Last 7 days</h3>
-        <button
-          disabled={busy}
-          onClick={() => {
-            loading(true);
-            check((n) => n + 1);
-          }}
-        >
+        <button disabled={busy} onClick={refresh}>
           {busy ? "Checking…" : "Refresh"}
         </button>
       </div>
@@ -122,15 +83,25 @@ export default function Weekly({
               <small>Checked {stamp(report.checked)} ET · Newest first</small>
             </p>
           </div>
+          {posts.some(unread) && (
+            <button type="button" onClick={() => mark(posts)}>
+              {account ? "Mark this competitor as read" : "Mark all as read"} ·{" "}
+              {posts.filter(unread).length}
+            </button>
+          )}
           {posts.slice(0, limit).map((p) => (
             <div
               className={s.weekPost}
               key={p.url}
               data-picked={choice?.post?.url === p.url}
-              onClickCapture={() => choice?.select(p)}
+              onClickCapture={() => {
+                if (unread(p)) mark([p]);
+                choice?.select(p);
+              }}
             >
               <div>
-                <strong>{owner(p.account)?.name || p.account}</strong>
+                <strong>{owner(p.account)?.name || p.account}</strong>{" "}
+                {unread(p) && <span className={s.newPost}>New</span>}
                 <p>
                   <small>
                     {profileLink(p.account)?.platform} · {stamp(p.published)} ET

@@ -299,3 +299,32 @@
   height: 95px;
   object-fit: contain;
 }
+.root .tabs button {
+  position: relative;
+}
+.unreadBadge,
+.newPost {
+  background: #ffbe72;
+  color: #152239;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.22rem;
+  min-height: 1.22rem;
+  padding: 0 0.32rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.unreadBadge {
+  position: absolute;
+  top: 0.23rem;
+  right: 0.28rem;
+}
+@media (min-width: 830px) and (max-width: 1150px) {
+  .root .tabs button:has(.unreadBadge) {
+    flex-direction: column;
+    font-size: clamp(0.72rem, 1.3vw, 0.9rem);
+  }
+}

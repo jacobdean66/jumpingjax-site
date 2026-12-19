@@ -22,6 +22,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { profileLink } from "@/lib/viral/profiles";
+import { useWeekly } from "./useWeekly";
 import Weekly from "./Weekly";
 import Tracker from "./Tracker";
 import { businessProfiles, type Business } from "@/lib/viral/market";
@@ -487,6 +488,7 @@ async function readPosts(
   return response.json();
 }
 function CompetitorPosts({
+  weekly,
   accounts,
   account,
   pick,
@@ -494,6 +496,7 @@ function CompetitorPosts({
   run,
   data,
 }: {
+  weekly: ReturnType<typeof useWeekly>;
   accounts: string[];
   account: string;
   pick: (a: string) => void;
@@ -638,11 +641,7 @@ function CompetitorPosts({
           )}
         </>
       )}
-      <Weekly
-        account={account}
-        pick={pick}
-        version={data.versions[0].id + data.history.length}
-      />
+      <Weekly account={account} pick={pick} weekly={weekly} />
       {error && (
         <p role="alert">Couldn’t load saved posts. Refresh to try again.</p>
       )}
@@ -686,6 +685,9 @@ function CompetitorPosts({
 export default function Panel({ sources }: Library) {
   const router = useRouter();
   const [data, setData] = useState<Data>();
+  const weekly = useWeekly(
+    data ? data.versions[0].id + data.history.length : undefined,
+  );
   const searches = useSuggestions<string>("research");
   const [searchAt, setSearchAt] = useState<number | null>(null);
   function revisit(index: number) {
@@ -923,9 +925,25 @@ export default function Panel({ sources }: Library) {
               <button
                 key={i}
                 aria-pressed={tab === i}
-                onClick={() => navigate(i)}
+                aria-label={
+                  i === 1 && weekly.count
+                    ? "Competitors, " +
+                      weekly.count +
+                      " unread " +
+                      (weekly.count === 1 ? "post" : "posts")
+                    : undefined
+                }
+                onClick={() => {
+                  if (i === 1 && weekly.count) pickAccount("");
+                  navigate(i);
+                }}
               >
                 <Icon size={17} />
+                {i === 1 && weekly.count > 0 && (
+                  <span className={s.unreadBadge}>
+                    {weekly.count > 99 ? "99+" : weekly.count}
+                  </span>
+                )}
                 {name}
               </button>
             ))}
@@ -1054,6 +1072,7 @@ export default function Panel({ sources }: Library) {
                   </div>
                 )}
                 <CompetitorPosts
+                  weekly={weekly}
                   key={account}
                   account={account}
                   pick={showAccount}
