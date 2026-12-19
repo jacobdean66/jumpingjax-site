@@ -12,6 +12,7 @@ export function SwipeSimpleCsvImport() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
     setBusy(true);
     setMessage("");
     setErrors([]);
@@ -26,7 +27,7 @@ export function SwipeSimpleCsvImport() {
         throw new Error(result.message || "The SwipeSimple report could not be imported.");
       }
       setMessage(result.message);
-      event.currentTarget.reset();
+      form.reset();
       router.refresh();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "The report could not be imported.");

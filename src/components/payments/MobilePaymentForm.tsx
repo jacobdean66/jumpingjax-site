@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { formatCents, dollarsToCents, swipePurpose } from "@/lib/payments/booking-payments";
 
@@ -8,6 +8,7 @@ type Booking = { customer_name: string; child_name?: string; readable_date?: str
 const inputClass = "min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-medium";
 
 export function MobilePaymentForm() {
+  const dialog=useRef<HTMLDialogElement>(null);
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [requestId, setRequestId] = useState("");
@@ -46,14 +47,15 @@ export function MobilePaymentForm() {
       }) });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.message || "Payment could not be recorded.");
-      setNotice(result.message); setOpen(false); setRequestId(""); setAmount(""); setFee("0.00"); setKind(""); setBookingId(""); setBooking(null);
+      setNotice(result.message); dialog.current?.close(); setOpen(false); setRequestId(""); setAmount(""); setFee("0.00"); setKind(""); setBookingId(""); setBooking(null);
       router.refresh();
     } catch (error) { setNotice(error instanceof Error ? error.message : "Payment could not be recorded. Check the list before retrying."); }
     finally { setBusy(false); }
   }
 
   return <div className="mt-4">
-    {!open ? <button type="button" onClick={() => { if (!requestId) setRequestId(crypto.randomUUID()); setNotice(""); setOpen(true); }} className="min-h-11 rounded-md bg-emerald-700 px-4 py-2 font-bold text-white hover:bg-emerald-800">Record mobile payment</button> : null}
+    {!open ? <button type="button" onClick={() => { if (!requestId) setRequestId(crypto.randomUUID()); setNotice(""); setOpen(true); dialog.current?.showModal(); }} className="min-h-11 rounded-md bg-emerald-700 px-4 py-2 font-bold text-white hover:bg-emerald-800">Record mobile payment</button> : null}
+    <dialog ref={dialog} className="pd-dialog pd-entry" aria-label="Record mobile payment" onCancel={e=>{if(busy)e.preventDefault()}} onClose={()=>setOpen(false)}>
     {open ? <form onSubmit={save} className="rounded-md border border-slate-200 bg-slate-50 p-4">
       <p className="text-sm text-slate-700">Use the approved SwipeSimple receipt. Saving here records an existing payment; it does not charge the card.</p>
       <fieldset disabled={busy} className="mt-4 grid gap-4 sm:grid-cols-2 disabled:opacity-60">
@@ -79,9 +81,9 @@ export function MobilePaymentForm() {
           </select>
         </label>
         <label className="flex items-start gap-3 text-sm sm:col-span-2"><input required type="checkbox" name="approved" className="mt-1 h-4 w-4 shrink-0" /><span>I checked that SwipeSimple approved this card payment and the receipt total matches. It is not pending, declined, voided, or refunded.</span></label>
-        <div className="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" disabled={busy || lookingUp || Boolean(kind && !booking)} className="min-h-11 rounded-md bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save mobile payment"}</button><button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-md border border-slate-300 px-4 py-2 font-bold">Cancel</button></div>
+        <div className="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" disabled={busy || lookingUp || Boolean(kind && !booking)} className="min-h-11 rounded-md bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save mobile payment"}</button><button type="button" onClick={() => dialog.current?.close()} className="min-h-11 rounded-md border border-slate-300 px-4 py-2 font-bold">Cancel</button></div>
       </fieldset>
-    </form> : null}
-    {notice ? <p role="status" className="mt-3 text-sm font-bold">{notice}</p> : null}
+    {notice && <p role="alert">{notice}</p>}</form> : null}</dialog>
+    {!open && notice ? <p role="status" className="mt-3 text-sm font-bold">{notice}</p> : null}
   </div>;
 }
