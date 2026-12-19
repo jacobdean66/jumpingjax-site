@@ -2,7 +2,12 @@
 import { useRef, useState, useEffect, useEffectEvent } from "react";
 import { createPortal } from "react-dom";
 import { TrendingUp, X, RefreshCw } from "lucide-react";
-import { trendBrief, type Snapshot } from "@/lib/viral/plays";
+import {
+  categoryOf,
+  filterTrends,
+  trendBrief,
+  type Snapshot,
+} from "@/lib/viral/plays";
 import { HistoryNav, useSuggestions } from "../marketing/SuggestionHistory";
 import "../marketing/themes.css";
 import "./trending.css";
@@ -18,11 +23,26 @@ export default function Trending() {
   const dialog = useRef<HTMLDialogElement>(null);
   const current = index ?? lists.entries.length - 1;
   const list = lists.entries[current];
-  const rows = list?.signals || [];
+  const signals = list?.signals || [];
+  const [category, group] = useState("");
+  const [source, select] = useState("");
+  const [query, search] = useState("");
+  const categories = [...new Set(signals.map(categoryOf))].sort();
+  const subset = filterTrends(signals, category, "", "");
+  const sources = [...new Set(subset.map((r) => r.source))].sort();
+  const rows = filterTrends(subset, "", source, query);
+  function reset() {
+    group("");
+    select("");
+    search("");
+    setPage(0);
+    choose(null);
+  }
   const start = page * 4;
   const row = choice === null ? undefined : rows[choice];
   const brief = trendBrief(row?.key);
   function move(i: number) {
+    reset();
     setIndex(i);
     setPage(0);
     choose(null);
@@ -97,6 +117,7 @@ export default function Trending() {
       open(true);
     });
     if (!list) void refresh(true);
+    else if (!list.signals.some((r) => r.category)) void refresh();
   }
   const base = "/admin/social-posts";
   const link = "?trend=" + row?.key;
@@ -107,8 +128,8 @@ export default function Trending() {
         What’s trending? · 4 at a time
       </button>
       <small>
-        Charts and connected sources update every 6 hours. Rankings cover all
-        ages.
+        Browse charts, sports standings and local events by category. Updated
+        every 6 hours.
       </small>
       {mounted &&
         createPortal(
@@ -134,7 +155,7 @@ export default function Trending() {
               <div className="trend-detail">
                 <button onClick={() => choose(null)}>← Back to trends</button>
                 <p>
-                  {row.source} · {row.metric}
+                  {categoryOf(row)} · {row.source} · {row.metric}
                 </p>
                 <h2>{row.title}</h2>
                 <a href={row.url} target="_blank" rel="noopener noreferrer">
@@ -180,7 +201,7 @@ export default function Trending() {
                           hour: "numeric",
                           minute: "2-digit",
                         })
-                      : "Games & popular topics"}
+                      : "Checking sources…"}
                   </p>
                   <button disabled={busy} onClick={() => refresh()}>
                     <RefreshCw size={15} />
@@ -199,45 +220,114 @@ export default function Trending() {
                 ) : null}
                 {list && (
                   <>
-                    <div className="theme-list" aria-live="polite">
-                      {rows.slice(start, start + 4).map((signal, i) => (
-                        <button
-                          key={signal.key}
-                          onClick={() => {
-                            tell("");
-                            choose(start + i);
+                    <div className="trend-filters">
+                      <label>
+                        Category
+                        <select
+                          aria-label="Category"
+                          value={category}
+                          onChange={(e) => {
+                            group(e.target.value);
+                            select("");
+                            setPage(0);
                           }}
                         >
-                          <small>
-                            {signal.source} · {signal.metric}
-                          </small>
-                          <strong>{signal.title}</strong>
-                          <span>{trendBrief(signal.key)?.hook}</span>
-                          <i>Use →</i>
-                        </button>
-                      ))}
+                          <option value="">All ({signals.length})</option>
+                          {categories.map((c) => (
+                            <option key={c} value={c}>
+                              {c} (
+                              {
+                                signals.filter((r) => categoryOf(r) === c)
+                                  .length
+                              }
+                              )
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        Source
+                        <select
+                          aria-label="Source"
+                          value={source}
+                          onChange={(e) => {
+                            select(e.target.value);
+                            setPage(0);
+                          }}
+                        >
+                          <option value="">All ({sources.length})</option>
+                          {sources.map((c) => (
+                            <option key={c} value={c}>
+                              {c} ({subset.filter((r) => r.source === c).length}
+                              )
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div>
+                        <input
+                          type="search"
+                          aria-label="Search trends"
+                          placeholder="Search trends or party ideas"
+                          value={query}
+                          onChange={(e) => {
+                            search(e.target.value);
+                            setPage(0);
+                          }}
+                        />
+                        {(query || category || source) && (
+                          <button onClick={reset}>Clear</button>
+                        )}
+                      </div>
                     </div>
-                    <div className="theme-pages">
-                      <button disabled={!page} onClick={() => setPage(0)}>
-                        First
-                      </button>
-                      <button
-                        disabled={!page}
-                        onClick={() => setPage(page - 1)}
-                      >
-                        Back
-                      </button>
-                      <span role="status">
-                        {start + 1}–{Math.min(start + 4, rows.length)} of{" "}
-                        {rows.length}
-                      </span>
-                      <button
-                        disabled={start + 4 >= rows.length}
-                        onClick={() => setPage(page + 1)}
-                      >
-                        {start + 4 >= rows.length ? "End" : "Next 4"}
-                      </button>
-                    </div>
+                    {!rows.length ? (
+                      <p role="status">
+                        No matches. Clear filters or try a different search.
+                      </p>
+                    ) : (
+                      <>
+                        <div className="theme-list" aria-live="polite">
+                          {rows.slice(start, start + 4).map((signal, i) => (
+                            <button
+                              key={signal.source + signal.title + signal.url}
+                              onClick={() => {
+                                tell("");
+                                choose(start + i);
+                              }}
+                            >
+                              <small>
+                                {categoryOf(signal)} · {signal.source} ·{" "}
+                                {signal.metric}
+                              </small>
+                              <strong>{signal.title}</strong>
+                              <span>{trendBrief(signal.key)?.hook}</span>
+                              <i>Use →</i>
+                            </button>
+                          ))}
+                        </div>
+                        <div className="theme-pages">
+                          <button disabled={!page} onClick={() => setPage(0)}>
+                            First
+                          </button>
+                          <button
+                            disabled={!page}
+                            onClick={() => setPage(page - 1)}
+                          >
+                            Back
+                          </button>
+                          <span role="status">
+                            {start + 1}–{Math.min(start + 4, rows.length)} of{" "}
+                            {rows.length}
+                          </span>
+                          <button
+                            disabled={start + 4 >= rows.length}
+                            onClick={() => setPage(page + 1)}
+                          >
+                            {start + 4 >= rows.length ? "End" : "Next 4"}
+                          </button>
+                        </div>
+                      </>
+                    )}
                     {lists.entries.length > 1 && (
                       <details>
                         <summary>

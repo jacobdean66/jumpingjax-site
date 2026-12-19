@@ -1,6 +1,7 @@
+import { chartSources } from "./charts";
 import { playFor, type Signal, type Snapshot } from "./plays";
 import { trends } from "./sources";
-type Candidate = Omit<Signal, "key">;
+type Candidate = Omit<Signal, "key"> & { key?: string };
 async function json(url: string) {
   const r = await fetch(url, {
     signal: AbortSignal.timeout(7000),
@@ -111,20 +112,24 @@ export function mix(groups: Candidate[][]) {
   const signals: Signal[] = [];
   const used = new Set<string>();
   const queues = groups.map((group) =>
-    group.map((row) => ({ ...row, key: playFor(row.title) })),
+    group.map((row) => ({ ...row, key: row.key || playFor(row.title) })),
   );
   while (queues.some((q) => q.length)) {
     for (const q of queues) {
       while (q.length) {
         const row = q.shift()!;
+        const identity = row.category
+          ? row.source + "|" + row.title.toLowerCase()
+          : row.key;
         if (
+          !identity ||
           !row.key ||
-          used.has(row.key) ||
+          used.has(identity) ||
           !row.title.trim() ||
           row.title.length > 95
         )
           continue;
-        used.add(row.key);
+        used.add(identity);
         signals.push({ ...row, key: row.key });
         break;
       }
@@ -142,6 +147,7 @@ export async function trendList(): Promise<Snapshot> {
     "Google Trends": searches,
     ...(key ? { YouTube: () => videos(key) } : {}),
     "App Store": apps,
+    ...chartSources(),
   };
   const unavailable: string[] = [];
   const groups = await Promise.all(

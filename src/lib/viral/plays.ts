@@ -5,6 +5,34 @@ const school = "schools-daycares",
   church = "church-events",
   water = "summer-water-slides";
 const plays: Record<string, [RegExp, string, string, string, string]> = {
+  festival: [
+    /street fair|craft fair|festival/i,
+    church,
+    "Meet us at the fair",
+    "A colorful ticket becomes an invitation to family night.",
+    "Start close on a parent taking a paper ticket. Track the ticket toward a row of outdoor booths, then pull wide to show the inflatable and a waving volunteer.",
+  ],
+  tabletop: [
+    /tabletop|game night/i,
+    church,
+    "Roll for a party",
+    "A giant foam die picks the next family game.",
+    "Follow a foam die rolling across the lawn. When it stops, a host points to the matching numbered game station beside the inflatable.",
+  ],
+  cinema: [
+    /box office|movie night|cinema/i,
+    party,
+    "Birthday premiere",
+    "The birthday guest gets a red carpet entrance.",
+    "Glide along a short red carpet on the grass as a family arrives. A parent lifts a homemade clapperboard to reveal the birthday setup.",
+  ],
+  story: [
+    /storytime|storybook|read aloud/i,
+    yard,
+    "Turn the page",
+    "A pop-up book opens onto the real backyard party.",
+    "An adult opens a handmade pop-up book showing a small paper party tent. Match cut to the same tent beside the real attraction as guests arrive.",
+  ],
   rhythm: [
     /dance|rhythm|jazz|piano|band\b|music|beat\b|tiles 3/i,
     party,
@@ -174,14 +202,14 @@ const plays: Record<string, [RegExp, string, string, string, string]> = {
     "Orbit a frozen group posing by a cake table. One grandparent does a tiny dance, then everyone breaks into laughter.",
   ],
 };
-export function playFor(title: string) {
+export function playFor(title: string, fallback?: string) {
   if (
     /horror|snipe|defense|ragdoll|fps\b|death|kill|murder|gun|shooter|blood|fight|war\b|crash|casino|cash|betting|gambl|poker|prison|steal|sex|robbery|traged|injur|fatal|attack|scandal|shooting|dies\b|abuse|politic|election/i.test(
       title,
     )
   )
     return;
-  return Object.keys(plays).find((k) => plays[k][0].test(title));
+  return Object.keys(plays).find((k) => plays[k][0].test(title)) ?? fallback;
 }
 export function trendBrief(key?: string) {
   if (!key || !Object.hasOwn(plays, key)) return;
@@ -202,9 +230,48 @@ export type Signal = {
   url: string;
   metric: string;
   key: string;
+  category?: string;
 };
 export type Snapshot = {
   checked: string;
   signals: Signal[];
   unavailable: string[];
 };
+
+export function categoryOf(row: Signal) {
+  if (row.category) return row.category;
+  if (["sports", "hoops", "soccer", "team", "speed"].includes(row.key))
+    return "Sports";
+  if (row.source === "App Store" || row.source === "Roblox")
+    return "Games & play";
+  if (row.source === "YouTube") return "Movies & video";
+  if (row.key === "rhythm") return "Music & dance";
+  return "Popular searches";
+}
+export function filterTrends(
+  signals: Signal[],
+  category: string,
+  source: string,
+  query: string,
+) {
+  const words = query.toLowerCase().trim().split(/\s+/);
+  return signals.filter((row) => {
+    if (
+      (category && categoryOf(row) !== category) ||
+      (source && source !== row.source)
+    )
+      return false;
+    const brief = trendBrief(row.key);
+    const haystack = [
+      row.title,
+      row.metric,
+      row.source,
+      categoryOf(row),
+      brief?.name,
+      brief?.hook,
+    ]
+      .join(" ")
+      .toLowerCase();
+    return words.every((w) => haystack.includes(w));
+  });
+}
