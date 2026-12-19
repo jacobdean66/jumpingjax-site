@@ -45,6 +45,8 @@ export default async function InvitationOpenGraphImage({
     colorHint: view.snapshot.colorHint,
   });
   const copy = buildInvitationCopy({
+    customHeadline: view.snapshot.customHeadline,
+    ...view.snapshot.details,
     childName: view.childName,
     childAge: view.childAge,
     customerPhone: view.customerPhone,

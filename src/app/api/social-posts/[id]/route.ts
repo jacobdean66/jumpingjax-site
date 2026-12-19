@@ -1,8 +1,12 @@
+import { correctionLimit, reviseScenePrompt } from "@/lib/social-posts/scene-correction";
+import { evaluateEditedPromptCompliance } from "@/lib/social-posts/agents/agent-compliance-gate";
+import { scenePrefix, isRoomPhoto, roomCastUrl } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { type SocialAgentInput } from "@/lib/social-posts/social-agent";
 import {
   acceptSocialPostGeneratedImage,
+  saveScenePrompt,
   deleteSocialPost,
   discardImageStudioConcepts,
   duplicateSocialPostDraft,
@@ -18,6 +22,7 @@ import {
 } from "@/lib/social-posts/social-post-data";
 import {
   createSocialPostAsset,
+  listSocialPostAssets,
   findSocialPostAssetByPrediction,
   findSocialPostAssetByUrl,
   selectSocialPostAsset,
@@ -222,6 +227,35 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     }
 
     try {
+      if (body.action === "edit_scene") {
+        const current = await getSocialPostById(id);
+        if (!current || current.media_type !== "video" || current.status !== "draft" ||
+          !current.goal?.startsWith(scenePrefix) || !current.prompt || current.media_url ||
+          current.updated_at !== body.expectedUpdate ||
+          ["processing", "starting"].includes(current.image_generation_status ?? "")) {
+          return NextResponse.json({ error: "This draft changed or is rendering. Reopen it before saving." }, { status: 409 });
+        }
+        if (typeof body.notes !== "string" || body.notes.length > correctionLimit) {
+          return NextResponse.json({ error: "Use up to 1,000 characters for scene changes." }, { status: 400 });
+        }
+        const video = (await listSocialPostAssets(id)).find(a => a.asset_type === "video" && a.prediction_id);
+        if (video && !["failed", "canceled"].includes(video.generation_status ?? "")) {
+          return NextResponse.json({ error: "Wait for the current video render to finish." }, { status: 409 });
+        }
+        const prompt = reviseScenePrompt(current.prompt, body.notes);
+        if (prompt.length > AGENT_INPUT_LIMITS.prompt) {
+          return NextResponse.json({ error: "Shorten the scene instructions." }, { status: 400 });
+        }
+        const compliance = evaluateEditedPromptCompliance({
+          prompt, title: current.title, caption: current.caption, campaignId: current.campaign_id, posts: await listSocialPosts(),
+        });
+        if (compliance.decision !== "allow") return NextResponse.json({ error: compliance.summary }, { status: 422 });
+        const post = await saveScenePrompt(current, prompt);
+        if (!post) return NextResponse.json({ error: "Draft changed. Reload before saving." }, { status: 409 });
+        revalidatePath("/admin/social-posts/" + id);
+        return NextResponse.json({ post });
+      }
+
       if (body.action === "duplicate") {
         const post = await duplicateSocialPostDraft(id);
         revalidatePath("/admin/social-posts");
@@ -239,12 +273,21 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
             { status: 400 },
           );
         }
+        if ((isRoomPhoto(existing.source_image_url) || isRoomPhoto(existing.original_image_url)) &&
+            !roomCastUrl(existing.generated_image_url, id)) {
+          return NextResponse.json({ error: "Create a new image with the original room locked." }, { status: 409 });
+        }
+        if (existing.goal?.startsWith(scenePrefix) && (auth.role !== "owner" ||
+          body.expectedImageUrl !== existing.generated_image_url || existing.image_generation_status !== "succeeded" ||
+          existing.prompt !== existing.image_generation_prompt || existing.original_image_url !== existing.source_image_url)) {
+          return NextResponse.json({ error: "Owner must review the latest frame. Reload and check the scene." }, { status: 409 });
+        }
         const approvedAsset = await recordApprovedImageAsset({
           post: existing,
           imageUrl: existing.generated_image_url,
           sourceUrl: existing.generated_image_source_url,
         });
-        const post = await acceptSocialPostGeneratedImage(id);
+        const post = await acceptSocialPostGeneratedImage(id, existing.generated_image_url);
         await recordSocialPostDecisionBestEffort({
           socialPostId: id,
           assetId: approvedAsset.id,

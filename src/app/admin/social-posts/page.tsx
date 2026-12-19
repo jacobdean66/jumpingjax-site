@@ -1,3 +1,7 @@
+import ModalWorkspace from "./ModalWorkspace";
+import WorkspaceNav from "./WorkspaceNav";
+import Panel from "./viral/Panel";
+import {playSources} from "@/lib/social-posts/play-sources";
 import Link from "next/link";
 import SocialPostsPageHeader from "@/app/admin/social-posts/SocialPostsPageHeader";
 import { AdminAuthError } from "@/app/admin/auth-gate";
@@ -13,7 +17,7 @@ import SocialPostsAdminClient from "./SocialPostsAdminClient";
 export const dynamic = "force-dynamic";
 
 type Props = {
-  searchParams?: Promise<{ token?: string; message?: string; error?: string }>;
+  searchParams?: Promise<{ token?: string; view?: string; message?: string; error?: string }>;
 };
 
 export default async function AdminSocialPostsPage({ searchParams }: Props) {
@@ -23,6 +27,13 @@ export default async function AdminSocialPostsPage({ searchParams }: Props) {
   if (!auth.ok) return <AdminAuthError reason={auth.reason} />;
 
   const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  const owner=auth.role==="owner"&&!auth.identity.readOnly;
+  const view=owner?resolved?.view:undefined;
+  if(view==="viral")return <main className="sp-page"><section className="sp-container">
+    <SocialPostsPageHeader title="Social Posts" />
+    <WorkspaceNav view={view}/>
+    <Panel sources={playSources().map(({title,url})=>({title,url}))}/>
+  </section></main>;
   let posts: SocialPost[] = [];
   let loadError = "";
   const schemaLoadError = await getSocialPostAdminSchemaLoadError();
@@ -37,6 +48,11 @@ export default async function AdminSocialPostsPage({ searchParams }: Props) {
     }
   }
 
+  if(view==="modal")return <main className="sp-page"><section className="sp-container">
+    <SocialPostsPageHeader title="Social Posts"/>
+    <WorkspaceNav view={view}/>
+    {loadError?<p role="alert">{loadError}</p>:<ModalWorkspace posts={posts}/>}
+  </section></main>;
   const marketingMemory = replayMarketingMemory({ posts, campaigns: SOCIAL_CAMPAIGNS });
   const agentUiProtection = await getAgentUiProtectionStatus();
 
@@ -50,6 +66,7 @@ export default async function AdminSocialPostsPage({ searchParams }: Props) {
           singleLineTitle
         />
 
+        {owner && <WorkspaceNav/>}
         {resolved?.message ? (
           <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-emerald-950">{resolved.message}</div>
         ) : null}
@@ -59,6 +76,7 @@ export default async function AdminSocialPostsPage({ searchParams }: Props) {
 
         <div className="mt-5 flex flex-wrap items-center gap-2">
           <Link href={`/admin/social-posts/new${query}`} className="inline-flex min-h-10 items-center rounded-full bg-violet-600 px-4 py-2 text-sm font-black text-white hover:bg-violet-700">Create a post</Link>
+          {owner && <Link href="/admin/social-posts/photo-journey" className="inline-flex min-h-11 items-center rounded-full border border-teal-400 px-4 font-bold">Photo Journey</Link>}
           <Link href={`/admin/social-posts/asset-intelligence${query}`} className="inline-flex min-h-10 items-center rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-black text-slate-800">Asset library</Link>
           <span className="ml-auto rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-black uppercase tracking-wide text-slate-600">{posts.length} {posts.length === 1 ? "post" : "posts"}</span>
         </div>

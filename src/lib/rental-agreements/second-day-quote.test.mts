@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { prepareRentalBooking } from "./prepare-booking";
+import { prepareRentalBooking } from "./offline-quote.mts";
 import { buildRentalAgreementSnapshot } from "./snapshot";
 import { SECOND_DAY_QUOTE_NOTE } from "../rentals/second-day-quote";
 

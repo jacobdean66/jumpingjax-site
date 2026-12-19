@@ -25,6 +25,7 @@ const GROUPS: NavGroup[] = [
   {
     label: "Intelligence and Planning",
     items: [
+      { href: "/admin/social-posts/viral", label: "Viral intelligence" },
       { href: "/admin/social-posts/memory", label: "Campaign memory" },
       { href: "/admin/social-posts/seasonal-intelligence", label: "Seasonal intelligence" },
       { href: "/admin/social-posts/asset-intelligence", label: "Asset intelligence" },

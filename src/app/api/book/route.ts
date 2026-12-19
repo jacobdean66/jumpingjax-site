@@ -26,6 +26,7 @@ import {
 } from "@/lib/bookings/workflow-state";
 import { sendBookingOperationalAlert } from "@/lib/bookings/operational-alert";
 import { sendDurableBookingEmail } from "@/lib/bookings/durable-email";
+import { BookingBodyError, normalizeSetupPhoto, readRentalBookingBody, saveSetupPhoto } from "@/lib/rentals/setup-photo-server";
 import { runRoutePlannerAgent } from "@/lib/admin/route-planner-agent";
 
 export const dynamic = "force-dynamic";
@@ -38,22 +39,15 @@ export async function POST(req: Request) {
   });
   if (limited) return limited;
 
-  const contentLength = Number(req.headers.get("content-length") ?? "0");
-  if (Number.isFinite(contentLength) && contentLength > 64 * 1024) {
-    return NextResponse.json({ ok: false, error: "Request body is too large" }, { status: 413 });
-  }
-
-  let body: Record<string, unknown>;
+  let parsed: Awaited<ReturnType<typeof readRentalBookingBody>>;
   try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: "Invalid JSON request body" },
-      { status: 400 },
-    );
+    parsed = await readRentalBookingBody(req);
+  } catch (error) {
+    return NextResponse.json({ ok: false, error: error instanceof BookingBodyError ? error.message : "Invalid booking request body." }, { status: error instanceof BookingBodyError ? error.status : 400 });
   }
 
-  if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Invalid booking request." }, { status: 400 });
+  if (!parsed.body || typeof parsed.body !== "object" || Array.isArray(parsed.body)) return NextResponse.json({ error: "Invalid booking request." }, { status: 400 });
+  const body = parsed.body as Record<string, unknown>;
   const prepared = await prepareRentalBooking(body);
   if (prepared instanceof Response) return prepared;
   const { input, lineItems, notes } = prepared;
@@ -74,6 +68,15 @@ export async function POST(req: Request) {
     const token = agreementToken(agreementId);
     bookingInput = { ...input, agreement: { id: agreementId, tokenHash: hashToken(token), snapshot, templateVersion: template.version, signerName: body.agreement_signer_name.trim(), ipHmac: hmacIpAddress(req.headers.get("x-forwarded-for")?.split(",")[0]?.trim()), userAgent: req.headers.get("user-agent")?.slice(0, 500) ?? null } };
   }
+  let setupPhotoBytes: Buffer | null = null;
+  if (parsed.photo) {
+    try { setupPhotoBytes = await normalizeSetupPhoto(parsed.photo); }
+    catch (error) {
+      if (!(error instanceof BookingBodyError)) throw error;
+      return NextResponse.json({ ok: false, error: error.message }, { status: error.status });
+    }
+  }
+
   const result = await insertPendingBooking(bookingInput);
 
   if (!result.ok) {
@@ -118,6 +121,9 @@ export async function POST(req: Request) {
     try { await prepareRentalAgreement(result.id, crypto.randomUUID(), "Customer signing after booking"); }
     catch (error) { console.error("[api/book] agreement preparation failed", error); }
   }
+  // The path comes from the persisted booking ID, never the customer-supplied filename.
+  // This optional write must not make a saved booking look as if it failed.
+  const setupPhotoStatus = setupPhotoBytes ? await saveSetupPhoto(workflowSupabase, result.id, setupPhotoBytes) : null;
   const savedAgreement = signLater
     ? (await loadAgreementHistory([result.id]).catch(() => new Map())).get(result.id)?.[0]
     : (await loadAgreementHistory([result.id])).get(result.id)?.[0];
@@ -345,5 +351,5 @@ export async function POST(req: Request) {
     });
   }
 
-  return NextResponse.json({ ok: true, id: result.id, emailsSent, signedAgreementPath, signingAgreementPath, agreementEmailSent: signLater ? agreementEmailSent : null });
+  return NextResponse.json({ ok: true, id: result.id, emailsSent, setupPhotoStatus, signedAgreementPath, signingAgreementPath, agreementEmailSent: signLater ? agreementEmailSent : null });
 }

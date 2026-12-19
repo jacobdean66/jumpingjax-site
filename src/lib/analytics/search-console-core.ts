@@ -24,7 +24,7 @@ class ReportError extends Error { constructor(public kind: SearchConsoleReport["
 function httpError(status: number) { return new ReportError(status === 401 ? "reconnect" : status === 403 ? "permission_required" : "unavailable"); }
 
 export async function fetchSearchConsoleReport(input: {
-  config: GoogleReportingConfig; refreshToken: string; preset?: string; now?: Date; fetcher?: typeof fetch;
+  config: GoogleReportingConfig; refreshToken: string; preset?: string; now?: Date; fetcher?: typeof fetch; beforeFetch?: () => Promise<void>;
 }): Promise<SearchConsoleReport> {
   const now = input.now || new Date();
   const dates = googleReportingDates(input.preset, now, "America/Los_Angeles");
@@ -35,6 +35,7 @@ export async function fetchSearchConsoleReport(input: {
   if (!input.config.oauthReady || !input.refreshToken || input.config.stagingTargetsReady === false) return base;
   const allowedProperties = input.config.stagingOnly ? [input.config.searchConsoleProperty!] : properties;
   const request = input.fetcher || fetch;
+  await input.beforeFetch?.();
   try {
     const tokenResponse = await request("https://oauth2.googleapis.com/token", {
       method: "POST", cache: "no-store", signal: AbortSignal.timeout(10_000), headers: { "Content-Type": "application/x-www-form-urlencoded" },

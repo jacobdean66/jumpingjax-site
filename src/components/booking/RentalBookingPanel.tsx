@@ -1,8 +1,11 @@
 "use client";
+import { RentalSetupPhoto } from "./RentalSetupPhoto";
 import { RentalAgreementCheckout, type CheckoutAgreement } from "./RentalAgreementCheckout";
 
 import Link from "next/link";
+import { foamMinutes } from "@/lib/rentals/foam-schedule";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { rentalReservedDates } from "@/lib/rentals/rental-period";
 import { queryRentalUnavailableYmds } from "@/lib/supabase/booking-queries";
 import {
   useBookingStore,
@@ -358,7 +361,7 @@ export function RentalBookingPanel({
   );
   const [customer, setCustomer] = useState<CustomerFields>(emptyCustomer);
   const [deliveryTime, setDeliveryTime] = useState("");
-  const [eventStartTime, setEventStartTime] = useState("");
+  const [requestedStartTime, setEventStartTime] = useState("");
 
   const rentalCartItems = useBookingStore((s) => isolatedDraft ? emptyDraftCart : s.rentalCartItems);
   const removeRentalFromCart = useBookingStore((s) => s.removeRentalFromCart);
@@ -371,6 +374,9 @@ export function RentalBookingPanel({
   const [signLater, setSignLater] = useState(false);
   const [signingEmailSent, setSigningEmailSent] = useState<boolean | null>(null);
   const [agreementRefresh, setAgreementRefresh] = useState(0);
+  const [setupPhoto, setSetupPhoto] = useState<File | null>(null);
+  const [setupPhotoPreparing, setSetupPhotoPreparing] = useState(false);
+  const [setupPhotoResult, setSetupPhotoResult] = useState<"saved" | "unavailable" | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [successId, setSuccessId] = useState<string | null>(null);
   const [restoredSuccessId, setRestoredSuccessId] = useState<string | null>(null);
@@ -381,6 +387,7 @@ export function RentalBookingPanel({
     setSuccessId(null);
     setRestoredSuccessId(null);
     setSubmitEmailsSent(null);
+    setSetupPhotoResult(null);
     setSigningEmailSent(null);
     setAgreementPath(null);
   };
@@ -483,6 +490,7 @@ export function RentalBookingPanel({
     | {
         status: "ok";
         ymds: string[];
+        stock: Record<string,{capacity:number;days:Record<string,number>}>;
         unavailableByRentalItem: Record<string, string[]>;
       }
     | { status: "error" };
@@ -519,16 +527,21 @@ export function RentalBookingPanel({
         } else if (results.some((result) => result.error === "read_failed")) {
           setClientFetch({ status: "error" });
         } else {
+          const stock = Object.fromEntries(rentalItemsToCheck.map((slug,i) => [slug,{
+            capacity:results[i]?.capacity ?? 1, days:results[i]?.remainingByDate ?? {},
+          }]));
           const unavailableByRentalItem = Object.fromEntries(
             rentalItemsToCheck.map((rentalItem, index) => [
               rentalItem,
-              results[index]?.ymds ?? [],
+              [...(results[index]?.ymds ?? []), ...Object.entries(stock[rentalItem]!.days)
+                .filter(([,left]) => left < (selectedRentalItems[index]?.quantity ?? 1)).map(([day])=>day)],
             ]),
           );
 
           setClientFetch({
             status: "ok",
-            ymds: [...new Set(results.flatMap((result) => result.ymds))].sort(),
+            stock,
+            ymds: [...new Set(Object.values(unavailableByRentalItem).flat())].sort(),
             unavailableByRentalItem,
           });
         }
@@ -568,10 +581,34 @@ export function RentalBookingPanel({
     ? duration?.label ?? null
     : foamDuration?.label ?? null;
 
+  const machines = selectedRentalItems.reduce((sum,item) =>
+    sum + (isFoamPartyRentalItem(item.rental_item) ? item.quantity ?? 1 : 0), 0);
+  const minutes = foamMinutes(effectiveFoamDurationLabel);
+  const [refreshSlots, refresh] = useState(0);
+  const slotKey = hasFoamParty && selectedYmd && minutes ? selectedYmd + "/" + minutes + "/" + machines + "/" + refreshSlots : null;
+  const [calendar, setCalendar] = useState<{key:string; slots:{time:string;available:boolean}[] | null}>();
+  useEffect(() => {
+    if (!slotKey) return;
+    const controller = new AbortController();
+    fetch("/api/unavailable-dates?foam_minutes=" + minutes + "&units=" + machines + "&date=" + selectedYmd,
+      {cache:"no-store",signal:controller.signal})
+      .then(async response => {
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (data.date !== selectedYmd || data.minutes !== minutes || !Array.isArray(data.slots) || data.slots.length !== 25) throw Error();
+        if (!controller.signal.aborted) setCalendar({key:slotKey,slots:data.slots});
+      }).catch(() => { if (!controller.signal.aborted) setCalendar({key:slotKey,slots:null}); });
+    return () => controller.abort();
+  }, [slotKey, minutes, selectedYmd, machines]);
+  const slots = calendar?.key === slotKey ? calendar?.slots : undefined;
+  const starts = new Set(slots?.filter(row => row.available === true).map(row => row.time));
+  const eventStartTime = hasFoamParty && !starts.has(requestedStartTime) ? "" : requestedStartTime;
+
   const selectionValid = useMemo(() => {
     if (!selectedYmd || !duration) return false;
+    if (selectedRentalItems.some(i => (i.quantity ?? 1) > (clientFetch.status === "ok" ? clientFetch.stock[i.rental_item]?.capacity ?? 1 : 1))) return false;
     return !rangeHasBlocked(selectedYmd, duration.spanDays, blockedSet);
-  }, [selectedYmd, duration, blockedSet]);
+  }, [selectedYmd, duration, blockedSet, selectedRentalItems, clientFetch]);
 
   const clickedBlockedUnavailableItems = useMemo(() => {
     if (!clickedBlockedYmd || clientFetch.status !== "ok") return [];
@@ -672,6 +709,7 @@ export function RentalBookingPanel({
 
   const reserveReason = !selectionValid
     ? "Complete a valid rental date first."
+      : hasFoamParty && !eventStartTime ? "Choose an available foam party start time."
       : selectedRentalItems.length === 0
         ? "Add at least one rental to your request."
         : subtotal == null || totalAmount == null
@@ -749,7 +787,7 @@ export function RentalBookingPanel({
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (isSubmitting) return;
+    if (isSubmitting || (step === 4 && setupPhotoPreparing)) return;
     if (step < 4) { continueStep(); return; }
     for (const target of [1, 2, 3] as RentalCheckoutStep[]) {
       const errors = errorsForStep(target);
@@ -770,12 +808,16 @@ export function RentalBookingPanel({
     submitIdempotencyKey.current ??= crypto.randomUUID();
 
     try {
+      const payload = JSON.stringify({ ...bookingPayload, idempotency_key: submitIdempotencyKey.current, agreement_sign_later: signLater, agreement_signer_name: agreement?.signerName, agreement_acknowledged: agreement?.acknowledged, agreement_preview_token: agreement?.previewToken });
+      const form = setupPhoto ? new FormData() : null;
+      if (form && setupPhoto) {
+        form.set("booking", payload);
+        form.set("setup_photo", setupPhoto, "setup-photo");
+      }
       const res = await fetch("/api/book", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ ...bookingPayload, idempotency_key: submitIdempotencyKey.current, agreement_sign_later: signLater, agreement_signer_name: agreement?.signerName, agreement_acknowledged: agreement?.acknowledged, agreement_preview_token: agreement?.previewToken }),
+        headers: form ? undefined : { "Content-Type": "application/json" },
+        body: form ?? payload,
       });
 
       const data: unknown = await res.json().catch(() => null);
@@ -789,6 +831,7 @@ export function RentalBookingPanel({
             ? (data as { error: string }).error
             : `Request failed (${res.status})`;
         if (data && typeof data === "object" && "agreementRefreshRequired" in data) { setAgreement(null); setAgreementRefresh(n => n + 1); }
+        if (hasFoamParty && res.status === 409) refresh(n => n + 1);
         setSubmitError(apiError);
         document
           .getElementById("book-rental")
@@ -818,12 +861,14 @@ export function RentalBookingPanel({
           value: totalAmount ?? 0,
         });
         setSubmitEmailsSent(emailsSent);
+        setSetupPhotoResult(!setupPhoto ? null : data && typeof data === "object" && "setupPhotoStatus" in data && (data.setupPhotoStatus === "saved" || data.setupPhotoStatus === "existing") ? "saved" : "unavailable");
+        setSetupPhoto(null);
         if (data && typeof data === "object" && "signedAgreementPath" in data && typeof data.signedAgreementPath === "string") setAgreementPath(data.signedAgreementPath);
         if (data && typeof data === "object" && "signingAgreementPath" in data && typeof data.signingAgreementPath === "string") setAgreementPath(data.signingAgreementPath);
         if (signLater && data && typeof data === "object" && "agreementEmailSent" in data && !("signedAgreementPath" in data && data.signedAgreementPath)) setSigningEmailSent(data.agreementEmailSent === true);
         if (!isolatedDraft) writePersistedSubmitSuccess(id, slug);
         setSuccessId(id);
-        if (selectedYmd && duration) {
+        if (selectedYmd && duration && !hasFoamParty) {
           setOptimisticBlockedYmds((prev) => {
             const next = new Set(prev);
             for (const d of enumerateRange(selectedYmd, duration.spanDays)) {
@@ -876,6 +921,8 @@ export function RentalBookingPanel({
             </p>
             {signingEmailSent !== null && <p className="mt-3 text-sm font-bold text-cyan-100">{signingEmailSent ? "The agreement signing link was emailed to the customer. The agreement remains unsigned until the customer signs." : "The request was saved, but the signing link could not be emailed. Open the rental in the dashboard to prepare or resend it."}</p>}
             {agreementPath ? <a href={agreementPath} target="_blank" rel="noreferrer" className="mt-4 inline-flex rounded-full bg-white px-5 py-3 text-sm font-black text-slate-950">{signingEmailSent !== null ? "Open customer signing link" : "View your signed rental agreement"}</a> : null}
+            {setupPhotoResult === "saved" && <p className="mt-3 text-sm text-cyan-100">Your setup photo was saved with your request.</p>}
+            {setupPhotoResult === "unavailable" && <p className="mt-3 rounded-xl border border-amber-400/35 p-3 text-sm text-amber-100">Your request was saved, but the optional setup photo couldn’t be saved. Please don’t submit again. Contact Jumping Jax with your booking request ID if you’d like to share the photo.</p>}
             {submitEmailsSent === false && (
               <p className="mt-3 rounded-xl border border-amber-400/35 bg-amber-400/10 px-4 py-3 text-sm leading-relaxed text-amber-100">
                 Your request was saved, but we could not send a confirmation
@@ -971,6 +1018,9 @@ export function RentalBookingPanel({
                 aria-label="Cart items"
               >
                 {displayCartItems.map((item) => {
+                  const stock = clientFetch.status === "ok" && clientFetch.stock[item.rental_item];
+                  const left = stock && selectedYmd ? Math.min(...rentalReservedDates(selectedYmd,duration?.spanDays ?? 1)
+                    .map(day => stock.days[day] ?? stock.capacity)) : null;
                   const isFallback =
                     rentalCartItems.length === 0 &&
                     item.rental_item === slug;
@@ -984,6 +1034,19 @@ export function RentalBookingPanel({
                         <span className="block truncate text-sm font-semibold text-white">
                           {item.rental_name}
                         </span>
+                        {stock && !isFoamPartyRentalItem(item.rental_item) && stock.capacity > 1 && <label className="block text-sm text-cyan-100">
+                          Quantity <select className="rounded bg-slate-800 p-2" value={item.quantity ?? 1}
+                            onChange={event => {
+                              const quantity = Number(event.target.value);
+                              useBookingStore.setState({rentalCartItems: selectedRentalItems.map(line =>
+                                line.rental_item === item.rental_item ? {...line,quantity} : line)});
+                            }}>
+                            {Array.from({length:Math.max(stock.capacity,item.quantity ?? 1)},(_,i)=>
+                              <option key={i} value={i+1}>{i+1}</option>)}
+                          </select>
+                          <span role="status">{left === null ? " Choose a date to check stock" :
+                            " " + left + " left for your dates" + (left < (item.quantity ?? 1) ? " — reduce quantity or change dates" : "")}</span>
+                        </label>}
                         {isFallback && (
                           <span className="mt-0.5 block text-xs text-cyan-100/70">
                             On this page — add to cart or checkout below
@@ -1040,6 +1103,7 @@ export function RentalBookingPanel({
                       value={selectedYmd}
                       onChange={(ymd) => {
                         setClickedBlockedYmd(null);
+                        if (hasFoamParty) setEventStartTime("");
                         setSelectedYmd(ymd);
                       }}
                       blocked={blockedSet}
@@ -1087,7 +1151,7 @@ export function RentalBookingPanel({
                       <DurationSelector
                         options={durationOptions}
                         value={selectedDurationId}
-                        onChange={setDurationId}
+                        onChange={id => { if (isFoamOnlyCart) setEventStartTime(""); setDurationId(id); }}
                       />
                     ) : (
                       <div className="space-y-3 rounded-2xl border border-cyan-300/40 bg-cyan-400/10 px-4 py-4 text-sm text-cyan-50">
@@ -1108,13 +1172,33 @@ export function RentalBookingPanel({
                         <DurationSelector
                           options={foamDurationOptions}
                           value={selectedFoamDurationId}
-                          onChange={setFoamDurationId}
+                          onChange={id => { setEventStartTime(""); setFoamDurationId(id); }}
                         />
                       </div>
                     )}
                   </div>
                 </div>
               </details>
+
+              {hasFoamParty && (
+                <div className="rounded-2xl border border-cyan-300/35 p-4">
+                  <label htmlFor="foam-start" className="font-bold text-cyan-100">Foam party start time</label>
+                  <select id="foam-start" name="eventStartTime" required value={eventStartTime}
+                    className="mt-2 w-full rounded-xl bg-[#071326] p-3 text-white"
+                    disabled={!starts.size} onChange={e => setEventStartTime(e.target.value)}>
+                    <option value="">{!slotKey ? "Choose a date and duration" : slots === undefined ? "Checking times…" :
+                      slots === null ? "Unable to check times" : !starts.size ? "No times available" : "Select a start time"}</option>
+                    {PARTY_START_TIMES.filter(([time]) => starts.has(time)).map(([time,label]) =>
+                      <option key={time} value={time}>{label}</option>)}
+                  </select>
+                  <p role="status" className="mt-2 text-sm text-slate-200">
+                    {
+                      slots === null ? <button type="button" className="underline" onClick={() => refresh(n => n+1)}>Try checking times again</button> :
+                      slots && !starts.size ? "Try another date or a shorter party." :
+                      "Times reflect your full foam order. Delivery is scheduled separately."}
+                  </p>
+                </div>
+              )}
 
               <div className="rounded-2xl border border-cyan-300/35 bg-white/[0.04] p-4 sm:p-6">
                 <p className="text-xs font-black uppercase tracking-wide text-cyan-200" aria-live="polite">Step {step} of 4</p>
@@ -1146,6 +1230,7 @@ export function RentalBookingPanel({
                 </div>
                 <CustomerForm step={step} errors={fieldErrors} value={customer} onChange={setCustomer} />
                 <div className={step === 3 ? "mt-5" : "hidden"}>
+                  {!hasFoamParty && (
                   <label className="mb-5 block">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                       Official party start time
@@ -1174,6 +1259,7 @@ export function RentalBookingPanel({
                       details.
                     </p>
                   </label>
+                  )}
                   <label className="block">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                       Requested delivery window
@@ -1229,6 +1315,7 @@ export function RentalBookingPanel({
               {signLater && promotionDiscount === 0 && <p className="mt-3 text-cyan-100">We will email the signing link to {customer.customerEmail || "the customer's email"}. The agreement stays unsigned until the customer signs it.</p>}
             </div>
             {!signLater && <RentalAgreementCheckout key={`${bookingFingerprint}:${agreementRefresh}`} payload={bookingPayload} requestFingerprint={bookingFingerprint} enabled={!reserveReason} onChange={setAgreement} />}
+            {step === 4 && <RentalSetupPhoto photo={setupPhoto} setPhoto={setSetupPhoto} setPreparing={setSetupPhotoPreparing} />}
                 </div>
             <div className="mt-8 flex flex-col gap-3 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-xs text-slate-400 sm:max-w-xs">
@@ -1239,7 +1326,7 @@ export function RentalBookingPanel({
               <button
                 type={step === 4 ? "submit" : "button"}
                 onClick={step < 4 ? continueStep : undefined}
-                disabled={step === 4 ? submitBlocked : isSubmitting}
+                disabled={step === 4 ? submitBlocked || setupPhotoPreparing : isSubmitting}
                 className="inline-flex min-h-12 flex-1 items-center justify-center rounded-full bg-cyan-400 px-6 py-3 text-sm font-black text-black shadow-lg shadow-cyan-950/25 transition hover:bg-cyan-300 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto sm:min-h-14 sm:text-base"
               >
                 {isSubmitting ? "Sending…" : step === 4 ? "Submit request" : "Continue"}
@@ -1257,7 +1344,7 @@ export function RentalBookingPanel({
         disabledReason={step < 4 ? `Step ${step} of 4: ${["Your information", "Delivery and setup", "Timing and payment"][step - 1]}` : reserveReason ?? (!agreementReady ? "Review and sign the rental agreement to continue." : undefined)}
         buttonLabel={step < 4 ? "Continue" : isSubmitting ? "Sending…" : "Submit request"}
         onContinue={step < 4 ? continueStep : undefined}
-        submitDisabled={step === 4 ? submitBlocked : isSubmitting}
+        submitDisabled={step === 4 ? submitBlocked || setupPhotoPreparing : isSubmitting}
       />
       </fieldset>
     </form>

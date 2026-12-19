@@ -1,0 +1,241 @@
+"use client";
+
+/* eslint-disable @next/next/no-img-element */
+import { InvitationCast, type CastList } from "./InvitationCast";
+import { castNames, themeCasts, wantsCast } from "@/lib/facility-parties/invitations/cast";
+import { useImperativeHandle, type Ref, useEffect, useRef, useState } from "react";
+import type { ThemeDesign, ThemeSearchCandidate } from "@/lib/facility-parties/invitations/theme-search";
+import { readThemeResponse } from "@/lib/facility-parties/invitations/theme-response";
+import { pictureReference, type useInvitationPicture } from "./useInvitationPicture";
+
+const endpoint = "/api/admin/facility/invitation-artwork/inspire";
+const button = "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 disabled:opacity-50";
+type Preview = { ticket: string } | { candidate: ThemeSearchCandidate };
+
+export async function postArtwork(path: string, body: unknown, signal: AbortSignal) {
+  const response = await fetch(path, {
+    method: "POST", headers: { "content-type": "application/json" }, signal, body: JSON.stringify(body),
+  });
+  return readThemeResponse(response);
+}
+
+/** Remount on a new theme or picture. A late response can never confirm an older design. */
+export type CastHandle = { find: () => Promise<void> };
+export function InvitationInspiration({ input, theme, onConfirmed, prompt, disabled, onBusy, castRef, source, onPreview, castOnly }: {
+  castRef?: Ref<CastHandle>;
+  source?: string;
+  castOnly?: boolean;
+  onPreview?: (candidate: ThemeSearchCandidate) => void;
+  onBusy?: (busy: boolean) => void;
+  prompt?: string;
+  disabled?: boolean;
+  input?: ReturnType<typeof useInvitationPicture>;
+  theme: string;
+  onConfirmed?: (design: ThemeDesign) => void;
+}) {
+  const [missing, setMissing] = useState<string[]>();
+  const [cast, setCast] = useState<CastList | null>(null);
+  const [others, setOthers] = useState<(CastList & {theme: string})[]>([]);
+  const [newTheme, setNewTheme] = useState("");
+  const groups = cast ? [{...cast, theme: theme.trim()}, ...others] : [];
+  const selected = groups.map(group => ({theme: group.theme, names: group.selected}));
+  const multi = selected.length > 1;
+  const selection = multi ? selected : cast?.selected;
+  const duplicate = groups.some(group => group.theme.toLowerCase() === newTheme.trim().toLowerCase());
+  const total = selected.reduce((n, group) => n + group.names.length, 0);
+  const [candidate, setCandidate] = useState<ThemeSearchCandidate | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState<"checkCast" | "cast" | "generate" | "style" | "confirm" | null>(null);
+  const [error, setError] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  const other = useRef<HTMLInputElement>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (!busy || !onBusy) return;
+    onBusy(true);
+    return () => onBusy(false);
+  }, [busy, onBusy]);
+  const description = (input?.description ?? prompt ?? "").trim() || (cast ? "Group portrait for a birthday invitation" : "");
+  const [lastDescription, setLastDescription] = useState(description);
+  if (description !== lastDescription) {
+    setLastDescription(description);
+    setCandidate(null);
+  }
+  function changeCast(next: CastList | null) {
+    setCast(next);
+    if (!next) {
+      setOthers([]);
+      setNewTheme("");
+    }
+    setMissing(undefined);
+    setCandidate(null);
+    setError("");
+  }
+  function editOther(i: number, next: CastList | null) {
+    setOthers(next ? others.map((group, j) => j === i ? {...group, ...next} : group) : others.filter((_, j) => j !== i));
+    changeCast(cast);
+  }
+  const ready = Boolean(theme.trim() && description && description.length <= 800 && (!cast || (multi ? themeCasts.safeParse(selected).success : cast.selected.length)) && !busy && !disabled);
+
+  async function run(action: NonNullable<typeof busy>, file?: File, additional = false, selectAll = true) {
+    if (action === "generate" && !cast && wantsCast(description)) action = "cast";
+    if (pending.current || disabled || !theme.trim() || (action !== "cast" && (!ready || (input && !input.picture)))) return;
+    if (file && (file.size > 4 * 1024 * 1024 || !["image/png","image/jpeg","image/webp"].includes(file.type))) {
+      setError("Choose a JPG, PNG or WebP up to 4 MB.");
+      return;
+    }
+    const controller = new AbortController();
+    pending.current = controller;
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]);
+    setBusy(action); setError("");
+    try {
+      if (action === "cast") {
+        const label = additional ? newTheme.trim() : theme.trim();
+        const empty = { names: [], sources: [], selected: [] };
+        if (additional) {
+          if (!label || duplicate || groups.length >= 3) return;
+          setOthers([...others, {...empty, theme: label}]);
+          setNewTheme("");
+          changeCast(cast);
+        } else changeCast(empty);
+        const result = await postArtwork(endpoint, { action, theme: label }, signal);
+        if (!signal.aborted) {
+          const list = { names: result.names, sources: result.sources, selected: selectAll ? result.names : [] };
+          if (additional) setOthers([...others, {...list, theme: label}]);
+          else changeCast(list);
+        }
+        return;
+      }
+      if (action === "checkCast" && candidate?.imagePath && cast) {
+        const reference = await pictureReference(candidate.imagePath);
+        const result = await postArtwork(endpoint, { action, reference, theme: theme.trim(), cast: selection }, signal);
+        if (!signal.aborted) setMissing(result.missing);
+        return;
+      }
+      if (action === "confirm" && candidate && loaded) {
+        if (onPreview) {
+          onPreview(candidate);
+          changeCast(null);
+          return;
+        }
+        const design: ThemeDesign = await postArtwork("/api/facility/invitations/themes/confirm", {
+          selectionToken: candidate.selectionToken, confirmed: true,
+        }, signal);
+        if (!signal.aborted) onConfirmed?.(design);
+        return;
+      }
+      const repair = action === "generate" && cast && candidate && missing?.length;
+      const selectedNames = repair && missing && cast
+        ? multi ? selected.map(group => ({
+            ...group, names: [...group.names].sort((a, b) =>
+              Number(missing.includes(b + " (" + group.theme + ")")) - Number(missing.includes(a + " (" + group.theme + ")")))
+          }))
+          : [...missing, ...cast.selected.filter(name => !missing.includes(name))]
+        : selection;
+      const path = repair ? candidate?.imagePath : input?.picture?.url ?? source;
+      const reference = path ? await pictureReference(path) : undefined;
+      signal.throwIfAborted();
+      const artworkUrl = file && URL.createObjectURL(file);
+      let artwork;
+      try { artwork = artworkUrl ? await pictureReference(artworkUrl, 1400) : undefined; }
+      finally { if (artworkUrl) URL.revokeObjectURL(artworkUrl); }
+      let result: Preview = await postArtwork(endpoint, {
+        action, theme: theme.trim(), description, reference,
+        ...(action === "generate" ? { requestId: crypto.randomUUID(), cast: selectedNames } : { artwork }),
+      }, signal);
+      while ("ticket" in result) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        signal.throwIfAborted();
+        result = await postArtwork(endpoint, { action: "status", ticket: result.ticket }, signal);
+      }
+      if (!signal.aborted) {
+        setMissing(undefined);
+        if (result.candidate.selectionToken !== candidate?.selectionToken) setLoaded(false);
+        setCandidate(result.candidate);
+      }
+    } catch (cause) {
+      if (pending.current === controller && !controller.signal.aborted) setError(signal.aborted ? "The preview timed out. Your design instructions are still here." :
+        cause instanceof Error ? cause.message : "Couldn’t create a preview. Please try again.");
+    } finally {
+      if (pending.current === controller) { pending.current = null; setBusy(null); }
+    }
+  }
+
+  const picker = useRef<HTMLDivElement>(null);
+  useImperativeHandle(castRef, () => ({find: async () => {
+    if (!cast) await run("cast");
+    picker.current?.scrollIntoView({block: "nearest"});
+  }}));
+
+  return <div ref={picker} className="mt-4 border-t border-white/20 pt-4">
+    {!cast && <button className="mb-2 min-h-11 rounded-xl bg-indigo-700 px-3 py-2 font-bold text-white" type="button"
+      disabled={!!busy || disabled || !theme.trim()} onClick={() => void run("cast", undefined, false, wantsCast(description))}>Find characters in {theme}</button>}
+    {cast && <div>
+      <InvitationCast theme={theme} cast={cast} change={changeCast} disabled={!!busy || !!disabled}
+        closeLabel={multi ? "Close all casts" : "Close cast"} />
+      {others.map((group, i) => <InvitationCast key={group.theme} theme={group.theme} cast={group}
+        change={next => editOther(i, next)} disabled={!!busy || !!disabled} closeLabel="Remove theme" />)}
+      {groups.length < 3 && <fieldset className="mb-3 min-w-0" disabled={!!busy || !!disabled}>
+        <label className="block font-bold">Add another theme
+          <input value={newTheme} maxLength={160} placeholder="Enter a show, game or movie"
+            className="mt-1 block w-full rounded-lg border bg-white p-2 text-base font-normal text-slate-950"
+            onChange={event => setNewTheme(event.target.value)}
+            onKeyDown={event => { if (event.key === "Enter") event.preventDefault(); }} />
+        </label>
+        {duplicate && <p>That theme is already in your list.</p>}
+        <button type="button" className="mt-2 min-h-11 rounded-xl bg-indigo-700 px-3 font-bold text-white disabled:opacity-50"
+          disabled={!newTheme.trim() || duplicate} onClick={() => void run("cast", undefined, true, false)}>
+          Add theme and find characters
+        </button>
+      </fieldset>}
+      <div className="mb-3 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-950">
+        <strong>Selected characters · {total}</strong>
+        {selected.map(group => <p key={group.theme}><b>{group.theme}</b> · {group.names.join(", ") || "Pick at least one character"}</p>)}
+        {total > 150 && <p role="alert">Select up to 150 characters across all themes.</p>}
+      </div>
+    </div>}
+    {input ? <><label className="block text-sm font-bold">Describe your design
+      <textarea className="mt-2 block w-full rounded-xl bg-white p-3 font-normal text-slate-950" rows={3}
+        maxLength={800} disabled={!!busy} value={input.description} onPaste={input.paste}
+        onChange={event => { input.setDescription(event.target.value); setCandidate(null); setError(""); }}
+        placeholder="Keep the purple and pink sky. Show the Loot Llama and the Battle Bus together, with comic bursts." />
+    </label>
+    <p className="mt-2 text-sm text-slate-200">Create new artwork for {theme.trim() || "your theme"} using the picture as a guide. Your reference and description go to the image service when you generate.</p>
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <button type="button" className={button} disabled={!ready} onClick={() => void run("generate")}>{candidate ? "Generate another version" : "Generate new artwork"}</button>
+      <button type="button" className="text-sm font-bold text-cyan-100 underline disabled:opacity-50" disabled={!ready || !!cast} onClick={() => other.current?.click()}>Style a different picture</button>
+      <input hidden ref={other} type="file" accept="image/png,image/jpeg,image/webp" onChange={event => {
+        const file = event.target.files?.[0]; event.target.value = ""; if (file) void run("style", file);
+      }} />
+    </div>
+    <p className="mt-2 text-xs text-slate-300">Have your own artwork? Choose “Style a different picture” to keep it intact and use the reference colors and your description for the invitation accents.</p>
+    </> : (!castOnly || cast) && <>
+      <button type="button" className={button} disabled={!ready} onClick={() => void run("generate")}>
+        {candidate ? "Generate another version" : cast ? "Preview selected characters" : "Generate artwork from idea"}
+      </button>
+      <p className="mt-2 text-xs">Creates one new preview from “{groups.map(group => group.theme).join(" + ") || theme}” and your description. Leave out personal details.</p>
+      {description.length > 800 && <p role="alert">Shorten your combined details to 800 characters or fewer.</p>}
+    </>}
+    {busy && <p role="status" className="mt-3 text-sm font-bold">{busy === "checkCast" ? "Checking each character…" : busy === "cast" ? "Looking up characters…" : busy === "generate" ? "Creating your artwork…" : busy === "style" ? "Preparing your colors and artwork…" : "Confirming your artwork…"}
+      <button type="button" className="ml-3 underline" onClick={() => { pending.current?.abort(); pending.current = null; setBusy(null); }}>Cancel</button>
+    </p>}
+    {error && <p role="alert" className="mt-3 text-rose-200">{error}</p>}
+    {candidate && <div className="mt-4 rounded-xl bg-white p-3 text-slate-950">
+      <p className="font-bold">Artwork preview · {candidate.label}</p>
+      <img key={candidate.selectionToken} src={candidate.imagePath} alt="Proposed invitation artwork" className="my-3 max-h-80 w-full object-contain"
+        onLoad={() => setLoaded(true)} onError={() => { setLoaded(false); setError("The preview could not load."); }} />
+      {cast && <p className="mb-2">Check the picture for {castNames(selection ?? []).join(", ")} before approving.</p>}
+      {cast && <div className="mb-3">
+        <button type="button" className="min-h-11 font-bold text-indigo-800" disabled={!ready || !loaded}
+          onClick={() => void run("checkCast")}>Check characters with AI</button>
+        {missing && <p role="status">{missing.length ? "Couldn’t verify " + missing.join(", ") + ". Generate another version to prioritize these characters." : "AI recognized every selected character. Please double-check before saving."}</p>}
+      </div>}
+      {candidate.inspiration && <p className="mb-3 flex items-center gap-2 text-sm">
+        <span className="size-5 rounded-full border" style={{ backgroundColor: candidate.inspiration.primary }} />
+        <span className="size-5 rounded-full border" style={{ backgroundColor: candidate.inspiration.secondary }} />
+        Invitation accents · {candidate.inspiration.pattern}
+      </p>}
+      <button type="button" className={button} disabled={!ready || !loaded} onClick={() => void run("confirm")}>Use this design</button>
+    </div>}
+  </div>;
+}

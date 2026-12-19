@@ -1,3 +1,11 @@
+import ViralBrief from "../ViralBrief";
+import { sceneCorrection, samePostFrame } from "@/lib/social-posts/scene-correction";
+import {ModalStatus} from "../ModalWorkspace";
+import PlaySceneRender from "../PlaySceneRender";
+import { buildPlayScene, scenePrefix } from "@/lib/social-posts/play-scene";
+import { playSources } from "@/lib/social-posts/play-sources";
+import { listSocialPostAssets } from "@/lib/social-posts/social-post-assets";
+import { evaluateEditedPromptCompliance } from "@/lib/social-posts/agents/agent-compliance-gate";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import SocialPostsPageHeader from "@/app/admin/social-posts/SocialPostsPageHeader";
@@ -11,7 +19,7 @@ import { replayMarketingMemory } from "@/lib/social-posts/marketing-memory/marke
 import { SOCIAL_SOURCE_IMAGES } from "@/lib/social-posts/social-source-images";
 
 export const dynamic = "force-dynamic";
-type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ token?: string }> };
+type Props = { params: Promise<{ id: string }>; searchParams?: Promise<{ token?: string; engine?:string }> };
 
 export default async function SocialPostEditorPage({ params, searchParams }: Props) {
   const [{ id }, resolved] = await Promise.all([params, searchParams]);
@@ -22,13 +30,44 @@ export default async function SocialPostEditorPage({ params, searchParams }: Pro
   const [post, posts, agentUiProtection] = await Promise.all([getSocialPostById(id), listSocialPosts(), getAgentUiProtectionStatus()]);
   if (!post) notFound();
   const query = token ? `?token=${encodeURIComponent(token)}` : "";
+  const sceneSource = post.media_type === "video" && post.status === "draft" && post.goal?.startsWith(scenePrefix)
+    ? playSources().find(s => s.url === post.source_image_url) : null;
+  const scene = sceneSource ? buildPlayScene(sceneSource, post.goal!.slice(scenePrefix.length), "", sceneCorrection(post.prompt)) : null;
+  const lastVideo = scene && !post.media_url
+    ? (await listSocialPostAssets(id)).find(a => a.asset_type === "video" && a.prediction_id) : null;
+  const pendingVideo = lastVideo && !["failed", "canceled"].includes(lastVideo.generation_status ?? "") ? lastVideo.prediction_id : null;
+  const checks = scene ? [post.prompt ?? "", scene.motion].map(prompt => evaluateEditedPromptCompliance({
+    prompt, posts, caption: post.caption, title: post.title, campaignId: post.campaign_id,
+  })) : [];
+  const blocked = agentUiProtection.modelActionsDisabled ? agentUiProtection.reason || "Rendering unavailable." :
+    checks.find(c => c.decision !== "allow")?.summary ?? null;
   const marketingMemory = replayMarketingMemory({ posts, campaigns: SOCIAL_CAMPAIGNS });
 
+  const header = <SocialPostsPageHeader title={post.title ?? "Untitled Social Post"} query={query.slice(1)} singleLineTitle />;
+  const editor = <SocialPostsAdminClient sceneMode={!!scene} posts={[post]} token={token} sourceImages={SOCIAL_SOURCE_IMAGES} marketingMemory={marketingMemory} agentUiProtection={agentUiProtection} ownerMode={auth.role === "owner"} detailMode />;
+  const modal=resolved?.engine==="modal"&&auth.role==="owner"&&!auth.identity.readOnly;
+  const brief=auth.role==="owner"&&!auth.identity.readOnly&&post.status==="draft"&&post.media_type==="video"?<ViralBrief postId={id}/>:null;
+  const back = modal?<Link href="/admin/social-posts?view=modal" className="inline-flex min-h-11 items-center font-bold">← Modal video</Link>: <Link href={`/admin/social-posts${query}`} className="inline-flex min-h-11 items-center font-bold text-sky-300">← Drafts</Link>;
   return (
-    <main className="sp-page"><section className="sp-container">
-      <SocialPostsPageHeader title={post.title ?? "Untitled Social Post"} description="Complete editor, generation controls, approval, and scheduling for this post only." query={query.slice(1)} singleLineTitle />
-      <Link href={`/admin/social-posts${query}`} className="mt-4 inline-flex text-sm font-black text-violet-700 hover:text-violet-900">← Back to draft cards</Link>
-      <SocialPostsAdminClient posts={[post]} token={token} sourceImages={SOCIAL_SOURCE_IMAGES} marketingMemory={marketingMemory} agentUiProtection={agentUiProtection} ownerMode={auth.role === "owner"} detailMode />
+    <main className={scene ? "sp-page sp-scene" : "sp-page"}><section className="sp-container">
+      {scene ? <>
+        <div className="flex min-w-0 items-center gap-3 text-sm">
+          {back}
+          <h1 className="min-w-0 flex-1 truncate font-bold" title={post.title ?? ""}>{post.title}</h1>
+        </div>
+        {brief}
+        {modal&&<ModalStatus/>}
+        <PlaySceneRender category={sceneSource!.category} product={sceneSource!.title} preferModal={modal} videoFailed={lastVideo?.generation_status === "failed"} month={Number(new Intl.DateTimeFormat("en-US", { month: "numeric", timeZone: "America/New_York" }).format(new Date()))} key={post.updated_at + pendingVideo + lastVideo?.generation_status} lastVideoId={lastVideo?.id ?? null} post={post} token={token} motion={scene.motion}
+        canEditFrame={samePostFrame(post.generated_image_url, id, process.env.NEXT_PUBLIC_SUPABASE_URL)} owner={auth.role === "owner"} blocked={blocked} pendingVideo={pendingVideo} />
+        <details className="border-b border-slate-700">
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Caption, scheduling and post settings</summary>
+          {editor}
+        </details>
+        <details>
+          <summary className="min-h-11 cursor-pointer py-3 text-sm font-bold">Dashboard navigation</summary>
+          {header}
+        </details>
+      </> : <>{header}{back}{brief}{editor}</>}
     </section></main>
   );
 }

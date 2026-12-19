@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Resend } from "resend";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -43,21 +44,39 @@ export async function sendDurableBookingEmail(input: DurableEmailInput) {
 
   const { data: stored, error: readError } = await input.supabase
     .from("booking_notification_outbox")
-    .select("status,recipient,subject,body,html_body")
+    .select("status,recipient,subject,body,html_body,purpose")
     .eq("message_key", input.messageKey)
     .single();
   if (readError || !stored) return { error: { code: "outbox_read_failed" } };
   if (stored.status === "sent") return { error: null, alreadySent: true };
 
+  if (stored.purpose !== input.purpose) return { error: { code: "outbox_purpose_conflict" } };
+  const receipt = stored.purpose === "payment_receipt";
+  const claim = receipt ? randomUUID() : null;
+  if (claim) {
+    // Exactly one worker may contact the provider for a logical receipt.
+    const { data: won, error } = await input.supabase.from("booking_notification_outbox")
+      .update({ receipt_claim: claim, updated_at: new Date().toISOString() })
+      .eq("message_key", input.messageKey).eq("purpose", "payment_receipt")
+      .neq("status", "sent").is("receipt_claim", null).select("message_key").maybeSingle();
+    if (error) return { error: { code: "receipt_claim_failed" } };
+    if (!won) {
+      const current = await input.supabase.from("booking_notification_outbox")
+        .select("status").eq("message_key", input.messageKey).single();
+      if (current.data?.status === "sent") return { error: null, alreadySent: true };
+      return { error: { code: "receipt_in_progress_or_held" } };
+    }
+  }
+
   if (!isValidEmailAddress(stored.recipient)) {
-    await mark(input.supabase, input.messageKey, "failed", "customer_email_invalid");
+    await mark(input.supabase, input.messageKey, "failed", "customer_email_invalid", claim);
     return { error: { code: "customer_email_invalid" } };
   }
 
   const apiKey = outboundEmailKey(stored.recipient);
   if (!apiKey) {
     const code = isRestrictedEmailRuntime() ? "staging_email_suppressed" : "email_not_configured";
-    await mark(input.supabase, input.messageKey, "failed", code);
+    await mark(input.supabase, input.messageKey, "failed", code, claim);
     return { error: { code } };
   }
 
@@ -74,7 +93,7 @@ export async function sendDurableBookingEmail(input: DurableEmailInput) {
     try {
       const result = await resend.emails.send(payload, { idempotencyKey: input.messageKey });
       if (!result.error && result.data?.id) {
-        const saved = await mark(input.supabase, input.messageKey, "sent", null);
+        const saved = await mark(input.supabase, input.messageKey, "sent", null, claim);
         return saved ? { error: null } : { error: { code: "email_status_write_failed" } };
       }
       failure = classifyEmailProviderError(result.error ?? {});
@@ -86,6 +105,14 @@ export async function sendDurableBookingEmail(input: DurableEmailInput) {
       });
     } catch {
       console.error("[booking-email] provider request failed", { code: failure.code });
+    }
+    if (claim) {
+      // Uncertain acceptance must be reconciled, even after a worker restart.
+      const definite = ["email_authentication_failed", "email_sender_not_authorized",
+        "email_invalid_payload", "email_quota_exceeded", "email_rate_limited"].includes(failure.code);
+      const saved = await mark(input.supabase, input.messageKey, "failed", failure.code, claim, !definite);
+      return { error: { code: !saved ? "email_status_write_failed" :
+        definite ? failure.code : "receipt_reconciliation_required" } };
     }
     await mark(input.supabase, input.messageKey, "failed", failure.code);
     if (!failure.retryable || attempt === 2 || delayMs > 5000) return { error: { code: failure.code } };
@@ -99,6 +126,8 @@ async function mark(
   messageKey: string,
   status: "sent" | "failed",
   errorClass: string | null,
+  claim: string | null = null,
+  hold = false,
 ) {
   const now = new Date().toISOString();
   const { data } = await supabase
@@ -106,10 +135,11 @@ async function mark(
     .select("attempt_count")
     .eq("message_key", messageKey)
     .single();
-  const { error } = await supabase
+  const update = supabase
     .from("booking_notification_outbox")
     .update({
       status,
+      ...(claim ? { receipt_claim: hold ? claim : null } : {}),
       attempt_count: Number(data?.attempt_count ?? 0) + 1,
       last_error_class: errorClass,
       last_attempted_at: now,
@@ -117,6 +147,10 @@ async function mark(
       updated_at: now,
     })
     .eq("message_key", messageKey);
+  const { data: changed, error } = claim
+    ? await update.eq("receipt_claim", claim).select("message_key")
+    : await update;
+  if (claim && (!Array.isArray(changed) || changed.length !== 1)) return false;
   if (error) console.error("[booking-email] status write failed", { code: error.code });
   return !error;
 }

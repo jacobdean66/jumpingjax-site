@@ -1,3 +1,4 @@
+import { stagingOrigin } from "@/lib/deployment-runtime";
 export const CANONICAL_PRODUCTION_SITE_URL = "https://jumpingjaxllc.com";
 
 function isLocalHostname(hostname: string): boolean {
@@ -27,19 +28,6 @@ function originOf(value: string | null | undefined): string {
   return parsed?.origin.replace(/\/+$/, "") ?? "";
 }
 
-function trustedCoolifyStagingOrigin(value: string | undefined): string | null {
-  if (!value) return null;
-  const match = /^https:\/\/(?:(?:([1-9][0-9]{0,9})\.)?jjx-staging\.185\.183\.52\.5\.sslip\.io)\/?$/.exec(value);
-  if (!match || (match[1] && Number(match[1]) > 2147483647)) return null;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password && !url.port &&
-      url.pathname === "/" && !url.search && !url.hash ? url.origin : null;
-  } catch {
-    return null;
-  }
-}
-
 export function getCanonicalSiteUrl(): string {
   return CANONICAL_PRODUCTION_SITE_URL;
 }
@@ -51,6 +39,8 @@ export function getCanonicalSiteUrl(): string {
  * Vercel previews may use their deployment origin.
  */
 export function resolveEmailSiteUrl(requestUrl?: string): string {
+  const staging = stagingOrigin();
+  if (staging) return staging;
   // A Vercel Preview also runs with NODE_ENV=production. Keep its booking
   // links on the trusted deployment origin, never on a supplied Host header.
   if (process.env.VERCEL_ENV === "preview") {
@@ -59,12 +49,6 @@ export function resolveEmailSiteUrl(requestUrl?: string): string {
       if (preview && preview.hostname.endsWith(".vercel.app") && !preview.username && !preview.password && !preview.port) return preview.origin;
     }
     return CANONICAL_PRODUCTION_SITE_URL;
-  }
-  // Coolify staging runs a production-mode Next.js server. Use only its
-  // explicitly configured, known protected origin for generated links.
-  if (process.env.VERCEL_ENV !== "production") {
-    const staging = trustedCoolifyStagingOrigin(process.env.JUMPINGJAX_STAGING_SITE_URL);
-    if (staging) return staging;
   }
   if (
     process.env.NODE_ENV === "production" ||

@@ -1,9 +1,9 @@
-.git
-.next
-node_modules
-.env*
-.vercel
-.trigger
+**/.git
+**/.next
+**/node_modules
+**/.env*
+**/.vercel
+**/.trigger
 .generated
 coverage
 outputs

@@ -1,3 +1,4 @@
+import { resolveEmailSiteUrl } from "@/lib/site-url";
 import { NextResponse } from "next/server";
 
 import {
@@ -8,9 +9,13 @@ import {
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
+  const trustedOrigin = process.env.NODE_ENV === "production" ? resolveEmailSiteUrl() : req.url;
   const auth = verifyAdminDeliveryToken(url.searchParams.get("token"));
   if (!auth.ok) {
-    return NextResponse.redirect(new URL("/admin", req.url), 303);
+    const response = NextResponse.redirect(new URL("/admin", trustedOrigin), 303);
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
   }
 
   const sessionValue = createAdminSessionValue(auth.identity);
@@ -23,8 +28,9 @@ export async function GET(req: Request) {
     requestedReturn.startsWith("/admin") && !requestedReturn.startsWith("//")
       ? requestedReturn
       : "/admin";
-  const response = NextResponse.redirect(new URL(returnTo, req.url), 303);
+  const response = NextResponse.redirect(new URL(returnTo, trustedOrigin), 303);
   response.headers.set("Cache-Control", "private, no-store, max-age=0");
+  response.headers.set("Referrer-Policy", "no-referrer");
   response.cookies.set({
     name: ADMIN_SESSION_COOKIE,
     value: sessionValue,

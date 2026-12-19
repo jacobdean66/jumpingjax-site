@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { InvitationDeliveryPreview } from "./InvitationDeliveryPreview.tsx";
 import { InvitationSheet } from "./InvitationSheet.tsx";
+import { PartyInvitationCard } from "./PartyInvitationCard.tsx";
 import { AdminShell } from "../../app/admin/_components.tsx";
 import { PrintButton } from "../../app/admin/PrintButton.tsx";
 import { buildInvitationSnapshot } from "../../lib/facility-parties/invitations/snapshot.ts";
@@ -19,6 +20,21 @@ const formFields = {
   dateLabel: "Friday, Oct 3",
   timeLabel: "4:00 PM - 5:30 PM",
 };
+
+test("generic invitation layouts show the edited greeting and birthday line without repeating the default age", () => {
+  for (const [optionIndex, greeting] of ["You’re invited", "Your VIP pass", "Party alert"].entries()) {
+    const render = (details?: { greeting: string; ageLine: string }) =>
+      renderToStaticMarkup(createElement(PartyInvitationCard, { ...formFields, snapshot: { ...snapshot, optionIndex, details } }));
+    const original = render();
+    assert.ok(original.includes(greeting));
+    assert.match(original, /Milo is turning 6!/);
+    const edited = render({ greeting: "Join the party!", ageLine: "Level {age} unlocked!" });
+    assert.match(edited, /Join the party!/);
+    assert.match(edited, /Milo/);
+    assert.match(edited, /Level 6 unlocked!/);
+    assert.doesNotMatch(edited, /is turning|\{age\}/);
+  }
+});
 
 test("confirmed invitations keep party headings in print and fit four cards within printer margins", () => {
   const confirmedSnapshot = {...snapshot, confirmedTheme: {
@@ -64,9 +80,11 @@ test("printer control has a visible fallback when an in-app browser blocks print
     "utf8",
   );
 
-  assert.match(source, /beforeprint/);
+  const helper = await readFile(new URL("../../lib/browser-print.ts", import.meta.url), "utf8");
+  assert.match(source, /requestBrowserPrint\(/);
+  assert.match(helper, /beforeprint/);
   assert.match(source, /microsoft-edge:/);
-  assert.match(source, /Press Ctrl\+P to choose a printer/);
+  assert.match(source, /press Ctrl\+P.*to choose a printer/);
 });
 
 test("all three delivery option previews render distinct modes", () => {
@@ -196,8 +214,8 @@ test("exact 4x6 mode stays available on Legal landscape paper", () => {
   assert.match(html, /data-print-layout="legal-landscape-exact-4x6"/);
   assert.match(html, /data-invitation-format="6x4-landscape"/);
   assert.match(html, /size: 14in 8\.5in/);
-  assert.match(html, /width: 12in !important/);
-  assert.match(html, /height: 8in !important/);
+  assert.match(html, /width: 12\.125in !important/);
+  assert.match(html, /height: 8\.125in !important/);
 });
 
 test("princess sheets use the royal portrait design and fill all of Letter paper", () => {
@@ -322,4 +340,17 @@ test("public invitations expose native sharing with email and copy fallbacks", a
   assert.match(source, /Share invitation/);
   assert.match(source, /Email invitation/);
   assert.match(source, /Copy link/);
+});
+
+test("staff sample uses the flowing card without exposing unconfirmed artwork to guests", () => {
+  const props = { ...formFields, snapshot: buildInvitationSnapshot("Custom sailboat birthday"), qrUrl: "/check-in.png" };
+  const sample = renderToStaticMarkup(createElement(PartyInvitationCard, { ...props, layoutPreview: true }));
+  assert.match(sample, /confirmed-invitation-footer/);
+  assert.match(sample, /href="#create-invitation"/);
+  assert.doesNotMatch(sample, /aspect-\[3\/2\]|data-confirmed-theme-id/);
+  for (const text of [props.childName, props.dateLabel, props.timeLabel, props.customerPhone, props.qrUrl]) {
+    assert.ok(sample.includes(text), text);
+  }
+  const guest = renderToStaticMarkup(createElement(PartyInvitationCard, props));
+  assert.doesNotMatch(guest, /confirmed-invitation-footer|check-in\.png/);
 });

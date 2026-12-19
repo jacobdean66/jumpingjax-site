@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { formatCents } from "@/lib/payments/booking-payments";
+import { formatCents, dollarsToCents, swipePurpose } from "@/lib/payments/booking-payments";
 
 type Booking = { customer_name: string; child_name?: string; readable_date?: string; event_date?: string };
 const inputClass = "min-h-11 w-full rounded-md border border-slate-300 bg-white px-3 py-2 font-medium";
@@ -41,7 +41,7 @@ export function MobilePaymentForm() {
       const response = await fetch("/api/admin/payments/mobile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
         requestId, reference: form.get("reference"), payerName: form.get("payerName"),
         paidAt: new Date(String(form.get("paidAt"))).toISOString(), amount, fee,
-        bookingKind: kind, bookingId: kind ? bookingId.trim() : "", purpose: form.get("purpose") || "payment",
+        bookingKind: kind, bookingId: kind ? bookingId.trim() : "", purpose: form.get("purpose"),
         approved: form.get("approved") === "on",
       }) });
       const result = await response.json();
@@ -70,8 +70,14 @@ export function MobilePaymentForm() {
           <button type="button" disabled={lookingUp || !bookingId.trim()} onClick={lookup} className="min-h-11 self-end rounded-md border border-slate-400 bg-white px-3 py-2 text-sm font-bold disabled:opacity-50">{lookingUp ? "Looking up…" : "Verify booking"}</button>
           {booking ? <p className="rounded-md bg-emerald-50 p-3 text-sm sm:col-span-2"><strong>{booking.customer_name}</strong>{booking.child_name ? ` · ${booking.child_name}` : ""} · {booking.readable_date || booking.event_date || "Date not set"}</p> : null}
           {lookupNotice ? <p role="status" className="text-sm text-rose-800 sm:col-span-2">{lookupNotice}</p> : null}
-          <label className="grid gap-1 text-sm font-bold sm:col-span-2">Payment purpose<select name="purpose" className={inputClass} defaultValue={kind === "facility" ? "deposit" : "payment"}><option value="deposit">Deposit</option><option value="payment">Payment</option><option value="balance">Balance</option></select></label>
+
         </> : <p className="text-xs text-slate-600 sm:col-span-2">If this transaction number is already recorded on a booking, its existing payment will be linked automatically.</p>}
+        <label className="grid gap-1 text-sm font-bold sm:col-span-2">Payment purpose
+          <select name="purpose" className={inputClass} defaultValue="">
+            <option value="">Automatic ({swipePurpose(dollarsToCents(amount))})</option>
+            <option value="deposit">Deposit</option><option value="payment">Payment</option><option value="balance">Balance</option>
+          </select>
+        </label>
         <label className="flex items-start gap-3 text-sm sm:col-span-2"><input required type="checkbox" name="approved" className="mt-1 h-4 w-4 shrink-0" /><span>I checked that SwipeSimple approved this card payment and the receipt total matches. It is not pending, declined, voided, or refunded.</span></label>
         <div className="flex flex-wrap gap-3 sm:col-span-2"><button type="submit" disabled={busy || lookingUp || Boolean(kind && !booking)} className="min-h-11 rounded-md bg-emerald-700 px-4 py-2 font-bold text-white disabled:opacity-50">{busy ? "Saving…" : "Save mobile payment"}</button><button type="button" onClick={() => setOpen(false)} className="min-h-11 rounded-md border border-slate-300 px-4 py-2 font-bold">Cancel</button></div>
       </fieldset>

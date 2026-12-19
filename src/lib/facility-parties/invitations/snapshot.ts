@@ -1,3 +1,6 @@
+import { backSchema, type BackDesign } from "./back";
+import { studioSchema,type Project } from "./studio";
+import { designSchema, type InvitationDesign, detailsSchema, type InvitationDetails } from "./details";
 import {
   clampInvitationOptionIndex,
   listInvitationOptions,
@@ -23,6 +26,10 @@ export type InvitationSnapshot = InvitationMatch & {
   colorHint: string;
   confirmedTheme?: ConfirmedInvitationTheme;
   customHeadline?: string;
+  details?: InvitationDetails;
+  design?: InvitationDesign;
+  studio?: Project;
+  backDesign?: BackDesign;
 };
 
 export const FACILITY_INVITATION_VENUE = {
@@ -114,6 +121,20 @@ export function isInvitationSnapshot(value: unknown): value is InvitationSnapsho
   );
 }
 
+export class InvitationThemeMismatch extends Error {}
+
+/** Keep the staff editor accessible without showing stale artwork or changing the stored selection. */
+export function resolveEditorSnapshot(input: Parameters<typeof resolveInvitationSnapshot>[0]) {
+  try {
+    return { snapshot: resolveInvitationSnapshot(input), needsNewPicture: false };
+  } catch (error) {
+    if (!(error instanceof InvitationThemeMismatch)) throw error;
+    const saved = input.stored as Partial<InvitationSnapshot>;
+    const stored = { backDesign: saved.backDesign, details: saved.details, customHeadline: saved.customHeadline };
+    return { snapshot: resolveInvitationSnapshot({ ...input, stored }), needsNewPicture: true };
+  }
+}
+
 export function resolveInvitationSnapshot(input: {
   partyTheme: string | null | undefined;
   stored?: unknown;
@@ -121,6 +142,14 @@ export function resolveInvitationSnapshot(input: {
 }): InvitationSnapshot {
   const snapshot = resolveBaseInvitationSnapshot(input);
   const saved = input.stored && typeof input.stored === "object" ? input.stored as Record<string, unknown> : {};
+  const back = backSchema.safeParse(saved.backDesign);
+  if (back.success) snapshot.backDesign = back.data;
+  const studio = studioSchema.safeParse(saved.studio);
+  if(studio.success) snapshot.studio=studio.data; else delete snapshot.studio;
+  const design = designSchema.safeParse(saved.design);
+  snapshot.design = design.success ? design.data : undefined;
+  const details = detailsSchema.safeParse(saved.details);
+  snapshot.details = details.success ? details.data : undefined;
   const headline = invitationHeadlineSchema.safeParse(saved.customHeadline);
   if (headline.success) snapshot.customHeadline = headline.data;
   return snapshot;
@@ -136,7 +165,7 @@ function resolveBaseInvitationSnapshot(input: {
   if (storedTheme !== undefined) {
     const parsed = confirmedThemeSchema.safeParse(storedTheme);
     if (!parsed.success || parsed.data.label !== (input.partyTheme ?? '').trim()) {
-      throw new Error('The confirmed invitation picture needs attention. Please confirm the theme again; your saved selection has been preserved.');
+      throw new InvitationThemeMismatch('The confirmed invitation picture needs attention. Please confirm the theme again; your saved selection has been preserved.');
     }
   }
   if (storedTheme !== undefined) {

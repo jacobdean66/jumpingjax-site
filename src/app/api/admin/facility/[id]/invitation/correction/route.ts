@@ -1,10 +1,11 @@
+import { explicitBackdrop, resolveCommand } from "@/lib/facility-parties/invitations/command";
 import { revalidatePath } from "next/cache";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { isValidBookingId } from "@/lib/admin/booking-edit";
 import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { correctionRequestSchema, correctionSaveSchema } from "@/lib/facility-parties/invitations/correction";
-import { proposeInvitationCorrection } from "@/lib/facility-parties/invitations/correction-provider";
+import { adviseOnInvitation, proposeInvitationCorrection } from "@/lib/facility-parties/invitations/correction-provider";
 import { invitationRevision, savePartyInvitation } from "@/lib/facility-parties/invitations/admin-save";
 import { resolveInvitationSnapshot } from "@/lib/facility-parties/invitations/snapshot";
 import { signConfirmedTheme } from "@/lib/facility-parties/invitations/theme-token";
@@ -19,7 +20,7 @@ async function handle(request: Request, params: Promise<{ id: string }>, save: b
   if (!isValidBookingId(id)) return privateJson({ error: "Invalid party ID." }, 400);
   try {
     const body = await request.text();
-    if (body.length > 24000) return privateJson({ error: "Request is too long." }, 413);
+    if (body.length > (save ? 24000 : 1_024_000)) return privateJson({ error: "Request is too long." }, 413);
     const parsed = (save ? correctionSaveSchema : correctionRequestSchema).safeParse(JSON.parse(body));
     if (!parsed.success) return privateJson({ error: "Describe the correction without passwords or technical commands." }, 400);
     const db = createServiceRoleClient();
@@ -37,7 +38,15 @@ async function handle(request: Request, params: Promise<{ id: string }>, save: b
       for (const [key, at] of recent) if (at + 60000 < now) recent.delete(key);
       if (now - (recent.get(id) ?? 0) < 5000 || recent.size >= 200) return privateJson({ error: "Please wait a moment before requesting another correction." }, 429);
       recent.set(id, now);
-      const plan = await proposeInvitationCorrection(correctionRequestSchema.parse(parsed.data).message, AbortSignal.any([request.signal, AbortSignal.timeout(20000)]));
+      const { message, image, assistant } = correctionRequestSchema.parse(parsed.data);
+      if (assistant) {
+        const advice = await adviseOnInvitation(message, assistant, image, AbortSignal.any([request.signal, AbortSignal.timeout(20000)])).catch(error=>{
+          if (!assistant.editCard || !image || !explicitBackdrop(message) || request.signal.aborted) throw error;
+          return {reply:"Using your full-card instructions. Visual analysis was unavailable.",suggestions:[],changes:[]};
+        });
+        return privateJson({ok:true,advice:assistant.editCard?resolveCommand(message,advice):advice});
+      }
+      const plan = await proposeInvitationCorrection(message, AbortSignal.any([request.signal, AbortSignal.timeout(20000)]), undefined, image);
       return privateJson({ ok: true, plan, baseRevision: invitationRevision(record.data.invitation) });
     }
     const input = correctionSaveSchema.parse(parsed.data);

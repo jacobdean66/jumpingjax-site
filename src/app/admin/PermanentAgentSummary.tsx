@@ -9,19 +9,24 @@ export function PermanentAgentSummary({ variant = "standard" }: { variant?: "sta
   const [stale, setStale] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
+    let pending = false;
     async function refresh() {
+      if (document.hidden || pending) return;
+      pending = true;
       try {
         const response = await fetch("/api/admin/agents/summary", { cache: "no-store", signal: controller.signal });
         if (!response.ok) return;
         const next = await response.json() as AgentNavigationSummary;
         setSummary(next);
         setStale(Boolean(next.checkedAt && Date.now() - Date.parse(next.checkedAt) > 15 * 60_000));
-      } catch { /* Keep the truthful unknown state when the summary is unavailable. */ }
+      } catch { /* Keep the truthful unknown state when the summary is unavailable. */ } finally { pending = false; }
     }
     void refresh();
     const onFocus = () => { void refresh(); };
+    const timer = window.setInterval(() => { void refresh(); }, 60_000);
+    document.addEventListener("visibilitychange", onFocus);
     window.addEventListener("focus", onFocus);
-    return () => { controller.abort(); window.removeEventListener("focus", onFocus); };
+    return () => { controller.abort(); document.removeEventListener("visibilitychange", onFocus); window.clearInterval(timer); window.removeEventListener("focus", onFocus); };
   }, []);
   const surface = variant === "home" ? "ah-panel ah-focus-detail" : variant === "route" ? "rp-panel rp-task-meta" : "rounded-xl border border-slate-200 bg-white text-slate-700";
   return <aside aria-label="Permanent Agent status" className={`${surface} mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2 text-xs`}>

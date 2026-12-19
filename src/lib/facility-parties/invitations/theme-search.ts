@@ -23,7 +23,16 @@ export function publicHttpsUrl(value: string): boolean {
 const httpsUrl = z.string().max(4096).refine(publicHttpsUrl);
 export const themeImagePathSchema = z.string().regex(/^\/api\/facility\/invitations\/artwork\/[a-f0-9]{64}$/);
 
+const color = z.string().regex(/^#[0-9a-f]{6}$/i);
+export const inspirationSchema = z.object({
+  primary: color,
+  secondary: color,
+  pattern: z.enum(["burst", "stars", "confetti", "minimal"]),
+}).strict();
+export type InspirationStyle = z.infer<typeof inspirationSchema>;
+
 export const themeCandidateSchema = z.object({
+  inspiration: inspirationSchema.optional(),
   id: z.string().min(1).max(80),
   label: z.string().trim().min(1).max(160),
   description: z.string().trim().min(1).max(500),

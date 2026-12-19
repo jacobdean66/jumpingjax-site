@@ -1,3 +1,4 @@
+import { QualityGate } from "@/components/facility-parties/QualityGate";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -24,6 +25,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const view = await loadFacilityInvitationView(id);
   if (!view) return { title: "Jumping Jax birthday invitation" };
   const copy = buildInvitationCopy({
+    customHeadline: view.snapshot.customHeadline,
+    ...view.snapshot.details,
     childName: view.childName,
     childAge: view.childAge,
     customerPhone: view.customerPhone,
@@ -31,7 +34,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     timeLabel: view.timeLabel,
     themeText: view.snapshot.sourceText,
   });
-  const title = `${copy.headline} at Jumping Jax`;
+  const title = `${copy.headline} at ${view.snapshot.details?.venueName ?? "Jumping Jax"}`;
   const description = `${copy.dateLabel}, ${copy.timeLabel}.`;
 
   return {
@@ -58,6 +61,8 @@ export default async function FacilityInvitationSharePage({ params }: Props) {
     approvedPrint: view.snapshot.approvedPrint,
   });
   const copy = buildInvitationCopy({
+    customHeadline: view.snapshot.customHeadline,
+    ...view.snapshot.details,
     childName: view.childName,
     childAge: view.childAge,
     customerPhone: view.customerPhone,
@@ -69,6 +74,7 @@ export default async function FacilityInvitationSharePage({ params }: Props) {
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8 text-slate-950">
       <section className="mx-auto max-w-xl">
+<QualityGate card={view} id={view.bookingId} blocked={view.releaseErrors}>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2 print:hidden">
           <p className="text-xs font-black uppercase tracking-[0.16em] text-pink-700">
             Jumping Jax invitation
@@ -87,7 +93,8 @@ export default async function FacilityInvitationSharePage({ params }: Props) {
               4-per-page sheet
             </InvitationAgentLink>
             <PrintButton
-              label="Print invitation"
+              choosePrinter
+              label="Choose local printer & print"
               invitation={{
                 sourceText: agentResult.snapshot.sourceText,
                 optionIndex: agentResult.snapshot.optionIndex,
@@ -98,18 +105,19 @@ export default async function FacilityInvitationSharePage({ params }: Props) {
           </div>
         </div>
         <p className="mb-4 text-sm font-semibold text-slate-600 print:hidden">
-          On a phone, Share invitation opens Messenger and your other sharing apps.
-          {view.snapshot.approvedPrint ? "Download your approved four-per-sheet PDF for printing." : "The download is an editable PowerPoint file for printing."}
+          On a phone, Share invitation opens Messenger and your other sharing apps.{" "}
+          {view.snapshot.studio?"Your PowerPoint keeps the custom design as one high-resolution image.":view.snapshot.approvedPrint ? "Download your approved four-per-sheet PDF for printing." : "The download is an editable PowerPoint file for printing."}
         </p>
         <div className="mb-4 print:hidden">
           <InvitationShareActions
-            title={`${copy.headline} at Jumping Jax`}
+            title={`${copy.headline} at ${view.snapshot.details?.venueName ?? "Jumping Jax"}`}
             message={`${copy.dateLabel}, ${copy.timeLabel}.`}
           />
         </div>
+</QualityGate>
         <p className="mb-4 text-center print:hidden"><a href={`${view.waiverUrl}#guest-list`} className="font-bold text-sky-800 underline">RSVP &amp; view this party’s guest list</a></p>
         <PartyInvitationCard
-          snapshot={agentResult.snapshot}
+          snapshot={view.snapshot}
           childName={view.childName}
           childAge={view.childAge}
           customerPhone={view.customerPhone}

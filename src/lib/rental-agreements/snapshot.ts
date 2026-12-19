@@ -6,7 +6,7 @@ export function buildRentalAgreementSnapshot(input: CreateBookingInput, template
   return {
     businessName: "Jumping Jax", businessPhone: contact.phone, businessEmail: contact.email,
     customerName: input.customerName, email: input.email, phone: input.phone,
-    items: input.rental_items.map(i => ({ rental_item: i.rental_item, rental_name: i.rental_name ?? i.rental_item })),
+    items: input.rental_items.map(i => ({ ...((i.quantity ?? 1) > 1 ? {quantity:i.quantity} : {}), rental_item: i.rental_item, rental_name: i.rental_name ?? i.rental_item })),
     eventDate: input.eventDateYmd, duration: input.durationLabel, foamDuration: input.foamDurationLabel ?? "", spanDays: input.spanDays,
     eventAddress: input.eventAddress, deliveryWindow: input.requested_delivery_window ?? input.delivery_time ?? "To be confirmed",
     eventStartTime: input.event_start_time ?? "Decide later", pickup: "Pickup time will be confirmed by Jumping Jax.",

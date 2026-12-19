@@ -1,3 +1,4 @@
+import {household} from "@/lib/facility-parties/household-store";
 import { NextResponse } from "next/server";
 import { grantGuestListAccess, hasGuestListAccess } from "@/lib/facility-parties/guest-list-access";
 
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
     const partyDate = normalizePartyDate(body.partyDate);
     const bookingId = cleanPartyCheckInText(body.bookingId, 64);
     const mode = body.mode === "check-in" ? "check-in" : body.mode === "rsvp" ? "rsvp" : "search";
+    const device=household(req,bookingId);
     const result = mode !== "search"
       ? await checkInFacilityPartyWaiverMatch({
           bookingId,
@@ -69,7 +71,7 @@ export async function POST(req: Request) {
           firstName: body.firstName,
           lastName: body.lastName,
           partyDate,
-          markPresent: mode === "check-in",
+          ownerHash:device.owner,
         })
       : await findFacilityPartyWaiverMatches({
           bookingId,
@@ -92,7 +94,6 @@ export async function POST(req: Request) {
                 siteUrl: CANONICAL_PRODUCTION_SITE_URL,
                 bookingId,
                 partyDate: result.partyDate,
-                arrival: body.atFacility === true,
               }),
         },
         { headers: { "Cache-Control": "private, no-store" } },
@@ -105,14 +106,14 @@ export async function POST(req: Request) {
         checkedIn: "guest" in result && Boolean(result.guest.checkedInAt),
         registered: true,
         partyDate: "partyDate" in result ? result.partyDate : partyDate,
-        message: "message" in result ? result.message : "You are checked in.",
+        message: "message" in result ? result.message : "Your RSVP is saved.",
         guestName: "guest" in result
           ? `${result.guest.firstName} ${result.guest.lastName}`.trim()
           : null,
       },
       { status: 201, headers: { "Cache-Control": "private, no-store" } },
     );
-    return "guest" in result ? grantGuestListAccess(response, bookingId) : response;
+    return "guest" in result ? device.save(grantGuestListAccess(response, bookingId)) : response;
   } catch {
     return publicSafeError("database", 503);
   }

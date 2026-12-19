@@ -16,6 +16,13 @@ export function InvitationDownloadButton({ bookingId, label = "Download the invi
     inFlight.current = true;
     setState("preparing");
     try {
+      const board=document.querySelector<HTMLElement>('[data-release-board="'+bookingId+'"] [data-artboard]');
+      if(board){
+        const {exportCard}=await import("./studio/files");
+        await exportCard(board,"pptx",board.querySelector("a")?.href??"");
+        setState("started");
+        return;
+      }
       const response = await fetch(`/api/facility/invitations/${encodeURIComponent(bookingId)}/editable`, {
         cache: "no-store", signal: AbortSignal.timeout(60_000),
       });

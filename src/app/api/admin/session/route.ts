@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { revokeAdmin } from "@/lib/admin/revocation";
 import { NextResponse } from "next/server";
 import {
   ADMIN_SESSION_COOKIE,
@@ -63,6 +65,10 @@ export async function POST(req: Request) {
 }
 
 export async function DELETE() {
+  const value = (await cookies()).get(ADMIN_SESSION_COOKIE)?.value;
+  if (!(await revokeAdmin(value))) {
+    return NextResponse.json({ ok: false }, { status: 503 });
+  }
   const response = NextResponse.json({ ok: true });
   response.cookies.set({
     name: ADMIN_SESSION_COOKIE,

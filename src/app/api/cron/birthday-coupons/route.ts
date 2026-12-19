@@ -39,6 +39,7 @@ async function handle(req: NextRequest) {
   });
 
   return NextResponse.json(result, {
+    status: result.ok ? 200 : 503,
     headers: { "Cache-Control": "private, no-store" },
   });
 }

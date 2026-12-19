@@ -20,6 +20,7 @@ test("post-booking invitation email authorizes the booking browser, fixes the re
   let calls = 0;
   let stored: Record<string, unknown> | null = null;
   const recipient = "booking-customer@example.com";
+  let blocked = true;
   context.mock.method(globalThis, "fetch", async (source: string | URL | Request, init?: RequestInit) => {
     calls += 1;
     const url = new URL(source instanceof Request ? source.url : source.toString());
@@ -35,6 +36,11 @@ test("post-booking invitation email authorizes the booking browser, fixes the re
       return Response.json(failEmail ? { name: "validation_error", message: "Test failure" } : { id: "test-email" }, { status: failEmail ? 422 : 200 });
     }
     assert.equal(url.hostname, "delivery-test.supabase.co");
+    if (url.pathname === "/rest/v1/invitation_design_library") {
+      assert.equal(url.searchParams.get("booking_id"), `eq.${bookingId}`);
+      assert.match(url.searchParams.get("inspection->>revision") ?? "", /^eq\.[a-f0-9]{64}$/);
+      return Response.json([{ inspection: { errors: blocked ? ["QR failed"] : [] } }]);
+    }
     if (url.pathname.endsWith("/facility_bookings")) {
       assert.equal(url.searchParams.get("id"), `eq.${bookingId}`);
       return Response.json(url.searchParams.get("idempotency_key") === `eq.${requestKey}` ? { id: bookingId, email: recipient, status, invitation: { version: 1 } } : null);
@@ -58,6 +64,10 @@ test("post-booking invitation email authorizes the booking browser, fixes the re
     assert.equal(stored, null, "inactive parties must not queue durable email");
   }
   status = "pending";
+  assert.equal((await submit({ requestKey })).status, 409);
+  assert.equal(sent, 0);
+  assert.equal(stored, null);
+  blocked = false;
   assert.equal((await submit({ requestKey })).status, 200);
   assert.equal(sent, 1);
   assert.equal((await submit({ requestKey })).status, 200);

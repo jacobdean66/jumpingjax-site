@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Banknote, CalendarDays, CalendarClock, Gift, Mail, TicketCheck, Users, BarChart3 } from "lucide-react";
 import type { AdminRole } from "@/lib/admin/delivery-auth";
@@ -11,7 +12,7 @@ import "./admin-home-theme.css";
 const taskIcons = [TicketCheck, Banknote, Mail, CalendarDays];
 const taskColors = ["mint", "gold", "pink", "blue"];
 
-export function FrontDeskDashboard({ role, name, focusItems }: { role: AdminRole; name: string; focusItems: TodayFocusItem[] | null }) {
+export function FrontDeskDashboard({ role, name, focusItems }: { role: AdminRole; name: string; focusItems: Promise<TodayFocusItem[] | null> }) {
   return <main className="admin-home-theme jax-dashboard">
     <section className="ah-topbar jax-topbar px-4 py-3 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
@@ -61,13 +62,20 @@ export function FrontDeskDashboard({ role, name, focusItems }: { role: AdminRole
       <aside className="ah-panel jax-bookings-panel mt-7 p-5">
         <div className="jax-panel-heading"><p className="ah-panel-label text-xs font-black uppercase">Today&apos;s bookings</p><Link href="/admin/schedule" className="jax-schedule-link">Open schedule <ArrowUpRight size={16} aria-hidden="true" /></Link></div>
         <div className="ah-focus-scroll mt-4 grid max-h-80 gap-3 overflow-y-auto sm:grid-cols-2 lg:grid-cols-3">
-          {focusItems === null ? <p className="ah-focus-empty p-3 text-sm">Today&apos;s bookings could not load. Open Facility Parties or Schedule to retry.</p> : focusItems.length === 0 ? <p className="ah-focus-empty p-3 text-sm">No bookings available in this summary. Open Schedule for the full view.</p> : focusItems.map(item => <Link key={item.id} href={item.href} className="ah-focus-item jax-booking-tile">
-            <p className="ah-focus-kind text-[10px] font-black uppercase"><span className="jax-booking-dot" />{item.kind}</p>
-            <p className="ah-focus-label mt-2 text-sm font-black">{item.label}</p>
-            <p className="ah-focus-detail mt-1 text-xs">{item.detail}</p>
-          </Link>)}
+          <Suspense fallback={<p role="status" className="ah-focus-empty p-3 text-sm">Loading today’s bookings…</p>}>
+            <BookingTiles pending={focusItems} />
+          </Suspense>
         </div>
       </aside>
     </section>
   </main>;
+}
+
+async function BookingTiles({pending}: {pending:Promise<TodayFocusItem[] | null>}) {
+  const focusItems = await pending;
+  return focusItems === null ? <p className="ah-focus-empty p-3 text-sm">Today&apos;s bookings could not load. Open Facility Parties or Schedule to retry.</p> : focusItems.length === 0 ? <p className="ah-focus-empty p-3 text-sm">No bookings available in this summary. Open Schedule for the full view.</p> : focusItems.map(item => <Link key={item.id} prefetch={false} href={item.href} className="ah-focus-item jax-booking-tile">
+            <p className="ah-focus-kind text-[10px] font-black uppercase"><span className="jax-booking-dot" />{item.kind}</p>
+            <p className="ah-focus-label mt-2 text-sm font-black">{item.label}</p>
+            <p className="ah-focus-detail mt-1 text-xs">{item.detail}</p>
+          </Link>);
 }

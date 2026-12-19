@@ -219,6 +219,8 @@ function isPureRhetoric(sentence: string): boolean {
 }
 
 function isBusinessAssertive(sentence: string): boolean {
+  // The catalog name and its link describe an inflatable, not a customer rating.
+  sentence = sentence.replace(/\bSports[ -]Star\b/gi, "Sports");
   if (isPureRhetoric(sentence)) return false;
   return BUSINESS_ASSERTION_HINTS.some((pattern) => pattern.test(sentence));
 }

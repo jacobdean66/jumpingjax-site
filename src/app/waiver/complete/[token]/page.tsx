@@ -1,3 +1,4 @@
+import { linkedBirthday, BirthdayHeader, type PartyQuery } from "../../BirthdayHeader";
 import type { Metadata } from "next";
 
 import { businessDayYmdFromInstant } from "@/lib/open-play/business-day";
@@ -13,16 +14,20 @@ export const metadata: Metadata = {
 };
 
 export default async function WaiverCompletePage({
-  params,
+  params, searchParams,
 }: {
+  searchParams: Promise<PartyQuery>;
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
   const businessDayYmd = businessDayYmdFromInstant(new Date());
-  const birthdayParties = await loadBirthdayPartiesForDay(businessDayYmd).catch(() => []);
+  const query = await searchParams;
+  const party = await linkedBirthday(query);
+  const birthdayParties = query.source === "facility-party" && query.booking ? [] : await loadBirthdayPartiesForDay(businessDayYmd, true).catch(() => []);
   return (
     <WaiverCompleteClient
-      key={token}
+      key={token + (party?.id ?? "")}
+      birthday={party && <BirthdayHeader party={party} />}
       birthdayParties={birthdayParties}
       businessDayYmd={businessDayYmd}
     />

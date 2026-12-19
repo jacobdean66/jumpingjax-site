@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { requestBrowserPrint } from "@/lib/browser-print";
 
 import { notifyInvitationAgent } from "@/lib/facility-parties/invitations/agent-client";
 
@@ -22,20 +23,27 @@ export function PrintButton({
 }) {
   const [printBlocked, setPrintBlocked] = useState(false);
   const [edgePrintUrl, setEdgePrintUrl] = useState<string | null>(null);
-  const [qrError, setQrError] = useState(false);
+  const [assetError, setAssetError] = useState("");
 
   const button = (
     <button
       type="button"
       onClick={() => {
         if (invitation?.bookingId) {
-          const codes = Array.from(document.querySelectorAll<HTMLImageElement>('img[data-invitation-qr="true"]'));
-          if (!codes.length || codes.some(code => !code.complete || code.naturalWidth === 0)) {
-            setQrError(true);
+          const sheet = document.querySelector(".invitation-print-document");
+          const codes = (sheet ?? document).querySelectorAll('img[data-invitation-qr="true"]');
+          const images = Array.from((sheet ?? document).querySelectorAll<HTMLImageElement>(sheet ? "img" : 'img[data-invitation-qr="true"]'));
+          const missing = images.find(image => !image.complete || image.naturalWidth === 0);
+          if (!codes.length || missing) {
+            setAssetError((missing?.alt || "Party QR code") + " hasn’t loaded. Wait a moment or reload the page before printing.");
+            return;
+          }
+          if (sheet && document.fonts?.status === "loading") {
+            setAssetError("The invitation fonts are loading. Try printing again in a moment.");
             return;
           }
         }
-        setQrError(false);
+        setAssetError("");
         if (invitation) {
           notifyInvitationAgent({
             action: "print",
@@ -45,19 +53,10 @@ export function PrintButton({
 
         setPrintBlocked(false);
         setEdgePrintUrl(null);
-        let printerDialogOpened = false;
-        const markDialogOpened = () => {
-          printerDialogOpened = true;
-        };
-        window.addEventListener("beforeprint", markDialogOpened, { once: true });
-        window.print();
-        window.setTimeout(() => {
-          window.removeEventListener("beforeprint", markDialogOpened);
-          if (!printerDialogOpened && choosePrinter) {
-            setPrintBlocked(true);
-            setEdgePrintUrl(`microsoft-edge:${window.location.href}`);
-          }
-        }, 700);
+        requestBrowserPrint(() => {
+          setPrintBlocked(true);
+          if (choosePrinter) setEdgePrintUrl(`microsoft-edge:${window.location.href}`);
+        });
       }}
       aria-haspopup={choosePrinter ? "dialog" : undefined}
       title={
@@ -73,24 +72,29 @@ export function PrintButton({
     </button>
   );
 
-  if (!choosePrinter && !qrError) return button;
+  if (!choosePrinter && !assetError && !printBlocked) return button;
 
   return (
     <span className="inline-flex max-w-full flex-col items-start gap-2">
       {button}
-      {qrError ? <span role="alert" className="max-w-md rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950">The party QR code has not loaded. Wait a moment or reload this page, then try printing again.</span> : null}
+      {choosePrinter && invitation && (
+        <span className="max-w-sm text-sm font-medium text-slate-700 print:hidden">
+          On iPhone, tap Printer in the print dialog to see AirPrint printers on your Wi-Fi network.
+        </span>
+      )}
+      {assetError ? <span role="alert" className="max-w-md rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950">{assetError}</span> : null}
       {printBlocked ? (
         <span
           role="status"
-          className="max-w-md rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950"
+          className="max-w-md rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-bold text-amber-950 print:hidden"
         >
-          This in-app browser blocked the printer window. Press Ctrl+P to choose a printer, or{" "}
+          If the print dialog did not open, try Share → Print in Safari on iPhone. On a computer, press Ctrl+P (Windows) or Command+P (Mac) to choose a printer. You can also open this page in Microsoft Edge and print there.{" "}
           {edgePrintUrl ? (
             <a className="underline" href={edgePrintUrl}>
-              open this sheet in Microsoft Edge
+              Open in Microsoft Edge
             </a>
           ) : null}
-          . The printable is already formatted{orientation ? ` for ${orientation}` : ""}.
+          The printable is already formatted{orientation ? ` for ${orientation}` : ""}.
         </span>
       ) : null}
     </span>

@@ -14,7 +14,7 @@ export type InventoryRentalCounts = {
  * Future bookings: event_date >= today (includes today).
  * Cancelled/rejected/unknown bookings are excluded from active counts but
  * remain stored and available through historical admin queries.
- * Each booking_rental_items row counts as quantity 1 (unique per item/booking).
+ * Each booking contributes its reserved unit count.
  */
 export async function loadInventoryRentalCounts(): Promise<
   Map<string, InventoryRentalCounts>
@@ -24,7 +24,7 @@ export async function loadInventoryRentalCounts(): Promise<
 
   const { data: itemRows, error: itemError } = await supabase
     .from("booking_rental_items")
-    .select("booking_id, rental_item");
+    .select("booking_id, rental_item, quantity");
 
   if (itemError) throw new Error(itemError.message);
 
@@ -74,8 +74,8 @@ export async function loadInventoryRentalCounts(): Promise<
       futureBookings: 0,
     };
 
-    if (meta.eventDate < today) current.pastRentals += 1;
-    else current.futureBookings += 1;
+    if (meta.eventDate < today) current.pastRentals += Number(row.quantity ?? 1);
+    else current.futureBookings += Number(row.quantity ?? 1);
 
     counts.set(rentalItem, current);
   }

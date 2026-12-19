@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
   if (!auth.ok) return NextResponse.json({ error: "Owner authentication required." }, { status: 401, headers });
   if (request.headers.get("origin") !== request.nextUrl.origin) return NextResponse.json({ error: "Same-origin request required." }, { status: 403, headers });
   try {
-    const results = await refreshScheduledGoogleReports();
+    const results = await refreshScheduledGoogleReports({ interactive: true });
     const ok = results.every(result => result.status === "connected" && result.saved);
     const response = NextResponse.redirect(new URL(`/admin/ad-analytics/google?refresh_all=${ok ? "complete" : "incomplete"}`, request.url), 303);
     response.headers.set("Cache-Control", "private, no-store");

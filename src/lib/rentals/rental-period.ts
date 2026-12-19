@@ -6,8 +6,10 @@ export function rentalDatePlusDays(ymd: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
+export const MAX_RENTAL_DAYS = 30;
+
 export function rentalReservedDates(ymd: string, spanDays: number): string[] {
-  return Array.from({ length: Math.max(1, Math.min(30, spanDays || 1)) }, (_, day) =>
+  return Array.from({ length: Math.max(1, Math.min(MAX_RENTAL_DAYS, spanDays || 1)) }, (_, day) =>
     rentalDatePlusDays(ymd, day),
   );
 }
