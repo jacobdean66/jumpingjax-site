@@ -9,3 +9,4 @@ coverage
 outputs
 output
 *.log
+supabase/.temp
