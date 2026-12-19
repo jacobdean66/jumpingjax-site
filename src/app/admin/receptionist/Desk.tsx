@@ -1,4 +1,5 @@
 "use client";
+import { Transcript, PastTranscript } from "./Transcript";
 import { Sol } from "./Sol";
 import { modes, weekdays, guidance } from "@/lib/receptionist/desk/model";
 import Link from "next/link";
@@ -116,7 +117,13 @@ function Bookings({
     </>
   );
 }
-export function History({ memory: m }: { memory: Memory }) {
+export function History({
+  memory: m,
+  owner = false,
+}: {
+  memory: Memory;
+  owner?: boolean;
+}) {
   return (
     <>
       {m.conflict && (
@@ -147,6 +154,7 @@ export function History({ memory: m }: { memory: Memory }) {
           </p>
           {c.phone && <a href={"tel:+1" + c.phone}>{c.phone}</a>}
           {c.email && <a href={"mailto:" + c.email}>{c.email}</a>}
+          {owner && c.channel === "phone" && <PastTranscript id={c.id} />}
           {c.address && <p>Reported address · {c.address}</p>}
           {c.estimate != null && <p>Estimate · {money(c.estimate)}</p>}
           {c.task.state && (
@@ -170,7 +178,7 @@ export function History({ memory: m }: { memory: Memory }) {
     </>
   );
 }
-function Recall({ call }: { call: Call }) {
+function Recall({ call, owner }: { call: Call; owner: boolean }) {
   const [state, set] = useState<Memory | string>("Looking up history…");
   useEffect(() => {
     let valid = true;
@@ -188,7 +196,7 @@ function Recall({ call }: { call: Call }) {
   return typeof state === "string" ? (
     <p>{state}</p>
   ) : (
-    <History memory={state} />
+    <History owner={owner} memory={state} />
   );
 }
 function fields(f: HTMLFormElement) {
@@ -633,6 +641,12 @@ export default function Desk({
                       {c.email && <a href={"mailto:" + c.email}>{c.email}</a>}
                     </div>
                     <p>{c.summary || "No summary received."}</p>
+                    {c.channel === "phone" &&
+                      (owner ? (
+                        <Transcript key={c.id} id={c.id} />
+                      ) : (
+                        <p>Call transcripts are available to the owner.</p>
+                      ))}
                     {c.address && <p>{c.address}</p>}
                     {c.estimate != null && (
                       <p>Estimate · {money(c.estimate)}</p>
@@ -820,7 +834,7 @@ export default function Desk({
                       </article>
                     )}
                     <details>
-                      <summary>Review conversation</summary>
+                      <summary>Flag or correct this conversation</summary>
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -853,6 +867,7 @@ export default function Desk({
                     </p>
                     {c.phone || c.email ? (
                       <Recall
+                        owner={owner}
                         key={
                           c.phone +
                           "|" +
@@ -944,7 +959,7 @@ export default function Desk({
                   <ProfileEditor />
                 </div>
               )}
-              {history && <History memory={history} />}
+              {history && <History owner={owner} memory={history} />}
             </section>
           )}
           {tab === "Bookings" && (

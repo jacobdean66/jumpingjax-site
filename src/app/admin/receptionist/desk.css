@@ -374,3 +374,10 @@
   .desk .conversation-list[data-open="true"] > .panel:first-child,
   .desk .conversation-list[data-open="false"] > .call-detail { display: none; }
 }
+.desk .call-text { margin: 16px 0; border-block: 1px solid var(--border); padding: 12px 0; }
+.desk .call-text h3 { margin: 0; }
+.desk .call-text :is(.caller,.jax) { padding: 12px; border-radius: 14px; margin-block: 10px; white-space: pre-wrap; line-height: 1.5; }
+.desk .call-text .caller { background: #f0f3f7; margin-right: 6%; }
+.desk .call-text .jax { background: #e6efff; margin-left: 6%; }
+.desk .call-text time { color: #465e7a; font-size: 12px; }
+.desk .call-detail input[type=datetime-local] { min-width: 0; max-width: 100%; box-sizing: border-box; appearance: none; }

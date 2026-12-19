@@ -1,10 +1,25 @@
 import {jax,localPhone} from './jax.mjs';
 import {createSol} from './sol.mjs';
-import {createServer} from 'node:http';
+import {createServer,request} from 'node:http';
 import {createHash,timingSafeEqual} from 'node:crypto';
 import {existsSync,readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
+const conversationPath='/api/internal/jumping-jax/conversation';
+function conversation(body) {
+ return new Promise((resolve,reject)=>{
+  const req=request({socketPath:'/run/jjx-call-reader/reader.sock',method:'POST',path:'/conversation',signal:AbortSignal.timeout(4000)},res=>{
+   let text='';
+   res.setEncoding('utf8');
+   res.on('data',part=>{text+=part;if(text.length>1000000)res.destroy(Error('Too large'));});
+   res.on('error',reject);
+   res.on('end',()=>{try{resolve([res.statusCode,JSON.parse(text)])}catch(e){reject(e)}});
+  });
+  req.on('error',reject);
+  req.end(body);
+ });
+}
 const paths=new Map([
+ [conversationPath,new Set(['POST'])],
  ['/api/internal/jumping-jax/sol',new Set(['POST'])],
  ['/api/internal/jumping-jax/ask',new Set(['GET','POST'])],
  ['/api/internal/jumping-jax/projects',new Set(['GET','POST'])],
@@ -70,6 +85,7 @@ export function createGateway({token,upstream='http://127.0.0.1:4330',fetchImpl=
    const body=Buffer.concat(chunks);
    if(req.method==='GET'&&size)return reply(400,{error:'GET body rejected.'});
    if(req.method==='POST'&&!/^application\/json(?:;|$)/i.test(req.headers['content-type']??''))return reply(415,{error:'JSON required.'});
+   if(req.url===conversationPath)return reply(...await conversation(body));
    if(req.url==='/api/internal/jumping-jax/sol')return await sol(body,reply,owner);
    const response=await fetchImpl(upstream+req.url,{method:req.method,headers:{Authorization:'Bearer '+token,'X-Jumping-Jax-Owner':owner,'Content-Type':'application/json'},...(req.method==='POST'?{body}:{}),redirect:'error',cache:'no-store',signal:AbortSignal.timeout(8000)});
    if(!/application\/json/i.test(response.headers.get('content-type')??''))return reply(502,{error:'Upstream response unavailable.'});

@@ -1,0 +1,22 @@
+[Unit]
+Description=Jumping Jax owner conversation lookup
+After=local-fs.target
+[Service]
+User=receptionist-private
+Group=permanent-agent-gateway
+ExecStart=/usr/local/bin/node /opt/jjx-call-reader/call-reader.mjs
+LoadCredential=desk-key:/etc/receptionist-private/jjx-receptionist-desk-key
+LoadCredential=transcript-key:/etc/receptionist-private/signalwire-transcript-key
+RuntimeDirectory=jjx-call-reader
+RuntimeDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
+ProtectSystem=strict
+RestrictAddressFamilies=AF_UNIX
+LimitCORE=0
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
