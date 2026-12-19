@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ProfileEditor } from "../customers/Customers";
 import { useEffect, useState, useRef, useCallback } from "react";
 import {
+  ArrowLeft,
   Headphones,
   ArrowUpRight,
   Phone,
@@ -82,10 +83,12 @@ function Bookings({
         return (
           <article key={b.kind + b.id}>
             <div className="line">
-              <strong>
-                {b.name} · {b.kind}
-              </strong>
-              <Link href={href}>Open booking ↗</Link>
+              <Link className="line booking-link" href={href}>
+                <strong>
+                  {b.name} · {b.kind}
+                </strong>
+                <span>Open booking ↗</span>
+              </Link>
             </div>
             <p>
               {b.day} · {b.status}{" "}
@@ -135,16 +138,34 @@ export function History({ memory: m }: { memory: Memory }) {
       <h3>Recent conversations</h3>
       {!m.calls.length && <p>No matching conversations.</p>}
       {m.calls.map((c) => (
-        <article key={c.id}>
-          <strong>
-            {label(c)} · {c.phase}
-          </strong>
+        <details key={c.id}>
+          <summary>
+            {label(c)} · {date(c.started)} · {c.phase}
+          </summary>
           <p>
-            {date(c.started)} · {c.summary}
+            {c.channel} · {c.summary || "No summary received."}
           </p>
+          {c.phone && <a href={"tel:+1" + c.phone}>{c.phone}</a>}
+          {c.email && <a href={"mailto:" + c.email}>{c.email}</a>}
           {c.address && <p>Reported address · {c.address}</p>}
-          <p>{c.task.note}</p>
-        </article>
+          {c.estimate != null && <p>Estimate · {money(c.estimate)}</p>}
+          {c.task.state && (
+            <p>
+              Follow-up · {c.task.state}
+              {c.task.urgent && " · Urgent"}
+            </p>
+          )}
+          {c.task.assignee && <p>Assigned to {c.task.assignee}</p>}
+          {c.task.due && <p>Due {date(c.task.due)}</p>}
+          {c.task.note && <p>{c.task.note}</p>}
+          {c.booking_id && (
+            <Bookings
+              items={m.bookings.filter(
+                (b) => b.kind === c.kind && b.id === c.booking_id,
+              )}
+            />
+          )}
+        </details>
       ))}
     </>
   );
@@ -190,6 +211,21 @@ export default function Desk({
     [busy, lock] = useState(false),
     [history, remember] = useState<Memory>();
   const seq = useRef(0);
+  const callPanel = useRef<HTMLElement>(null);
+  const callList = useRef<HTMLElement>(null);
+  const lastRow = useRef<HTMLButtonElement | null>(null);
+  function backToList() {
+    pick("");
+    requestAnimationFrame(() => {
+      const row = lastRow.current;
+      const target = row?.isConnected ? row : callList.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({
+        behavior: "instant",
+        block: row?.isConnected ? "center" : "start",
+      });
+    });
+  }
   const refresh = useCallback(async () => {
     const n = ++seq.current;
     try {
@@ -220,6 +256,7 @@ export default function Desk({
     };
   }, [refresh]);
   const [detail, drill] = useState("");
+  const [feedOpen, showFeed] = useState(false);
   useEffect(() => {
     const route = () => {
       const t =
@@ -228,7 +265,12 @@ export default function Desk({
           : location.hash === "#follow-ups"
             ? "Follow-ups"
             : null;
-      if (t) show(t);
+      if (t) {
+        show(t);
+        pick("");
+        search("");
+        drill("");
+      }
     };
     window.addEventListener("hashchange", route);
     const frame = requestAnimationFrame(route);
@@ -239,8 +281,9 @@ export default function Desk({
   }, []);
   function go(t: string) {
     drill("");
+    showFeed(false);
     if (location.hash) window.history.replaceState(null, "", location.pathname);
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: "instant" });
     show(t);
     pick("");
     say("");
@@ -262,6 +305,12 @@ export default function Desk({
         go("Follow-ups");
         pick(r.id);
       }
+      if (
+        v.type === "task" &&
+        tab === "Follow-ups" &&
+        (v.task as { state: string }).state === "done"
+      )
+        backToList();
       say(msg);
     } catch (e) {
       say((e as Error).message);
@@ -294,7 +343,13 @@ export default function Desk({
       .toLowerCase()
       .includes(query.toLowerCase()),
   );
-  const c = results.find((item) => item.id === picked) || results[0];
+  const c = results.find((item) => item.id === picked);
+  // Only move focus on explicit selection, never on a background refresh.
+  useEffect(() => {
+    if (!picked) return;
+    callPanel.current?.focus({ preventScroll: true });
+    callPanel.current?.scrollIntoView({ behavior: "instant", block: "start" });
+  }, [picked, tab]);
   const period = tab === "Overview" ? today : calls;
   const m = metrics(period, data?.bookings || []);
   const linked = (data?.bookings || []).filter((b) =>
@@ -341,15 +396,26 @@ export default function Desk({
     <section className="desk">
       <header className="line">
         <div>
-
           <h1>
             <Headphones /> Agent &amp; Receptionist
           </h1>
         </div>
         <div className="line">
-          <span className={data?.online ? "badge green" : "badge"}>
-            {!data ? (error ? "Feed unavailable" : "Checking calls…") : data.online ? "● Connected" : "○ Phone feed offline"}
-          </span>
+          <button
+            className={data?.online ? "badge green" : "badge"}
+            aria-expanded={feedOpen}
+            aria-controls="feed-info"
+            onClick={() => showFeed(!feedOpen)}
+          >
+            {!data
+              ? error
+                ? "Feed unavailable"
+                : "Checking calls…"
+              : data.online
+                ? "● Connected"
+                : "○ Phone feed offline"}
+            <ChevronRight size={14} />
+          </button>
           <button aria-label="Refresh" onClick={refresh}>
             <RefreshCw size={16} />
           </button>
@@ -359,6 +425,29 @@ export default function Desk({
           </button>
         </div>
       </header>
+      <div className="notice" id="feed-info" hidden={!feedOpen}>
+        <strong>Phone connection</strong>
+        <p>
+          {!data
+            ? error || "Checking…"
+            : data.online
+              ? "The phone service is connected."
+              : "The phone service is offline. Live controls are unavailable."}
+        </p>
+        {data && (
+          <>
+            <p>Last checked {date(new Date(now).toISOString())} ET</p>
+            <div className="line">
+              <button onClick={() => go("Live calls")}>
+                View live calls · {active.length}
+              </button>
+              <button onClick={() => go("Follow-ups")}>
+                View follow-ups · {pending.length}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
       <nav>
         {[
           "Ask Jax",
@@ -381,7 +470,9 @@ export default function Desk({
           </button>
         ))}
       </nav>
-      <div hidden={tab !== "Ask Jax"}><Sol active={tab==="Ask Jax"} owner={owner} go={go} /></div>
+      <div hidden={tab !== "Ask Jax"}>
+        <Sol active={tab === "Ask Jax"} owner={owner} go={go} />
+      </div>
       {error && (
         <div className="warn" role="alert">
           {error} <button onClick={refresh}>Retry</button>
@@ -448,8 +539,8 @@ export default function Desk({
           {["Overview", "Live calls", "Conversations", "Follow-ups"].includes(
             tab,
           ) && (
-            <div className="columns conversation-list">
-              <section className="panel">
+            <div className="columns conversation-list" data-open={!!picked}>
+              <section className="panel" ref={callList} tabIndex={-1}>
                 <h2>{overview ? "At the front desk" : tab}</h2>
                 <label className="find">
                   <Search size={16} />
@@ -476,8 +567,14 @@ export default function Desk({
                   <button
                     key={r.id}
                     className="row"
-                    aria-pressed={r.id === c?.id}
-                    onClick={() => {
+                    aria-expanded={r.id === picked}
+                    aria-controls="receptionist-call"
+                    onClick={(event) => {
+                      lastRow.current = event.currentTarget;
+                      if (picked === r.id) {
+                        backToList();
+                        return;
+                      }
                       pick(r.id);
                       say("");
                     }}
@@ -502,7 +599,19 @@ export default function Desk({
                   </button>
                 ))}
               </section>
-              <section className="panel">
+              <section
+                className="panel call-detail"
+                id="receptionist-call"
+                ref={callPanel}
+                tabIndex={-1}
+                aria-label="Conversation details"
+              >
+                {picked && (
+                  <button className="call-back" onClick={backToList}>
+                    <ArrowLeft size={16} /> Back to{" "}
+                    {overview ? "Overview" : tab}
+                  </button>
+                )}
                 {c ? (
                   <div key={c.id}>
                     <div className="line">
@@ -511,6 +620,9 @@ export default function Desk({
                         {waiting(c, now) ? "Needs attention" : c.phase}
                       </span>
                     </div>
+                    <p className="call-date">
+                      {date(c.started)} ET · {c.channel} · {c.phase}
+                    </p>
                     <div className="line">
                       {c.phone && (
                         <a href={"tel:+1" + c.phone}>
@@ -760,10 +872,15 @@ export default function Desk({
                   </div>
                 ) : (
                   <>
-                    <h2>Quick links</h2>
+                    <h2>
+                      {picked
+                        ? "Conversation left this list"
+                        : "Conversation details"}
+                    </h2>
                     <p>
-                      Select a conversation to see previous bookings and
-                      follow-ups.
+                      {picked
+                        ? "Return to the list to see the latest records."
+                        : "Select a conversation to see previous bookings and follow-ups."}
                     </p>
                     <button onClick={() => go("Customer memory")}>
                       Find a customer
@@ -923,23 +1040,26 @@ export default function Desk({
               <p>Proposed corrections need review before publication.</p>
               {data.actions.map((a, i) => (
                 <article key={i}>
-                  <strong>
-                    {a.action} · {a.result || "Unconfirmed"}
-                  </strong>
-                  <p>{a.detail}</p>
-                  {calls.some((r) => r.id === a.session_id) && (
-                    <button
-                      onClick={() => {
-                        go("Conversations");
-                        pick(a.session_id);
-                      }}
-                    >
-                      Open conversation
-                    </button>
-                  )}
-                  <small>
-                    {a.actor} · {date(a.created)}
-                  </small>
+                  <details>
+                    <summary>
+                      {a.action} · {a.result || "Unconfirmed"} ·{" "}
+                      {date(a.created)}
+                    </summary>
+                    <p>{a.detail || "No additional notes."}</p>
+                    {calls.some((r) => r.id === a.session_id) && (
+                      <button
+                        onClick={() => {
+                          go("Conversations");
+                          pick(a.session_id);
+                        }}
+                      >
+                        Open conversation
+                      </button>
+                    )}
+                    <small>
+                      {a.actor} · {date(a.created)}
+                    </small>
+                  </details>
                 </article>
               ))}
             </section>

@@ -234,8 +234,8 @@
     padding: 10px;
   }
   .desk .conversation-list > .panel:first-child {
-    max-height: 360px;
-    overflow: auto;
+    max-height: none;
+    overflow: visible;
   }
   .desk header {
     gap: 20px;
@@ -364,3 +364,13 @@
 .desk .jax-download{display:inline-block;padding:10px 0;color:#1748bc;text-decoration:underline}
 .desk .work-box .jax-stop{color:#972336;border-color:#ffc4c4}
 .desk .work-box video{display:block;width:100%;max-height:35vh;background:#101c35;border-radius:10px}
+
+.desk .booking-link { width: 100%; min-height: 44px; }
+.desk .conversation-list > .panel { scroll-margin-top: 72px; }
+.desk .call-back { margin-bottom: 16px; }
+.desk .call-date { font-weight: 650; }
+.desk .row[aria-expanded="true"] { background: #e7efff; color: var(--blue); }
+@media (max-width: 780px) {
+  .desk .conversation-list[data-open="true"] > .panel:first-child,
+  .desk .conversation-list[data-open="false"] > .call-detail { display: none; }
+}
