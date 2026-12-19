@@ -1,8 +1,9 @@
 import type { PublicFacilityParty } from "@/lib/facility-parties/check-in";
 
-export function PartyGuestList({ party }: { party: PublicFacilityParty | null }) {
+export function PartyGuestList({ party, children }: { party: PublicFacilityParty | null; children?: React.ReactNode }) {
   if (!party?.guestListVisible) return (
     <section id="guest-list" className="mt-8 border-t-2 border-slate-100 pt-7">
+      {children}
       <h2 className="text-2xl font-black">Who’s coming</h2>
       <p className="mt-3 text-sm text-slate-600">RSVP above to see who’s coming. Only first names and last initials are shown. If you already replied on another device, RSVP again here to view the list.</p>
     </section>
@@ -13,6 +14,7 @@ export function PartyGuestList({ party }: { party: PublicFacilityParty | null })
 
   return (
     <section id="guest-list" className="mt-8 border-t-2 border-slate-100 pt-7" aria-labelledby="coming-heading">
+      {children}
       <h2 id="coming-heading" className="text-2xl font-black">Who’s coming</h2>
       <p className="mt-1 font-semibold text-slate-600">{guests.length} on the guest list</p>
       {guests.length ? (

@@ -1,3 +1,4 @@
+import { stagingOrigin } from "@/lib/deployment-runtime";
 export const SOCIAL_META_OAUTH_VERSION = "d16-w1-v1" as const;
 
 export {
@@ -49,6 +50,8 @@ function readVaultMasterKey(): Buffer | null {
 }
 
 function resolveSiteBaseUrl(): string | null {
+  const staging = stagingOrigin();
+  if (staging) return staging;
   const explicit =
     process.env.OAUTH_REDIRECT_BASE_URL?.trim() ||
     process.env.NEXT_PUBLIC_SITE_URL?.trim() ||

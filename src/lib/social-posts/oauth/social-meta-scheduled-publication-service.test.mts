@@ -93,6 +93,7 @@ function scheduleRecord(
     scheduledFor: "2026-10-01T12:00:00.000Z",
     state: "pending",
     attemptCount: 0,
+    claimToken: "30000000-0000-4000-8000-000000000001",
     externalPostId: null,
     resultCode: null,
     resultMessage: null,
@@ -199,6 +200,7 @@ test("owner-authorized future schedule is stored with exact scope", async () => 
   });
 
   assert.equal(result.ok, true);
+  assert.equal("claimToken" in result.schedule, false);
   assert.equal(state.created.length, 1);
   assert.equal(state.created[0]?.authorizationId, AUTHORIZATION.authorizationId);
 });
@@ -229,6 +231,7 @@ test("due worker publishes through the protected service and records success", a
   assert.equal(result.published, 1);
   assert.equal(state.getPublishCalls(), 1);
   assert.equal(state.completed[0]?.state, "published");
+  assert.equal(state.completed[0]?.claimToken, "30000000-0000-4000-8000-000000000001");
   assert.equal(state.completed[0]?.externalPostId, "page-1_123");
 });
 
@@ -268,6 +271,13 @@ test("failed scheduler storage never returns database details", async () => {
   const result = await scheduleMetaOrganicPublication({ socialPostId: POST_ID, publicationTargetId: TARGET_ID, pageId: "page-1", authorizationId: AUTHORIZATION.authorizationId, scheduledFor: "2026-10-01T12:00:00.000Z", adminActorId: "owner" });
   assert.equal(result.ok, false);
   assert.doesNotMatch(JSON.stringify(result), /password=fixture/);
+});
+
+test("tokenless legacy claim fails before invoking the protected publisher", async () => {
+  const state = configure({ jobs: [scheduleRecord({ state: "processing", claimToken: null })] });
+  await assert.rejects(runDueMetaOrganicPublications(), /claim token is missing/);
+  assert.equal(state.getPublishCalls(), 0);
+  assert.equal(state.completed.length, 0);
 });
 
 test.afterEach(() => configureMetaScheduledPublicationTestDependencies(null));

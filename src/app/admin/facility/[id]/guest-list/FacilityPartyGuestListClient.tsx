@@ -1,7 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import {PartyReminders} from "@/components/facility-parties/PartyReminders";
+import {FamilyNotes} from "@/components/facility-parties/FamilyNotes";
+import type {roster} from "@/lib/facility-parties/household";
+import { useMemo, useState, useEffect } from "react";
 
+import { businessDayYmdFromInstant } from "@/lib/open-play/business-day";
 import type { FacilityPartyGuest } from "@/lib/facility-parties/check-in";
 
 function formatDob(ymd: string): string {
@@ -15,21 +19,40 @@ function formatDob(ymd: string): string {
   }).format(new Date(Date.UTC(year ?? 0, (month ?? 1) - 1, day ?? 1)));
 }
 
-function statusLabel(guest: FacilityPartyGuest): string {
-  return guest.checkedInAt ? "Here" : "Not here yet";
-}
 
 export function FacilityPartyGuestListClient({
   bookingId,
   initialGuests,
+  partyDate,
 }: {
   bookingId: string;
   initialGuests: FacilityPartyGuest[];
+  partyDate: string | null;
 }) {
   const [guests, setGuests] = useState(initialGuests);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [rosterData,setRoster]=useState<ReturnType<typeof roster>&{deliveryAlerts:number|null;reminderHealth:{last:string|null;overdue:boolean}|null}>();
+  const [offline,setOffline]=useState(false);
+  useEffect(()=>{
+   if(pendingId)return;
+   const ctrl=new AbortController();
+   let timer:number;
+   async function load(){
+   try{
+    const res=await fetch("/api/admin/facility/"+encodeURIComponent(bookingId)+"/guest-list",{cache:"no-store",signal:ctrl.signal});
+    if(!res.ok)throw Error();
+    const data=await res.json();
+    if(!ctrl.signal.aborted){setRoster(data);setGuests(data.confirmed);setOffline(false)}
+   }catch{if(!ctrl.signal.aborted)setOffline(true)}
+   if(!ctrl.signal.aborted)timer=window.setTimeout(load,15000)
+   }
+   void load();
+   return ()=>{ctrl.abort();clearTimeout(timer)}
+  },[bookingId,pendingId]);
+
+  const isToday = partyDate === businessDayYmdFromInstant(new Date());
   const checkedInCount = useMemo(
     () => guests.filter((guest) => Boolean(guest.checkedInAt)).length,
     [guests],
@@ -73,16 +96,32 @@ export function FacilityPartyGuestListClient({
 
   return (
     <section className="mt-6 space-y-4">
+      {rosterData?.deliveryAlerts===null&&<p role="status">Reminder status unavailable. Guest list updates are still active.</p>}
+      {Boolean(rosterData?.deliveryAlerts)&&<p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-950">
+        {rosterData?.deliveryAlerts} reminder {rosterData?.deliveryAlerts===1?"delivery needs":"deliveries need"} review. Check failed messages and any still sending after 15 minutes in the history below.
+      </p>}
+      {rosterData?.reminderHealth===null&&<p role="status">Last reminder check unavailable.</p>}
+      {rosterData?.reminderHealth&&<p role={rosterData.reminderHealth.overdue?"alert":"status"} className={rosterData.reminderHealth.overdue?"rounded-xl bg-amber-50 p-3 text-sm text-amber-950":"text-sm text-slate-600"}>
+        {rosterData.reminderHealth.overdue?"Reminder checks overdue. Check the reminder scheduler. ":""}
+        {rosterData.reminderHealth.last?"Last reminder check "+new Date(rosterData.reminderHealth.last).toLocaleString("en-US",{timeZone:"America/New_York",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}):"No completed check in the last 24 hours."}
+      </p>}
+      <PartyReminders id={bookingId} staff/>
+      {offline&&<p role="alert">Live updates paused. Retrying…</p>}
+      {rosterData&&<>
+       <FamilyNotes notes={rosterData.notes}/>
+       {rosterData.pending.length>0&&<div className="rounded-2xl bg-white p-4"><h2 className="font-bold">Awaiting waiver · {rosterData.pending.length}</h2>
+       {rosterData.pending.map(({id,person:p})=><p key={id}>{p.first} {p.last} · {p.role}</p>)}</div>}
+      </>}
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-2xl font-black text-slate-950">Guest list</h2>
             <p className="mt-1 text-sm font-semibold text-slate-600">
-              {checkedInCount} of {guests.length} guests marked here.
+              {checkedInCount} of {guests.length+(rosterData?.pending.length??0)} guests confirmed here.
             </p>
           </div>
           <p className="rounded-full bg-cyan-50 px-4 py-2 text-sm font-black text-cyan-950">
-            Tell staff your name and walk through
+            {isToday ? "Confirm each guest as they arrive" : "Arrivals can be confirmed on the party date"}
           </p>
         </div>
         {error ? (
@@ -97,7 +136,7 @@ export function FacilityPartyGuestListClient({
 
       {guests.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-sm">
-          <p className="text-lg font-black text-slate-950">No guests yet</p>
+          <p className="text-lg font-black text-slate-950">No waiver matches yet</p>
           <p className="mt-2 text-sm font-semibold text-slate-600">
             Guests will appear here after they scan the invitation QR and find or
             sign their waiver.
@@ -107,6 +146,7 @@ export function FacilityPartyGuestListClient({
         <div className="grid gap-3">
           {guests.map((guest) => {
             const present = Boolean(guest.checkedInAt);
+            const valid = !!partyDate && guest.waiverExpiresOn > partyDate;
             return (
               <article
                 key={guest.id}
@@ -124,7 +164,7 @@ export function FacilityPartyGuestListClient({
                           : "bg-slate-100 text-slate-700"
                       }`}
                     >
-                      {statusLabel(guest)}
+                      {present ? "Here" : !valid ? "Review waiver" : isToday ? "Pre-checked in" : "RSVP saved"}
                     </span>
                   </div>
                   <dl className="mt-2 grid gap-1 text-sm font-semibold text-slate-600 sm:grid-cols-3">
@@ -150,7 +190,7 @@ export function FacilityPartyGuestListClient({
                 </div>
                 <button
                   type="button"
-                  disabled={pendingId === guest.id}
+                  disabled={!!pendingId || (!present && !isToday)}
                   onClick={() => {
                     void setPresent(guest, !present);
                   }}
@@ -163,8 +203,8 @@ export function FacilityPartyGuestListClient({
                   {pendingId === guest.id
                     ? "Saving..."
                     : present
-                      ? "Undo checkmark"
-                      : "Mark here"}
+                      ? "Undo arrival"
+                      : isToday ? "Confirm arrival" : "Awaiting party day"}
                 </button>
               </article>
             );

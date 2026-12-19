@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 
 import { ADMIN_SESSION_COOKIE, verifyAdminSessionValue } from "@/lib/admin/delivery-auth";
 
-import { CANONICAL_PRODUCTION_SITE_URL } from "@/lib/site-url";
+import { CANONICAL_PRODUCTION_SITE_URL, resolveEmailSiteUrl } from "@/lib/site-url";
 
 const LEGACY_PUBLIC_HOSTS = new Set([
   "jumpingjaxllc.net",
@@ -40,15 +40,20 @@ export function proxy(request: NextRequest) {
     legacyAdminToken &&
     request.nextUrl.pathname !== "/api/admin/legacy-session"
   ) {
-    const bridge = new URL("/api/admin/legacy-session", request.url);
+    const bridge = new URL("/api/admin/legacy-session", process.env.NODE_ENV === "production" ? resolveEmailSiteUrl() : request.url);
     bridge.searchParams.set("token", legacyAdminToken);
     const returnTo = request.nextUrl.clone();
     returnTo.searchParams.delete("token");
     bridge.searchParams.set("return_to", `${returnTo.pathname}${returnTo.search}`);
-    return NextResponse.redirect(bridge, 307);
+    const response = NextResponse.redirect(bridge, 307);
+    response.headers.set("Cache-Control", "private, no-store, max-age=0");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
   }
 
-  if (!LEGACY_PUBLIC_HOSTS.has(request.nextUrl.hostname.toLowerCase())) {
+  const suppliedHost = request.headers.get("host")?.replace(/:\d+$/, "").toLowerCase() ?? "";
+  if (!LEGACY_PUBLIC_HOSTS.has(request.nextUrl.hostname.toLowerCase()) &&
+      !LEGACY_PUBLIC_HOSTS.has(suppliedHost)) {
     return NextResponse.next();
   }
 

@@ -229,6 +229,7 @@ export async function durableCompleteAgentIdempotentAction(input: {
   fingerprint: string;
   status: number;
   body: unknown;
+  receiptTtlMs?: number;
 }): Promise<void> {
   try {
     const supabase = createServiceRoleClient();
@@ -237,7 +238,7 @@ export async function durableCompleteAgentIdempotentAction(input: {
       p_fingerprint: input.fingerprint,
       p_status: input.status,
       p_body: input.body as object | null,
-      p_completed_ttl_ms: COMPLETED_TTL_MS,
+      p_completed_ttl_ms: input.receiptTtlMs ?? COMPLETED_TTL_MS,
     });
     if (error) {
       throw new DurableAgentStoreError(

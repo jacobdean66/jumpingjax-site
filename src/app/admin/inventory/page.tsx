@@ -85,8 +85,11 @@ export default async function AdminInventoryPage({ searchParams }: Props) {
     { slug: string; pastRentals: number; futureBookings: number }
   >();
   try {
-    items = await loadAdminInventoryItems();
-    rentalCounts = await loadInventoryRentalCounts();
+    const [catalog, counts] = await Promise.allSettled([loadAdminInventoryItems(), loadInventoryRentalCounts()]);
+    if (catalog.status === "rejected") throw catalog.reason;
+    items = catalog.value;
+    if (counts.status === "rejected") throw counts.reason;
+    rentalCounts = counts.value;
   } catch (error) {
     loadError = error instanceof Error ? error.message : "Inventory could not load";
   }

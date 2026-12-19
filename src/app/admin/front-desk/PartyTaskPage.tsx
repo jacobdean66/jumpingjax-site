@@ -1,7 +1,9 @@
+import { DepositText } from "../facility/DepositText";
+import { DepositEditor } from "../facility/DepositEditor";
 import Link from "next/link";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { facilityAdminDay } from "@/lib/admin/facility-admin-date";
-import { loadAdminFacilityBookings } from "@/lib/admin/operations";
+import { loadPartyTaskBookings } from "@/lib/admin/operations";
 import { facilityDepositStatus, formatCents, remainingBookingBalanceCents, sumBookingPaymentCents } from "@/lib/payments/booking-payments";
 import { AdminAuthError, AdminHeader, AdminNav, AdminShell, StatusBadge } from "../_components";
 import { BookingPaymentButton } from "../BookingPaymentButton";
@@ -18,8 +20,8 @@ export async function PartyTaskPage({ task, searchParams }: { task: "deposits" |
   const correction = task === "invitations" && parsedCorrection.success ? parsedCorrection.data.message : "";
   const view = params.view === "past" ? "past" : "upcoming";
   const title = task === "deposits" ? "Facility Deposits" : "Make / Print Invitations";
-  const result = await loadAdminFacilityBookings({ status: "all", view, today: facilityAdminDay(), search: q })
-    .then(data => ({ bookings: data.bookings, error: false }))
+  const result = await loadPartyTaskBookings({ status: "all", view, today: facilityAdminDay(), search: q })
+    .then(bookings => ({ bookings, error: false }))
     .catch(() => ({ bookings: [], error: true }));
   return <AdminShell>
     <AdminHeader eyebrow="Front Desk" title={title} />
@@ -38,7 +40,7 @@ export async function PartyTaskPage({ task, searchParams }: { task: "deposits" |
     </form>
     <section aria-label="Matching facility parties" className="mt-5 grid gap-3 md:grid-cols-2">
       {result.error ? <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4">Party records could not load. Please retry; no payment status has been assumed.</p> : result.bookings.length === 0 ? <p className="p-4 font-semibold">No parties match these filters. Try another name or date range.</p> : result.bookings.map(booking => {
-        const deposit = facilityDepositStatus(booking.paymentEntries);
+        const deposit = facilityDepositStatus(booking.paymentEntries, booking.depositPaidOverride);
         const active = !["cancelled", "canceled", "rejected"].includes(booking.status);
         return <article key={booking.id} className="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-black">{booking.childName || booking.customerName}</h2><StatusBadge status={booking.status} /></div>
@@ -47,8 +49,19 @@ export async function PartyTaskPage({ task, searchParams }: { task: "deposits" |
           <p className={`mt-2 text-sm font-bold ${deposit === "paid" ? "text-emerald-800" : "text-amber-800"}`}>{deposit === "paid" ? "Deposit paid" : deposit === "review" ? "Deposit needs verification" : "Deposit not paid"}</p>
           {task === "deposits" ? <>
             <p className="mt-1 text-xs text-slate-600">{booking.total === null ? "Balance not set" : `Remaining balance: ${formatCents(remainingBookingBalanceCents(booking.total, sumBookingPaymentCents(booking.paymentEntries)) ?? 0)}`}</p>
-            <div className="mt-3">{active ? <BookingPaymentButton bookingId={booking.id} kind="facility" customerName={booking.customerName} customerEmail={booking.email} balanceCents={remainingBookingBalanceCents(booking.total, sumBookingPaymentCents(booking.paymentEntries))} depositRecorded={deposit === "paid"} /> : <p className="text-sm font-semibold">Payment collection is unavailable for this party status.</p>}</div>
-          </> : <Link href={correction ? invitationCorrectionHref(correction, booking.id) : `/admin/facility/${encodeURIComponent(booking.id)}/invitations`} prefetch={false} className="mt-3 inline-flex min-h-11 items-center rounded-full bg-slate-950 px-4 py-2 text-sm font-black text-white">{correction ? "Correct this invitation" : "Make / Print Invitations"}</Link>}
+            <DepositText booking={booking} />
+            <DepositEditor bookingId={booking.id} override={booking.depositPaidOverride} status={deposit} />
+            <div className="mt-3">{active ? <BookingPaymentButton key={deposit} bookingId={booking.id} kind="facility" customerName={booking.customerName} customerEmail={booking.email} balanceCents={remainingBookingBalanceCents(booking.total, sumBookingPaymentCents(booking.paymentEntries))} depositRecorded={deposit === "paid"} /> : <p className="text-sm font-semibold">Payment collection is unavailable for this party status.</p>}</div>
+          </> : <div className="mt-3 flex flex-wrap gap-2">
+            <Link href={correction ? invitationCorrectionHref(correction, booking.id) : `/admin/facility/${encodeURIComponent(booking.id)}/invitations`} prefetch={false} className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-4 py-2 text-sm font-black text-white">{correction ? "Correct this invitation" : "Make / Print Invitations"}</Link>
+            {active && <Link
+              href={`/admin/facility/${encodeURIComponent(booking.id)}/invitations?edit=details#invitation-details`}
+              prefetch={false}
+              className="inline-flex min-h-11 items-center rounded-full bg-sky-800 px-4 py-2 text-sm font-black text-white hover:bg-sky-900"
+            >
+              Edit invitation details
+            </Link>}
+          </div>}
           <Link href={`/admin/facility?view=${view}#booking-${encodeURIComponent(booking.id)}`} className="mt-3 block text-sm font-bold text-sky-700 underline">View party details</Link>
         </article>;
       })}

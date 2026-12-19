@@ -142,7 +142,36 @@ async function ensureSocialMediaBucket(): Promise<void> {
   }
 }
 
+async function readCatalogStill(response: Response): Promise<Buffer> {
+  const maxBytes = 10 * 1024 * 1024;
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("Missing catalog image body.");
+  try {
+    if (Number(response.headers.get("content-length")) > maxBytes) {
+      throw new Error("Catalog image exceeds 10 MiB.");
+    }
+    // A single buffer also bounds memory when the server sends many tiny chunks.
+    const bytes = Buffer.alloc(maxBytes);
+    let used = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return bytes.subarray(0, used);
+      if (value.byteLength > maxBytes - used) {
+        throw new Error("Catalog image exceeds 10 MiB.");
+      }
+      bytes.set(value, used);
+      used += value.byteLength;
+    }
+  } catch (error) {
+    void reader.cancel().catch(() => undefined);
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function persistSocialMediaFromRemoteUrl(input: {
+  catalogStill?: true;
   postId: string;
   remoteUrl: string;
   kind: SocialMediaKind;
@@ -163,7 +192,9 @@ export async function persistSocialMediaFromRemoteUrl(input: {
   }
 
   const approvedSourceUrl = validatedRemoteMediaUrl(sourceUrl);
+  const bounded = input.catalogStill === true && input.kind === "image";
   const response = await fetch(approvedSourceUrl, {
+    ...(bounded ? { signal: AbortSignal.timeout(20000) } : {}),
     cache: "no-store",
     redirect: "error",
   });
@@ -177,7 +208,8 @@ export async function persistSocialMediaFromRemoteUrl(input: {
     sourceUrl,
     input.kind,
   );
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = bounded ? await readCatalogStill(response)
+    : Buffer.from(await response.arrayBuffer());
   if (bytes.length === 0) {
     throw new Error("Downloaded media file was empty.");
   }
@@ -212,4 +244,34 @@ export async function persistSocialMediaFromRemoteUrl(input: {
     contentType,
     sourceUrl,
   };
+}
+
+export async function fetchPeopleLayer(url: string) {
+  const response = await fetch(validatedRemoteMediaUrl(url), {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok || !response.body) throw new Error("Missing people layer");
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return Buffer.concat(chunks);
+    total += value.byteLength;
+    if (total > 40 * 1024 * 1024) {
+      await reader.cancel();
+      throw new Error("People layer too large");
+    }
+    chunks.push(value);
+  }
+}
+
+export async function storeVenueAsset(id: string, key: string, kind: "cast" | "locked" | "clip", bytes: Buffer) {
+  await ensureSocialMediaBucket();
+  const video = kind === "clip";
+  const storagePath = validatedStorageSegment(id) + "/" + kind + "-" + validatedStorageSegment(key) + (video ? ".mp4" : ".png");
+  const bucket = createServiceRoleClient().storage.from(SOCIAL_MEDIA_BUCKET);
+  const { error } = await bucket.upload(storagePath, bytes, { contentType: video ? "video/mp4" : "image/png", upsert: false });
+  if (error) throw new Error(error.message);
+  return { storagePath, permanentUrl: bucket.getPublicUrl(storagePath).data.publicUrl };
 }

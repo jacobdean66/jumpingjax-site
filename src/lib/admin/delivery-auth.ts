@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
 export type AdminRole = "owner" | "employee";
 
@@ -186,7 +186,7 @@ export function verifyAdminLogin(
 
 export function createAdminSessionValue(identity: AdminIdentity): string | null {
   const payload = Buffer.from(
-    JSON.stringify({ ...identity, issuedAt: Date.now() }),
+    JSON.stringify({ ...identity, issuedAt: Date.now(), sessionId: randomUUID() }),
   ).toString("base64url");
   const signature = signSessionPayload(payload);
   return signature ? `${payload}.${signature}` : null;
@@ -200,7 +200,7 @@ export function verifyAdminSessionValue(
   }
 
   const [payload, signature] = value.split(".");
-  if (!payload || !signature) {
+  if (!payload || !signature || value.split(".").length !== 2) {
     return { ok: false, reason: "invalid_token" };
   }
 
@@ -218,6 +218,7 @@ export function verifyAdminSessionValue(
       typeof parsed.name !== "string" ||
       typeof parsed.username !== "string" ||
       typeof parsed.issuedAt !== "number" ||
+      parsed.issuedAt > Date.now() + 60_000 ||
       Date.now() - parsed.issuedAt > ADMIN_SESSION_MAX_AGE_MS ||
       (parsed.readOnly === true && (typeof parsed.agentExpiresAt !== "number" || !Number.isFinite(parsed.agentExpiresAt) || parsed.agentExpiresAt <= Date.now())) ||
       (parsed.role !== "owner" && parsed.role !== "employee")

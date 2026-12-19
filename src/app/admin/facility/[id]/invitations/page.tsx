@@ -1,3 +1,14 @@
+import { albumPrintSetting } from "@/lib/facility-parties/memories/print-setting";
+import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
+import {sheetSize} from "@/lib/facility-parties/invitations/print-size";
+import {InvitationDownloadButton} from "@/components/facility-parties/InvitationDownloadButton";
+import { QualityGate } from "@/components/facility-parties/QualityGate";
+import { DashboardAccess } from "@/app/facility-parties/guest-list/DashboardAccess";
+import "./invitations.css";
+import { CalendarDays } from "lucide-react";
+import { AdminMotionToggle } from "@/app/admin/AdminExperience";
+import { invitationRevision } from "@/lib/facility-parties/invitations/admin-save";
+import type { InvitationDetails } from "@/lib/facility-parties/invitations/details";
 import Link from "next/link";
 import { resolveApprovedPrint } from "@/lib/facility-parties/invitations/approved-print";
 
@@ -8,7 +19,9 @@ import {
   AdminShell,
 } from "@/app/admin/_components";
 import { PrintButton } from "@/app/admin/PrintButton";
-import { InvitationSheet } from "@/components/facility-parties/InvitationSheet";
+import "@fontsource/fredoka/latin-700.css";
+import { PrintRun, PrintControls, RunSheet } from "@/components/facility-parties/PrintRun";
+import { printedPartyUrl } from "@/lib/facility-parties/printed-party";
 import { PartyInvitationCard } from "@/components/facility-parties/PartyInvitationCard";
 import { InvitationAgentLink } from "@/components/facility-parties/InvitationAgentLink";
 import { verifyAdminAccess } from "@/lib/admin/session";
@@ -24,13 +37,12 @@ import {
 import { runInvitationAgent } from "@/lib/facility-parties/invitations/agent";
 import { invitationNeedsArtworkConfirmation } from "@/lib/facility-parties/invitations/artwork-policy";
 import { AdminInvitationEditor } from "@/components/facility-parties/AdminInvitationEditor";
-import { InvitationCorrectionEditor } from "@/components/facility-parties/InvitationCorrectionEditor";
 import { correctionRequestSchema } from "@/lib/facility-parties/invitations/correction";
 import { buildInvitationEmailDraft } from "@/lib/facility-parties/invitations/content";
 import {
   facilityInvitationShareUrl,
   facilityInvitationSheetShareUrl,
-  resolveInvitationSnapshot,
+  resolveEditorSnapshot,
 } from "@/lib/facility-parties/invitations/snapshot";
 import { CANONICAL_PRODUCTION_SITE_URL } from "@/lib/site-url";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
@@ -39,7 +51,7 @@ export const dynamic = "force-dynamic";
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams?: Promise<{ layout?: string; token?: string; correction?: string; theme?: string }>;
+  searchParams?: Promise<{ edit?: string; layout?: string; token?: string; correction?: string; theme?: string }>;
 };
 
 type FacilityInvitationRow = {
@@ -68,6 +80,7 @@ function clean(value: string | null | undefined): string {
 }
 
 function mailtoLink(input: {
+  details?: InvitationDetails;
   email: string | null;
   childName: string;
   childAge: string;
@@ -82,6 +95,7 @@ function mailtoLink(input: {
   const email = clean(input.email);
   if (!email) return null;
   const { subject, body } = buildInvitationEmailDraft({
+    ...input.details,
     childName: input.childName,
     childAge: input.childAge,
     customerPhone: input.customerPhone,
@@ -146,31 +160,33 @@ export default async function FacilityInvitationsPage({
     : "";
   const singleHref = `/admin/facility/${encodeURIComponent(
     data.id,
-  )}/invitations?layout=single${tokenQuery}`;
+  )}/invitations?layout=single${tokenQuery}#saved-invitation`;
   const sheetHref = `/admin/facility/${encodeURIComponent(
     data.id,
-  )}/invitations?layout=sheet${tokenQuery}`;
-  const emailHref = mailtoLink({
-    email: data.email,
-    childName: clean(data.child_name),
-    childAge: clean(data.child_age),
-    customerPhone: clean(data.phone),
-    date: clean(data.readable_date),
-    time: clean(data.readable_time),
-    themeText: clean(data.party_theme),
-    invitationUrl: facilityInvitationShareUrl(CANONICAL_PRODUCTION_SITE_URL, data.id),
-    printableUrl: facilityInvitationSheetShareUrl(CANONICAL_PRODUCTION_SITE_URL, data.id),
-    waiverUrl,
-  });
-  const storedSnapshot = resolveInvitationSnapshot({
+  )}/invitations?layout=sheet${tokenQuery}#saved-invitation`;
+  const { snapshot: storedSnapshot, needsNewPicture } = resolveEditorSnapshot({
     partyTheme: data.party_theme,
     stored: data.invitation,
     colorHint: `${clean(data.balloon_colors)} ${clean(data.table_cloth_colors)}`,
   });
-  storedSnapshot.approvedPrint = storedSnapshot.confirmedTheme ? undefined : resolveApprovedPrint(data.invitation, {
+  storedSnapshot.approvedPrint = needsNewPicture || storedSnapshot.confirmedTheme ? undefined : resolveApprovedPrint(data.invitation, {
     bookingId: data.id, childName: clean(data.child_name) || "Birthday Star", childAge: clean(data.child_age),
     customerPhone: clean(data.phone), dateLabel: clean(data.readable_date), timeLabel: clean(data.readable_time),
     themeText: clean(data.party_theme), rsvpUrl: waiverUrl,
+  });
+  const revision = invitationRevision(data.invitation);
+  const original = {
+    childName: clean(data.child_name) || "Birthday Star", childAge: clean(data.child_age),
+    customerPhone: clean(data.phone), dateLabel: clean(data.readable_date), timeLabel: clean(data.readable_time),
+  };
+  const display = { ...original, ...storedSnapshot.details };
+  const emailHref = mailtoLink({
+    email: data.email, details: storedSnapshot.details, ...display,
+    date: display.dateLabel, time: display.timeLabel,
+    themeText: clean(data.party_theme),
+    invitationUrl: facilityInvitationShareUrl(CANONICAL_PRODUCTION_SITE_URL, data.id),
+    printableUrl: facilityInvitationSheetShareUrl(CANONICAL_PRODUCTION_SITE_URL, data.id),
+    waiverUrl,
   });
   const agentResult = runInvitationAgent({
     action: layout === "single" ? "view-single" : "view-sheet",
@@ -185,32 +201,56 @@ export default async function FacilityInvitationsPage({
   agentResult.snapshot.customHeadline = storedSnapshot.customHeadline;
   const correction = correctionRequestSchema.safeParse({ message: resolvedSearch?.correction });
 
-  const editor = <><InvitationCorrectionEditor key={JSON.stringify([data.id, correction.success ? correction.data.message : ""])} bookingId={data.id} initialRequest={correction.success ? correction.data.message : ""} snapshot={storedSnapshot} childName={clean(data.child_name) || "Birthday Star"} childAge={clean(data.child_age)} customerPhone={clean(data.phone)} dateLabel={clean(data.readable_date)} timeLabel={clean(data.readable_time)} waiverUrl={waiverUrl} /><AdminInvitationEditor key={JSON.stringify([data.id, resolvedSearch?.theme])} bookingId={data.id} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0, 160)) || clean(data.party_theme)} childName={clean(data.child_name) || "Birthday Star"} childAge={clean(data.child_age)} customerPhone={clean(data.phone)} dateLabel={clean(data.readable_date)} timeLabel={clean(data.readable_time)} waiverUrl={waiverUrl} /></>;
-  if (invitationNeedsArtworkConfirmation(agentResult.snapshot)) return <AdminShell><AdminHeader eyebrow="Facility Invitations" title={`${clean(data.child_name) || "Birthday"} invitations`} /><AdminNav token="" role={auth.role} active="facility" />{editor}<Link href={`/admin/facility#booking-${encodeURIComponent(data.id)}`} className="font-bold text-sky-700 underline">Back to party</Link></AdminShell>;
+  const size = sheetSize(storedSnapshot, "letter");
+  const backPreview = {
+    album: await albumPrintSetting(data.id),
+    party: envelopeParty(storedSnapshot, display),
+    guestUrl: printedPartyUrl(data.id, display.childName),
+    ratio: size.cardWidth / size.cardHeight,
+    design: storedSnapshot.backDesign,
+  };
+  const editor = <div className="invite-home mx-auto max-w-3xl print:hidden">
+    <div className="flex items-center justify-between gap-2 text-sm font-bold text-sky-800">
+      <Link className="inline-flex min-h-11 items-center gap-2" href="/admin/front-desk/invitations"><span aria-hidden>←</span> Invitations</Link>
+      <Link className="inline-flex min-h-11 items-center" href={`/admin/facility#booking-${encodeURIComponent(data.id)}`}>View party</Link>
+    </div>
+    <div className="mb-5 mt-3">
+      <h1 className="text-3xl font-black tracking-tight break-words text-slate-950">{display.childName}</h1>
+      <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-600"><CalendarDays size={16} aria-hidden/>{[display.dateLabel,display.timeLabel].filter(Boolean).join(" · ")}</p>
+    </div>
+    {needsNewPicture && <p role="alert" className="mb-4 border-l-2 border-amber-500 pl-3 text-sm text-slate-700">Choose a new picture to match the party theme.</p>}
+    <AdminInvitationEditor backPreview={backPreview} key={JSON.stringify([data.id,resolvedSearch?.theme])} bookingId={data.id} revision={revision}
+      initiallyOpen={resolvedSearch?.edit==="details"} startSearch={Boolean(resolvedSearch?.theme || needsNewPicture)}
+      initialRequest={correction.success ? correction.data.message : ""} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0,160)) || clean(data.party_theme)}
+      {...original} snapshot={storedSnapshot} waiverUrl={waiverUrl} />
+  </div>;
+  const menu = <details className="mx-auto mt-5 max-w-3xl text-sm print:hidden">
+    <summary className="cursor-pointer py-3 font-bold text-slate-700">Dashboard menu</summary>
+    <AdminMotionToggle />
+    <AdminNav token="" role={auth.role} active="facility" />
+  </details>;
+  if (needsNewPicture || invitationNeedsArtworkConfirmation(agentResult.snapshot)) return <AdminShell>{editor}{menu}</AdminShell>;
 
   return (
+    <PrintRun quantity={invitationQuantity}>
     <AdminShell>
-      <AdminHeader
-        eyebrow="Facility Invitations"
-        title={`${clean(data.child_name) || "Birthday"} invitations`}
-      >
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={`/api/facility/invitations/${encodeURIComponent(data.id)}/editable`}
-            download
-            className="rounded-full bg-sky-600 px-4 py-2 text-sm font-black text-white hover:bg-sky-700"
-          >
-            Download editable invitations
-          </Link>
-          <PrintButton
-            label="Print invitations"
+      {editor}
+      <section id="saved-invitation" className="invite-actions scroll-mt-20 mx-auto mt-5 max-w-3xl print:hidden">
+        <h2 className="mb-3 text-lg font-bold text-slate-950">Saved invitation</h2>
+<QualityGate key={revision+layout} paper={layout==="single"?undefined:"letter"} id={data.id} revision={revision} original={original} card={{snapshot:storedSnapshot,...display,qrUrl,waiverUrl}}>
+        <div className="invite-print-row grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <PrintControls bookingId={data.id} backPreview={backPreview} enabled={layout === "sheet"}>
+          <PrintButton choosePrinter
+            label="Choose local printer & print"
             invitation={{
               sourceText: clean(data.party_theme),
               bookingId: data.id,
             }}
           />
+          </PrintControls>
           <InvitationAgentLink
             href={singleHref}
+            aria-current={layout==="single"?"page":undefined}
             invitationAction="view-single"
             invitationTheme={agentResult.snapshot.sourceText}
             bookingId={data.id}
@@ -222,6 +262,7 @@ export default async function FacilityInvitationsPage({
           </InvitationAgentLink>
           <InvitationAgentLink
             href={sheetHref}
+            aria-current={layout==="sheet"?"page":undefined}
             invitationAction="view-sheet"
             invitationTheme={agentResult.snapshot.sourceText}
             bookingId={data.id}
@@ -231,6 +272,11 @@ export default async function FacilityInvitationsPage({
           >
             4-up sheet
           </InvitationAgentLink>
+        </div>
+        <details className="mt-2">
+          <summary className="cursor-pointer py-3 text-sm font-bold text-sky-800">{emailHref ? "Download, email & guest list" : "Download & guest list"}</summary>
+          <div className="flex flex-wrap items-center gap-2">
+          <InvitationDownloadButton bookingId={data.id} className="rounded-full bg-sky-700 px-4 py-2 text-sm font-bold text-white" label="Download invitations" />
           {emailHref ? (
             <InvitationAgentLink
               href={emailHref}
@@ -242,24 +288,16 @@ export default async function FacilityInvitationsPage({
               Email link
             </InvitationAgentLink>
           ) : null}
-          <Link
+</div></details></QualityGate>
+<div className="mt-3 flex flex-wrap gap-2">          <Link
             href={`/admin/facility/${encodeURIComponent(data.id)}/guest-list`}
             className="rounded-full bg-emerald-600 px-4 py-2 text-sm font-black text-white hover:bg-emerald-700"
           >
             Guest list
           </Link>
-          <Link
-            href={`/admin/facility#booking-${encodeURIComponent(data.id)}`}
-            className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-black text-slate-700 hover:bg-slate-50"
-          >
-            Back to facility
-          </Link>
-        </div>
-      </AdminHeader>
-      <AdminNav token="" role={auth.role} active="facility" />
-
-      {editor}
-
+          <DashboardAccess booking={data.id}/>
+          </div>
+      </section>
       <style>{`
         @media print {
           @page {
@@ -269,8 +307,8 @@ export default async function FacilityInvitationsPage({
         }
       `}</style>
 
-      <section className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-white p-5 print:hidden">
-        <div className="grid gap-3 text-sm font-semibold text-slate-700 sm:grid-cols-2 lg:grid-cols-6">
+      <details className="mx-auto max-w-3xl print:hidden"><summary className="cursor-pointer py-3 text-sm font-bold text-slate-700">Delivery and party information</summary>
+        <div className="grid gap-3 text-sm font-semibold text-slate-700 sm:grid-cols-3">
           <p>
             <span className="block text-xs font-black uppercase text-slate-500">
               Customer
@@ -293,7 +331,7 @@ export default async function FacilityInvitationsPage({
             <span className="block text-xs font-black uppercase text-slate-500">
               Design
             </span>
-            {storedSnapshot.confirmedTheme ? ['Spotlight', 'Portrait', 'Banner'][storedSnapshot.optionIndex % 3] : invitationTemplateLabel(templateId)}
+            {storedSnapshot.studio ? "Custom design" : storedSnapshot.confirmedTheme ? ['Spotlight', 'Portrait', 'Banner'][storedSnapshot.optionIndex % 3] : invitationTemplateLabel(templateId)}
           </p>
           <p>
             <span className="block text-xs font-black uppercase text-slate-500">
@@ -321,34 +359,28 @@ export default async function FacilityInvitationsPage({
             Customer asked to pick these up at the office when they pay the deposit.
           </p>
         ) : null}
-      </section>
+      </details>
 
       <section className={layout === "single" ? "mx-auto mt-6 max-w-xl print:mt-0" : "mt-6 print:mt-0"}>
         {layout === "single" ? (
           <PartyInvitationCard
-            snapshot={agentResult.snapshot}
-            childName={clean(data.child_name) || "Birthday Star"}
-            childAge={clean(data.child_age)}
-            customerPhone={clean(data.phone)}
-            dateLabel={clean(data.readable_date)}
-            timeLabel={clean(data.readable_time)}
+            snapshot={storedSnapshot}
+            {...display}
             waiverUrl={waiverUrl}
             qrUrl={qrUrl}
           />
         ) : (
-          <InvitationSheet
-            snapshot={agentResult.snapshot}
-            childName={clean(data.child_name) || "Birthday Star"}
-            childAge={clean(data.child_age)}
-            customerPhone={clean(data.phone)}
-            dateLabel={clean(data.readable_date)}
-            timeLabel={clean(data.readable_time)}
+          <RunSheet album={backPreview.album} guestUrl={backPreview.guestUrl}
+            snapshot={storedSnapshot}
+            {...display}
             waiverUrl={waiverUrl}
             qrUrl={qrUrl}
             invitationQuantity={invitationQuantity}
           />
         )}
       </section>
+      {menu}
     </AdminShell>
+    </PrintRun>
   );
 }

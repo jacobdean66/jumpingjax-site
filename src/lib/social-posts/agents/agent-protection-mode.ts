@@ -68,7 +68,7 @@ export function getAgentProtectionMode(
   const vercelEnv = env.VERCEL_ENV?.trim();
   const vercelDeploymentLike = isVercelDeploymentLike(env);
 
-  if (vercelDeploymentLike) {
+  if (vercelDeploymentLike || env.JJX_SELF_HOSTED_ENV !== undefined || env.JUMPINGJAX_STAGING_SITE_URL !== undefined) {
     if (isDurableAgentStoreConfigured(env)) {
       return {
         kind: "durable-supabase",

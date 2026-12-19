@@ -1,3 +1,9 @@
+import { studio } from "@/lib/social-posts/party-cast";
+import { readStyle, gameDayProvider, isGameDay } from "@/lib/social-posts/scene-ideas";
+import { sceneCorrection } from "@/lib/social-posts/scene-correction";
+import { isRoomPhoto } from "@/lib/social-posts/play-scene";
+import { gameDayImage, venueImage, venuePlate, partyFrame } from "@/lib/social-posts/venue-render";
+import { fetchPeopleLayer, storeVenueAsset } from "@/lib/social-posts/social-media-storage";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminAccess } from "@/lib/admin/session";
@@ -71,6 +77,15 @@ export async function GET(req: NextRequest, context: RouteContext) {
       );
     }
 
+    const room = isRoomPhoto(post.source_image_url) || isRoomPhoto(post.original_image_url);
+    const retry = room && post.status === "draft" && post.image_generation_status === "failed" &&
+      post.image_generation_provider === "replicate" && post.prompt === post.image_generation_prompt &&
+      post.image_prediction_id && req.nextUrl.searchParams.get("predictionId") === post.image_prediction_id &&
+      req.nextUrl.searchParams.get("recover") === "1";
+    if (!retry && (room || post.image_generation_provider === "catalog-still") && ["succeeded", "failed", "canceled"].includes(post.image_generation_status ?? "")) {
+      return NextResponse.json({ ok: true, status: post.image_generation_status, post,
+        error: post.error_message, generatedImageUrl: post.generated_image_url });
+    }
     if (!post.image_prediction_id) {
       const generatedImageUrl = post.generated_image_url;
       const status = post.image_generation_status;
@@ -96,15 +111,66 @@ export async function GET(req: NextRequest, context: RouteContext) {
       });
     }
 
-    const statusResult = await getImageGenerationStatus(post.image_prediction_id);
-    const normalizedStatus = normalizeProviderStatus(statusResult.status);
+    const local = room && (post.image_generation_provider === studio || post.image_generation_provider === gameDayProvider)
+      ? post.image_generation_provider : null;
+    const statusResult = local ? { status: "succeeded", generatedImageUrl: null, predictionId: post.image_prediction_id,
+      error: null as string | null, provider: local, model: local } : await getImageGenerationStatus(post.image_prediction_id);
+    let normalizedStatus = normalizeProviderStatus(statusResult.status);
 
     let generatedImageUrl =
       statusResult.generatedImageUrl ?? post.generated_image_url;
     let generatedImageSourceUrl = post.generated_image_source_url;
     let storagePath: string | null = null;
 
-    if (
+      const asset = await findSocialPostAssetByPrediction({
+        socialPostId: id,
+        predictionId: post.image_prediction_id,
+        assetType: "image",
+      });
+      if (!asset) {
+        throw new Error("Generated image asset not found.");
+      }
+    if (room || asset.metadata?.locked_room) {
+      generatedImageUrl = null;
+      generatedImageSourceUrl = null;
+      if (normalizedStatus === "succeeded") {
+        let failure = "The original photo or the generated group is unavailable. The room is unchanged.";
+        try {
+          if (!room || !asset.metadata?.locked_room || asset.metadata.locked_room !== post.source_image_url) {
+            throw new Error("Missing locked photo");
+          }
+          const key = crypto.randomUUID();
+          const style = readStyle(sceneCorrection(post.image_generation_prompt));
+          let image: Buffer;
+          if (local === studio && style.cartoon) {
+            failure = "The cartoon could not be drawn. Retry for free.";
+            image = await partyFrame(await venuePlate(1080),1080,style.notes).png().toBuffer();
+          } else {
+            let layers;
+            if (local === gameDayProvider && !style.cartoon && isGameDay(style.notes)) {
+              failure = "Game Day could not be assembled. Your free preview is still available.";
+              layers = await gameDayImage();
+            } else {
+              if (!statusResult.generatedImageUrl) throw new Error("Missing foreground");
+              failure = "The generated group could not be downloaded. Try the free recovery while it is available.";
+              const foreground = await fetchPeopleLayer(statusResult.generatedImageUrl);
+              failure = "The people could not be separated from their background. Try the free Game Day preset.";
+              layers = await venueImage(foreground, style.cartoon);
+            }
+            failure = "The group could not be saved to storage. Retry saving for free.";
+            await storeVenueAsset(id, key, "cast", layers.cast);
+            image = layers.image;
+          }
+          failure = "The finished picture could not be saved to storage. Retry saving for free.";
+          const saved = await storeVenueAsset(id, key, "locked", image);
+          generatedImageUrl = saved.permanentUrl;
+          storagePath = saved.storagePath;
+        } catch {
+          normalizedStatus = "failed";
+          statusResult.error = failure;
+        }
+      }
+    } else if (
       normalizedStatus === "succeeded" &&
       generatedImageUrl &&
       !isSupabaseSocialMediaPublicUrl(generatedImageUrl)
@@ -126,14 +192,6 @@ export async function GET(req: NextRequest, context: RouteContext) {
       generatedImageSourceUrl !== post.generated_image_source_url ||
       statusResult.error
     ) {
-      const asset = await findSocialPostAssetByPrediction({
-        socialPostId: id,
-        predictionId: post.image_prediction_id,
-        assetType: "image",
-      });
-      if (!asset) {
-        throw new Error("Generated image asset not found.");
-      }
       await updateSocialPostAsset({
         socialPostId: id,
         assetId: asset.id,
@@ -147,6 +205,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
         notes: statusResult.error ?? undefined,
       });
       updatedPost = await updateSocialPostImageGenerationStatus(id, {
+        expectedPrediction: post.image_prediction_id,
         status: normalizedStatus,
         generatedImageUrl,
         generatedImageSourceUrl,

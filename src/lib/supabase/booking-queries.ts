@@ -1,5 +1,7 @@
 export type RentalUnavailableResult = {
   ymds: string[];
+  capacity?: number;
+  remainingByDate?: Record<string,number>;
   error: "read_failed" | "not_configured" | null;
 };
 
@@ -25,7 +27,7 @@ export async function queryRentalUnavailableYmds(
       throw new Error(data.error || 'Failed to fetch unavailable dates');
     }
 
-    return { ymds: data.ymds || [], error: null };
+    return { ymds: data.ymds || [], capacity:data.capacity,remainingByDate:data.remainingByDate,error: null };
   } catch (e) {
     console.error("[bookings] load unavailable", e);
     return { ymds: [], error: "read_failed" };

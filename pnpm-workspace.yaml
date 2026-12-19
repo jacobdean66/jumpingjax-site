@@ -1,4 +1,5 @@
 allowBuilds:
+  '@ffmpeg-installer/linux-x64@4.1.0': true
   '@depot/cli': false
   esbuild: true
   msw: false

@@ -181,15 +181,18 @@ export function WaiverDeskClient({
       }
     });
     void refresh().catch(e => setError(e.message));
-    const interval = window.setInterval(() => {
-      if (!lock.current)
+    const refreshVisible = () => {
+      if (!document.hidden && !lock.current)
         void refresh().catch(() =>
           setError(
             "Live refresh failed. Use Refresh before completing checkout.",
           ),
         );
-    }, 20000);
+    };
+    document.addEventListener("visibilitychange", refreshVisible);
+    const interval = window.setInterval(refreshVisible, 20000);
     return () => {
+      document.removeEventListener("visibilitychange", refreshVisible);
       window.clearInterval(interval);
       groupController.current?.abort();
     };

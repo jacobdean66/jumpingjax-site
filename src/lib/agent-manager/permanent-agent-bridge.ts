@@ -1,3 +1,4 @@
+import { productionRuntime } from "@/lib/deployment-runtime";
 import "server-only";
 import { getPermanentAgentConnection, permanentAgentOwnerScope } from "./permanent-agent-connection";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
@@ -22,7 +23,7 @@ export async function permanentAgentRoute(area: keyof typeof routes, request?: R
 
   let body: string | undefined;
   if (request) {
-    const browserRequest = process.env.VERCEL_ENV === "production"
+    const browserRequest = productionRuntime()
       ? new Request(new URL(`/api/admin/agents/${area}`, "https://jumpingjaxllc.com"), {
           method: request.method, headers: request.headers,
         })

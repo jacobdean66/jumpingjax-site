@@ -1,3 +1,6 @@
+import { foamCalendarDateTimes } from "@/lib/rentals/foam-schedule";
+import { rentalCardInstructions } from "@/lib/payments/rental-approval";
+import { loadBookingInvoice } from "@/lib/invoices/store";
 import { after } from "next/server";
 
 import {
@@ -32,6 +35,7 @@ const RENTAL_BOOKING_SELECT =
   "id, google_calendar_generation, customer_name, customer_email, customer_phone, rental_item, rental_name, event_date, duration, foam_duration, span_days, event_address, delivery_time, event_start_time, requested_delivery_window, distance_miles, delivery_fee, mileage_fee, setup_surface, setup_access, setup_notes, payment_method, subtotal, total, google_calendar_event_id, google_calendar_secondary_event_id, google_foam_calendar_event_id";
 
 type RentalBookingRow = {
+  booking_rental_items?: unknown;
   google_calendar_generation: number;
   id: number | string;
   customer_name: string | null;
@@ -215,24 +219,38 @@ function actionResult(
   return ownerResultPage(input);
 }
 
-async function loadRentalItems(
-  supabase: ReturnType<typeof createServiceRoleClient>,
-  id: string,
-  booking: RentalBookingRow,
-) {
-  const { data: rentalItemRows } = await supabase
-    .from("booking_rental_items")
-    .select("rental_item, rental_name")
-    .eq("booking_id", id);
+// PostgREST resolves the nested rows as part of the status update.
+const DECISION_SELECT = RENTAL_BOOKING_SELECT +
+  ",booking_rental_items(rental_item,rental_name,quantity,unit_price)";
 
-  return rentalItemRows && rentalItemRows.length > 0
-    ? rentalItemRows
-    : [
-        {
-          rental_item: booking.rental_item,
-          rental_name: booking.rental_name ?? booking.rental_item,
-        },
-      ];
+type DecisionLine = {
+  rental_item: string;
+  rental_name?: string;
+  quantity?: number;
+  unit_price?: number | null;
+};
+
+function rentalDecisionLines(booking: RentalBookingRow): DecisionLine[] | null {
+  const lines = booking.booking_rental_items;
+  if (!Array.isArray(lines) || typeof booking.rental_item !== "string" ||
+      !booking.rental_item.trim()) return null;
+  const seen = new Set<string>();
+  const items: DecisionLine[] = [];
+  for (const row of lines) {
+    if (!row || typeof row.rental_item !== "string" || !row.rental_item.trim() ||
+        seen.has(row.rental_item) || !Number.isSafeInteger(row.quantity) || row.quantity <= 0 ||
+        (row.rental_name !== null && typeof row.rental_name !== "string") ||
+        (row.unit_price !== null && (!Number.isFinite(row.unit_price) || row.unit_price < 0)))
+      return null;
+    seen.add(row.rental_item);
+    items.push({ rental_item: row.rental_item, rental_name: row.rental_name ?? row.rental_item,
+                 quantity: row.quantity, unit_price: row.unit_price });
+  }
+  // Legacy orders can store the primary item only on the booking header.
+  if (!seen.has(booking.rental_item)) {
+    items.unshift({ rental_item: booking.rental_item, rental_name: booking.rental_name ?? booking.rental_item });
+  }
+  return items;
 }
 
 async function createMissingRentalCalendarEvent(input: {
@@ -383,14 +401,9 @@ async function createMissingFoamCalendarEvent(input: {
     return "already_exists";
   }
 
-  const { start, end } = rentalCalendarDateTimes(
-    input.eventDate,
-    input.booking.delivery_time,
-    input.spanDays,
-    input.booking.event_start_time,
-  );
-  const foamDurationLabel =
-    input.foamDurationLabel ?? input.durationLabel;
+  const foamDurationLabel = input.foamDurationLabel ?? input.durationLabel;
+  const { start, end } = foamCalendarDateTimes(input.eventDate, input.booking.event_start_time, foamDurationLabel)
+    ?? rentalCalendarDateTimes(input.eventDate, input.booking.delivery_time, input.spanDays, input.booking.event_start_time);
   const description = buildRentalCalendarDescription({
     items: foamItems,
     durationLabel: foamDurationLabel,
@@ -510,7 +523,7 @@ async function handleRentalConfirm(
     .from("bookings")
     .update({ status })
     .eq("id", id)
-    .select(RENTAL_BOOKING_SELECT);
+    .select(action === "confirm" ? DECISION_SELECT : RENTAL_BOOKING_SELECT);
 
   updateQuery =
     action === "cancel"
@@ -542,7 +555,7 @@ async function handleRentalConfirm(
   if (!booking && action === "confirm" && allowRepair) {
     const { data: existingBooking, error: existingError } = await supabase
       .from("bookings")
-      .select(RENTAL_BOOKING_SELECT)
+      .select(DECISION_SELECT)
       .eq("id", id)
       .eq("status", "approved")
       .maybeSingle<RentalBookingRow>();
@@ -602,6 +615,15 @@ async function handleRentalConfirm(
       tone: "warning",
       bookingId: id,
       status: action === "cancel" ? 409 : undefined,
+    });
+  }
+
+  const calendarItems = action === "confirm" ? rentalDecisionLines(booking) : [];
+  if (!calendarItems) {
+    return actionResult(req, {
+      title: "Check rental items",
+      message: "Check the recorded decision and rental items in the admin dashboard. No customer email or calendar update was attempted.",
+      tone: "warning", status: 503, bookingId: booking.id,
     });
   }
 
@@ -669,7 +691,6 @@ async function handleRentalConfirm(
         ? booking.subtotal
         : null;
 
-  const calendarItems = await loadRentalItems(supabase, id, booking);
   const foamDurationLabel = foamDurationLabelForBooking(
     calendarItems,
     durationLabel,
@@ -830,6 +851,7 @@ async function handleRentalConfirm(
         action === "confirm" ? "Selected rentals:" : null,
         action === "confirm" ? rentalListText : null,
         action === "confirm" ? estimatedTotalLine : null,
+        action === "confirm" ? await rentalCardInstructions(action,booking.payment_method,String(booking.id),bookingTotal,loadBookingInvoice) : null,
         `Event date: ${eventDate}`,
         booking.event_start_time?.trim()
           ? `Official party start time: ${booking.event_start_time.trim()}`

@@ -1,0 +1,57 @@
+import { previewUrl } from "@/lib/viral/preview";
+import { prepareStudio } from "@/lib/viral/studio";
+import { verifyAdminOwnerAccess } from "@/lib/admin/session";
+import { handle } from "@/lib/viral/store";
+export const maxDuration = 60;
+export async function POST(req: Request) {
+  const reply = (data: unknown, status = 200) =>
+    Response.json(data, {
+      status,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  const auth = await verifyAdminOwnerAccess();
+  if (!auth.ok || auth.identity.readOnly)
+    return reply({ error: "Owner session required." }, 403);
+  if (
+    !req.headers.get("content-type")?.startsWith("application/json") ||
+    ![
+      "https://" + req.headers.get("host"),
+      ...(process.env.NODE_ENV === "development"
+        ? ["http://" + req.headers.get("host")]
+        : []),
+    ].includes(req.headers.get("origin") || "")
+  )
+    return reply({ error: "Send JSON from this site." }, 403);
+  try {
+    const raw = await req.text();
+    if (raw.length > 32000) return reply({ error: "Shorten the input." }, 413);
+    const body = JSON.parse(raw);
+    if (body.action === "studio") {
+      await prepareStudio(body.id, body.url);
+      body.action = "load";
+    }
+    const result = await handle(body);
+    if (result.history)
+      await Promise.all(
+        result.history.map(async (e) => {
+          if (e.preview) e.preview = await previewUrl(e.id, e.preview);
+        }),
+      );
+    return reply(result);
+  } catch (e) {
+    const msg =
+      e instanceof Error ? e.message : (e as { message?: string })?.message;
+    return reply(
+      {
+        error:
+          msg &&
+          /^(Daily research limit|Entry |Provide a business|Search running|Review failed|Open the saved|Install the business)/.test(
+            msg,
+          )
+            ? msg
+            : "Unable to complete this request. Refresh and retry.",
+      },
+      400,
+    );
+  }
+}

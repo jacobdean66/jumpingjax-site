@@ -63,14 +63,14 @@ test("Coolify staging uses only its explicitly trusted HTTPS origin", () => {
     "https://jjx-staging.185.183.52.5.sslip.io/other",
   ]) {
     process.env.JUMPINGJAX_STAGING_SITE_URL = invalid;
-    assert.equal(resolveEmailSiteUrl(), CANONICAL_PRODUCTION_SITE_URL);
+    assert.throws(() => resolveEmailSiteUrl(), /Unrecognized staging origin/);
   }
   process.env.JUMPINGJAX_STAGING_SITE_URL = "https://jjx-staging.185.183.52.5.sslip.io";
   process.env.VERCEL_ENV = "production";
-  assert.equal(resolveEmailSiteUrl(), CANONICAL_PRODUCTION_SITE_URL);
+  assert.throws(() => resolveEmailSiteUrl(), /Conflicting deployment identity/);
   process.env.VERCEL_ENV = "preview";
   process.env.VERCEL_URL = "jumpingjax-preview.vercel.app";
-  assert.equal(resolveEmailSiteUrl(), "https://jumpingjax-preview.vercel.app");
+  assert.throws(() => resolveEmailSiteUrl(), /Conflicting deployment identity/);
 });
 
 test("Coolify PR preview links stay on its bounded protected PR origin", () => {
@@ -90,7 +90,7 @@ test("Coolify PR preview links stay on its bounded protected PR origin", () => {
     "https://252.jjx-staging.185.183.52.5.sslip.io.evil.example",
   ]) {
     process.env.JUMPINGJAX_STAGING_SITE_URL = invalid;
-    assert.equal(resolveEmailSiteUrl(), CANONICAL_PRODUCTION_SITE_URL);
+    assert.throws(() => resolveEmailSiteUrl(), /Unrecognized staging origin/);
   }
 });
 

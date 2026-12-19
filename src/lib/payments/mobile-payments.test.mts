@@ -31,3 +31,13 @@ test("a booking requires both a supported kind and an exact ID", () => {
   assert.throws(() => parseMobilePayment({ ...receipt, bookingKind: "customer", bookingId: "123" }, now), /booking/);
   assert.equal(parseMobilePayment({ ...receipt, bookingKind: "rental", bookingId: "123" }, now).bookingId, "123");
 });
+
+test("only $50 before fees defaults to deposit and a staff choice wins", () => {
+  for (const amount of ["49.99","50","50.00","50.01","51.50"]) {
+    assert.equal(parseMobilePayment({...receipt, amount, purpose:undefined}, now).purpose,
+      Number(amount) === 50 ? "deposit" : "payment");
+  }
+  for (const purpose of ["balance","payment","deposit"]) {
+    assert.equal(parseMobilePayment({...receipt,purpose},now).purpose,purpose);
+  }
+});

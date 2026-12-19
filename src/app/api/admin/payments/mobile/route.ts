@@ -10,14 +10,18 @@ export async function POST(req: Request) {
   if (!auth.ok) return NextResponse.json({ ok: false, message: "Staff sign-in required." }, { status: 401 });
   const limited = rateLimit(req, { scope: "admin-mobile-payment", limit: 80, windowMs: 3600000 });
   if (limited) return limited;
-  let payment;
-  try { payment = parseMobilePayment(await req.json()); }
+  let payment, automatic;
+  try {
+    const body = await req.json();
+    payment = parseMobilePayment(body);
+    automatic = body.purpose == null || body.purpose === "";
+  }
   catch (error) { return NextResponse.json({ ok: false, message: error instanceof Error ? error.message : "Invalid payment details." }, { status: 400 }); }
   const db = createServiceRoleClient();
   const { data, error } = await db.rpc("record_mobile_payment", { p_payment: {
     request_id: payment.requestId, processor_reference: payment.reference, payer_name: payment.payerName,
     paid_at: payment.paidAt, amount_cents: payment.amountCents, processing_fee_cents: payment.feeCents,
-    booking_kind: payment.bookingKind, booking_id: payment.bookingId, payment_purpose: payment.purpose,
+    booking_kind: payment.bookingKind, booking_id: payment.bookingId, payment_purpose: payment.purpose, automatic,
     recorded_by: auth.identity.name,
   } });
   if (error) return NextResponse.json({ ok: false, message: "Payment could not be confirmed. Check Mobile Payments before retrying." }, { status: 503 });

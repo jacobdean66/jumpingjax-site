@@ -95,7 +95,7 @@ export function BookingSummary({
               key={item.rental_item}
               className="flex justify-between gap-3 border-b border-white/10 pb-3"
             >
-              <dt className="text-slate-400">{item.rental_name}</dt>
+              <dt className="text-slate-400">{item.quantity && item.quantity > 1 ? item.quantity + " × " : ""}{item.rental_name}</dt>
               <dd className="max-w-[50%] text-right font-semibold tabular-nums text-white">
                 {lineEstimate != null ? `$${lineEstimate}` : "—"}
               </dd>

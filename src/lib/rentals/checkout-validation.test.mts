@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { rentalStepErrors } from "./checkout-validation.ts";
-import { prepareRentalBooking } from "../rental-agreements/prepare-booking.ts";
+import { prepareRentalBooking } from "../rental-agreements/offline-quote.mts";
 
 const customer = { customerName: "Rental Test", customerEmail: "test@example.invalid", customerPhone: "8645550100", eventAddress: "123 Test St, Greenwood, SC 29649", distanceMiles: "0", setupSurface: "Grass", setupAccess: "Vehicle can drive to setup area", setupNotes: "No additional notes", paymentMethod: "Cash" };
 test("each step checks its own answers", () => {

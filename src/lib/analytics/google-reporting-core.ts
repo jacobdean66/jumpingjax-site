@@ -77,7 +77,7 @@ function providerError(status: number, body: unknown): ReportingError {
 }
 
 export async function fetchGoogleAdsReport(input: {
-  config: GoogleReportingConfig; refreshToken: string; preset?: string; now?: Date; fetcher?: typeof fetch;
+  config: GoogleReportingConfig; refreshToken: string; preset?: string; now?: Date; fetcher?: typeof fetch; beforeFetch?: () => Promise<void>;
   campaignId?: string; trafficOnly?: boolean;
 }): Promise<GoogleAdsReport> {
   const now = input.now || new Date();
@@ -95,6 +95,7 @@ export async function fetchGoogleAdsReport(input: {
   if (!input.config.oauthReady || !input.refreshToken) return base;
   if (input.config.loginCustomerId && !/^\d{10}$/.test(input.config.loginCustomerId)) return { ...base, status: "unavailable", message: "The reporting account configuration needs attention." };
   const request = input.fetcher || fetch;
+  await input.beforeFetch?.();
   try {
     const tokenResponse = await request("https://oauth2.googleapis.com/token", {
       method: "POST", cache: "no-store", signal: AbortSignal.timeout(10_000),

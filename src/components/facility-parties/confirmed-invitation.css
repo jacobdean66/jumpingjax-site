@@ -52,3 +52,77 @@
 @media print {
   .confirmed-invitation-card { background:#fff; border-top:0; box-shadow:none; border-radius:0; break-inside:avoid; }
 }
+
+/* Place decorations behind the content without changing the four-up grid. */
+.confirmed-invitation-frame[data-inspiration] .confirmed-invitation-card {
+  position:relative;
+  isolation:isolate;
+  border-color:var(--party-primary);
+  border-top-width:0;
+  overflow-wrap:anywhere;
+}
+.confirmed-invitation-frame[data-inspiration] .confirmed-invitation-card::before {
+  content:"";
+  position:absolute;
+  inset:0 0 auto;
+  height:1cqw;
+  background:linear-gradient(112deg, var(--party-primary) 68%, var(--party-secondary) 68%);
+  print-color-adjust:exact;
+}
+.confirmed-invitation-frame[data-inspiration] :is(.confirmed-invitation-eyebrow, .confirmed-invitation-age, .confirmed-invitation-details strong) {
+  color:var(--party-ink);
+}
+.confirmed-invitation-frame[data-inspiration] .confirmed-invitation-footer {
+  border-color:var(--party-primary);
+}
+.confirmed-invitation-frame[data-inspiration] .confirmed-invitation-artwork {
+  min-height:0;
+  outline:2px solid var(--party-secondary);
+}
+.confirmed-invitation-frame[data-inspiration] .confirmed-invitation-artwork img {
+  min-height:0;
+  border-radius:inherit;
+}
+@media screen {
+  .confirmed-invitation-frame[data-inspiration] .confirmed-invitation-card:not(.confirmed-invitation-sheet) {
+    background:linear-gradient(145deg, var(--party-paper), white 60%, var(--party-wash));
+  }
+  .confirmed-invitation-frame[data-inspiration]:not([data-inspiration="minimal"]) .confirmed-invitation-card:not(.confirmed-invitation-sheet)::after {
+    content:"";
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    z-index:-1;
+    opacity:.12;
+    background:linear-gradient(135deg, var(--party-primary), var(--party-secondary));
+    mask:var(--party-pattern) 0 0 / var(--party-pattern-size, 90px 90px) repeat;
+  }
+  [data-inspiration="stars"] {
+    --party-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'%3E%3Cpath d='M20 5Q21 20 33 21Q21 22 20 37Q19 22 7 21Q19 20 20 5M67 52l3 7 7 1-5 5 1 7-6-3-7 3 2-7-6-5 8-1z'/%3E%3Ccircle cx='68' cy='18' r='2'/%3E%3C/svg%3E");
+  }
+  [data-inspiration="confetti"] {
+    --party-pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 90 90'%3E%3Cpath fill='none' stroke='black' stroke-width='4' d='M12 14l5 10M57 35l10-6M37 68q6-10 10-1t10-1'/%3E%3Ccircle cx='79' cy='77' r='3'/%3E%3Ccircle cx='29' cy='45' r='2'/%3E%3C/svg%3E");
+  }
+  [data-inspiration="burst"] {
+    --party-pattern:repeating-conic-gradient(from 6deg at 75% 30%, black 0deg 5deg, transparent 6deg 18deg);
+    --party-pattern-size:100% 100%;
+  }
+}
+
+.confirmed-invitation-artwork { overflow:hidden; min-height:0; }
+.confirmed-invitation-heading, .confirmed-invitation-qr { overflow-wrap:anywhere; }
+.invitation-edit-text {
+  max-width:100%;
+  text-align:inherit;
+  text-transform:inherit;
+  letter-spacing:inherit;
+  cursor:text;
+  border-bottom:1px dashed #0284c7;
+}
+.invitation-edit-text:hover, .invitation-edit-text:focus-visible { background:#bae6fd; color:#082f49; }
+@container (max-width:340px) {
+  .confirmed-invitation-card:not(.confirmed-invitation-sheet) { padding:12px; }
+  .confirmed-invitation-card:not(.confirmed-invitation-sheet) .confirmed-invitation-footer { flex-wrap:wrap; }
+  .confirmed-invitation-card:not(.confirmed-invitation-sheet) .confirmed-invitation-details { flex:1 1 144px; }
+}
+.confirmed-invitation-frame:not([data-sheet-mode]) { height:auto; }

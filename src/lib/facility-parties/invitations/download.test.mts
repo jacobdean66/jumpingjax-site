@@ -1,6 +1,8 @@
+import { GET as direct } from "../../../app/api/facility/invitations/[id]/approved/route.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
+import qr from "qrcode-generator";
+import sharp from "sharp";
 import JSZip from "jszip";
 import { readInvitationDownload } from "./download.ts";
 import { GET } from "../../../app/api/facility/invitations/[id]/editable/route.ts";
@@ -29,9 +31,15 @@ test("saved approved PDF downloads survive the editable route and client file va
   };
   const pdf = "%PDF-1.4\n% isolated saved invitation fixture\n%%EOF";
   let available = true;
+  let blocked = true;
   context.mock.method(globalThis, "fetch", async (source: string | URL | Request) => {
     const url = new URL(source instanceof Request ? source.url : source.toString());
     assert.equal(url.hostname, "approved-download-test.supabase.co");
+    if (url.pathname === "/rest/v1/invitation_design_library") {
+      assert.equal(url.searchParams.get("booking_id"), `eq.${bookingId}`);
+      assert.match(url.searchParams.get("inspection->>revision") ?? "", /^eq\.[a-f0-9]{64}$/);
+      return Response.json([{ inspection: { errors: blocked ? ["QR failed"] : [] } }]);
+    }
     if (url.pathname === "/rest/v1/facility_bookings") {
       assert.equal(url.searchParams.get("id"), `eq.${bookingId}`);
       return Response.json({ id: bookingId, status: "approved", child_name: approvedPrint.childName, child_age: approvedPrint.childAge, phone: "", readable_date: approvedPrint.dateLabel, readable_time: approvedPrint.timeLabel, party_theme: approvedPrint.themeText, invitation: { approvedPrint }, invitation_quantity: 4 });
@@ -40,6 +48,12 @@ test("saved approved PDF downloads survive the editable route and client file va
     return available ? new Response(pdf, { headers: { "content-type": "application/pdf" } }) : Response.json({ error: "Unavailable" }, { status: 503 });
   });
   const request = () => GET(new Request("https://site.example/api/download"), { params: Promise.resolve({ id: bookingId }) });
+  assert.equal((await request()).status, 409);
+  for(const format of ["png","pdf"]){
+    const res=await direct(new Request("https://site.example/approved?format="+format),{params:Promise.resolve({id:bookingId})});
+    assert.equal(res.status,409);
+  }
+  blocked = false;
   const { file, fileName } = await readInvitationDownload(await request());
   assert.equal(fileName, "party-invitations-four-per-sheet.pdf");
   assert.equal(await file.text(), pdf);
@@ -59,7 +73,9 @@ test("the real download route returns a complete QR file or a retryable error wi
   process.env.SUPABASE_SERVICE_ROLE_KEY = "test-only-key";
   context.after(() => { for (const name of names) { if (previous[name] === undefined) delete process.env[name]; else process.env[name] = previous[name]; } });
   const bookingId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  const image = await readFile(new URL("../../../../public/logo.png", import.meta.url));
+  const q = qr(0,"M");
+  q.addData(buildFacilityWaiverInvitationUrl({siteUrl:resolveEmailSiteUrl(),bookingId,partyDate:"October 10, 2026"})); q.make();
+  const image = new Uint8Array(await sharp(Buffer.from(q.createDataURL(6,24).split(",")[1],"base64")).png().toBuffer());
   let qrAvailable = false;
   let status: string | null = "pending";
   context.mock.method(globalThis, "fetch", async (source: string | URL | Request) => {

@@ -148,7 +148,6 @@ export function SelfCheckInClient({
         source: "facility-party",
         booking: selectedParty.id,
         date: businessDayYmd,
-        arrival: "1",
         lang: language ?? "en",
       }).toString()}`
     : `/waiver?lang=${encodeURIComponent(language ?? "en")}`;
@@ -333,7 +332,7 @@ export function SelfCheckInClient({
         ) : null}
 
         {screen === "complete" ? (
-          <div className="py-10 text-center" role="status"><div className="mx-auto flex size-20 items-center justify-center rounded-full bg-emerald-100 text-4xl" aria-hidden="true">✓</div><h1 className="mt-5 text-4xl font-black tracking-tight text-emerald-950">{t.complete}</h1>{selectedParty ? <p className="mt-4 rounded-2xl bg-orange-50 p-4 font-black text-orange-950">🎉 {selectedParty.label}</p> : null}<p className="mt-4 text-lg font-semibold leading-8 text-slate-700">{t.completeSub}</p><button type="button" onClick={startAnother} className="mt-8 min-h-14 w-full rounded-full bg-slate-950 px-6 text-lg font-black text-white">{t.another}</button></div>
+          <div className="py-10 text-center" role="status"><div className="mx-auto flex size-20 items-center justify-center rounded-full bg-emerald-100 text-4xl" aria-hidden="true">✓</div><h1 className="mt-5 text-4xl font-black tracking-tight text-emerald-950">{selectedParty ? ({en:"Pre-checked in",es:"Registro previo",fr:"Préinscription",pt:"Pré-registro"}[language ?? "en"]) : t.complete}</h1>{selectedParty ? <p className="mt-4 rounded-2xl bg-orange-50 p-4 font-black text-orange-950">🎉 {selectedParty.label}</p> : null}<p className="mt-4 text-lg font-semibold leading-8 text-slate-700">{selectedParty ? ({en:"Tell staff your name to confirm arrival.",es:"Dile tu nombre al personal para confirmar tu llegada.",fr:"Donnez votre nom au personnel pour confirmer votre arrivée.",pt:"Diga seu nome à equipe para confirmar sua chegada."}[language ?? "en"]) : t.completeSub}</p><button type="button" onClick={startAnother} className="mt-8 min-h-14 w-full rounded-full bg-slate-950 px-6 text-lg font-black text-white">{t.another}</button></div>
         ) : null}
       </section>
     </main>

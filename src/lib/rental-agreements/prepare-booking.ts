@@ -1,7 +1,8 @@
+import { validFoamStart } from "@/lib/rentals/foam-schedule";
 import { NextResponse } from "next/server";
 import { isValidEmailAddress } from "@/lib/email/address";
-import { estimateCartGrandTotal, estimateCartRentalSubtotal, estimateMileageFee, estimateRentalDeliveryFee, normalizeDistanceMiles, resolveNewFoamDurationLabel, resolveNewRentalDuration } from "@/lib/rentals/rental-pricing-text";
-import { getWebsiteRentalBySlug } from "@/lib/rentals/public-catalog";
+import { estimateRentalLineSubtotal, estimateCartGrandTotal, estimateCartRentalSubtotal, estimateMileageFee, estimateRentalDeliveryFee, normalizeDistanceMiles, resolveNewFoamDurationLabel, resolveNewRentalDuration } from "@/lib/rentals/rental-pricing-text";
+import { loadWebsiteRentals } from "@/lib/rentals/public-catalog";
 import type { CreateBookingInput } from "@/lib/supabase/booking-data";
 import { SECOND_DAY_QUOTE_NOTE } from "@/lib/rentals/second-day-quote";
 import { cartContainsStandardRental } from "@/lib/rentals/rental-pricing-text";
@@ -17,7 +18,7 @@ function isValidClockTime(value: string): boolean {
   return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
-export async function prepareRentalBooking(body: Record<string, unknown>, checkOffer = validateCustomerOffer): Promise<Response | { input: CreateBookingInput; lineItems: { rental_item?: string; rental_name?: string }[]; notes: string; electricityDistance: string; waterDistance: string }> {
+export async function prepareRentalBooking(body: Record<string, unknown>, checkOffer = validateCustomerOffer, loadCatalog = loadWebsiteRentals): Promise<Response | { input: CreateBookingInput; lineItems: { rental_item?: string; rental_name?: string }[]; notes: string; electricityDistance: string; waterDistance: string }> {
   const { rental_items } = body;
 
   const rental_item =
@@ -36,17 +37,22 @@ export async function prepareRentalBooking(body: Record<string, unknown>, checkO
     return NextResponse.json({ error: "Too many rental items" }, { status: 400 });
   }
 
+  const catalog = await loadCatalog();
   const normalizedRentalItems = (
     await Promise.all(
       requestedRentalItems.map(async (item) => {
         if (!item || typeof item !== "object") return null;
         const slug = (item as { rental_item?: unknown }).rental_item;
         if (typeof slug !== "string") return null;
-        const rental = await getWebsiteRentalBySlug(slug.trim());
+        const qty = "quantity" in item ? item.quantity : 1;
+        if (typeof qty !== "number" || !Number.isSafeInteger(qty) || qty <= 0 ||
+            qty > 2147483647 || "count" in item || "qty" in item) return null;
+        const rental = catalog.find(row => row.slug === slug.trim());
         return rental
           ? {
               rental_item: rental.slug,
-              rental_name: rental.title,
+              quantity: qty,
+              rental_name: qty > 1 ? qty + " × " + rental.title : rental.title,
               starting_price: rental.startingPrice,
               promotion_eligible: isInflatablePromotionCategory(rental.categoryId),
             }
@@ -59,6 +65,7 @@ export async function prepareRentalBooking(body: Record<string, unknown>, checkO
     ): item is {
       rental_item: string;
       rental_name: string;
+      quantity: number;
       starting_price: number;
       promotion_eligible: boolean;
     } => item !== null,
@@ -148,6 +155,10 @@ export async function prepareRentalBooking(body: Record<string, unknown>, checkO
     requestedFoamDurationLabel || requestedDurationLabel,
     durationLabel,
   );
+  if (foamDurationLabel && (!validFoamStart(eventStartTime) ||
+      foamDurationLabel !== (requestedFoamDurationLabel || requestedDurationLabel))) {
+    return NextResponse.json({error:"Choose a foam duration and an available start time."}, {status:400});
+  }
   const eventAddress =
     typeof body.event_address === "string" ? body.event_address.trim() : "";
   const distanceMiles = normalizeDistanceMiles(body.distance_miles);
@@ -237,7 +248,14 @@ export async function prepareRentalBooking(body: Record<string, unknown>, checkO
   const subtotal = Math.round((undiscountedSubtotal - promotionDiscount) * 100) / 100;
   const total = Math.round((undiscountedTotal - promotionDiscount) * 100) / 100;
   const promotion = promotionDiscount > 0 ? { code: promotionCode, discount: promotionDiscount } : undefined;
-  const finalSetupNotes = [savedSetupNotes, promotion ? `Google offer ${promotion.code}: 15% off eligible rentals. Savings $${promotionDiscount.toFixed(2)}. Delivery and other services excluded.` : ""].filter(Boolean).join("\n");
+  const bulk = normalizedRentalItems.some(i => i.quantity > 1);
+  if (bulk || normalizedRentalItems.length > 1) {
+    if (body.total !== total || body.subtotal !== subtotal ||
+        normalizedRentalItems.some((item,index) => requestedRentalItems[index].starting_price !== item.starting_price)) {
+      return NextResponse.json({error:"Prices changed. Refresh and review the full order again."},{status:409});
+    }
+  }
+  const finalSetupNotes = [bulk ? "Verify truck space, crew and setup time before approving this quantity order." : "", savedSetupNotes, promotion ? `Google offer ${promotion.code}: 15% off eligible rentals. Savings $${promotionDiscount.toFixed(2)}. Delivery and other services excluded.` : ""].filter(Boolean).join("\n");
   if (finalSetupNotes.length > 2000) {
     return NextResponse.json({ error: "Please shorten the setup notes so the discount details can be included." }, { status: 400 });
   }
@@ -245,7 +263,9 @@ export async function prepareRentalBooking(body: Record<string, unknown>, checkO
   return { input: {
     promotion,
     idempotencyKey,
-    rental_items: normalizedRentalItems,
+    rental_items: normalizedRentalItems.map(item => ({...item,
+      unit_price: estimateRentalLineSubtotal({...item,quantity:1}, durationLabel, spanDays, foamDurationLabel) ?? undefined,
+    })),
     customerName,
     email: customerEmail || "unknown@example.com",
     phone: customerPhone,

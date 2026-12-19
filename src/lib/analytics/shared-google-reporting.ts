@@ -1,5 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
+import { runScheduledOperation } from "@/lib/scheduler/operation";
 import { GOOGLE_ADS_CONNECTION_COOKIE, openGoogleAdsCookie } from "./google-reporting-auth";
 import { fetchGoogleAdsReport, googleReportingConfig, googleReportingDates, GOOGLE_REPORTING_PRESETS, type GoogleAdsReport } from "./google-reporting-core";
 import { fetchSearchConsoleReport, SEARCH_CONSOLE_COOKIE, type SearchConsoleReport } from "./search-console-core";
@@ -32,8 +33,8 @@ async function tokenFor(service: GoogleService, browser = false): Promise<string
   const old = openGoogleAdsCookie(value, process.env, service === "ads" ? "connection" : "search_console");
   return typeof old?.refreshToken === "string" ? old.refreshToken : "";
 }
-async function fetchReport<S extends GoogleService>(service: S, refreshToken: string, preset?: string): Promise<Reports[S]> {
-  const input = { config: googleReportingConfig(process.env), refreshToken, preset };
+async function fetchReport<S extends GoogleService>(service: S, refreshToken: string, preset?: string, beforeFetch?: () => Promise<void>): Promise<Reports[S]> {
+  const input = { config: googleReportingConfig(process.env), refreshToken, preset, beforeFetch };
   return (service === "ads" ? await fetchGoogleAdsReport(input) : await fetchSearchConsoleReport(input)) as Reports[S];
 }
 export async function saveSharedGoogleConnection(service: GoogleService, refreshToken: string, ownerId: string) {
@@ -52,7 +53,7 @@ export async function promoteGoogleBrowserConnections(ownerId: string) {
   }));
   return results;
 }
-export async function loadSharedGoogleReport<S extends GoogleService>(service: S, preset?: string, options: { force?: boolean; browser?: boolean } = {}): Promise<Reports[S]> {
+export async function loadSharedGoogleReport<S extends GoogleService>(service: S, preset?: string, options: { force?: boolean; browser?: boolean; beforeFetch?: () => Promise<void> } = {}): Promise<Reports[S]> {
   const now = new Date();
   const selected = googleReportingDates(preset || "today", now).preset;
   const path = `reports/${service}/${selected}.json`;
@@ -62,7 +63,7 @@ export async function loadSharedGoogleReport<S extends GoogleService>(service: S
   if (!reportMatchesDates(previous?.report || null, service, selected, now)) previous = null;
   if (!options.force && previous?.report && now.getTime() - Date.parse(previous.attemptedAt) < 5 * 60_000) return presentSavedGoogleReport(previous, previous.report);
   const token = await tokenFor(service, options.browser);
-  const fresh = await fetchReport(service, token, selected);
+  const fresh = await fetchReport(service, token, selected, options.beforeFetch);
   const saved = reconcileGoogleReport(fresh, previous, now);
   // Never cache browser-only authorizations as a shared connection or report.
   const shared = await tokenFor(service);
@@ -74,10 +75,18 @@ export async function loadSharedGoogleReport<S extends GoogleService>(service: S
     warning: "Shared report storage is unavailable. These results may not be saved for other devices." } };
   return result;
 }
-export async function refreshScheduledGoogleReports() {
+export async function refreshScheduledGoogleReports(options: { interactive?: boolean } = {}) {
   return Promise.all((["ads", "search_console"] as const).flatMap(service => GOOGLE_REPORTING_PRESETS.map(async preset => {
-    const report = await loadSharedGoogleReport(service, preset, { force: true });
-    return { service, preset, status: report.freshness?.lastAttemptStatus || report.status, saved: !report.freshness?.warning, fetchedAt: report.fetchedAt };
+    const refresh = async (beforeFetch?: () => Promise<void>) => {
+      const report = await loadSharedGoogleReport(service, preset, { force: true, beforeFetch });
+      return { service, preset, status: report.freshness?.lastAttemptStatus || report.status, saved: !report.freshness?.warning, fetchedAt: report.fetchedAt };
+    };
+    // Owner-requested refresh remains interactive. Scheduled callers share the
+    // database slot matching the existing Vercel 00/12/18 UTC schedule.
+    if (options.interactive) return refresh();
+    const outcome = await runScheduledOperation("google-reporting", `${service}/${preset}`, refresh);
+    if ((outcome.state === "completed" || outcome.state === "not_started") && outcome.result) return outcome.result;
+    return { service, preset, status: outcome.state === "preparing" ? "in_progress" : "uncertain", saved: false, fetchedAt: null };
   })));
 }
 

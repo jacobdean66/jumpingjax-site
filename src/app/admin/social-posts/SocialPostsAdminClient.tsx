@@ -33,6 +33,7 @@ type Props = {
   agentUiProtection: AgentUiProtectionStatus;
   ownerMode: boolean;
   detailMode?: boolean;
+  sceneMode?: boolean;
   showMarketingMemory?: boolean;
 };
 
@@ -130,14 +131,16 @@ function StatusBadge({ status }: { status: SocialPostStatus }) {
 
 function MediaPreviewShell({
   children,
+  vertical = false,
   className = "",
 }: {
+  vertical?: boolean;
   children: React.ReactNode;
   className?: string;
 }) {
   return (
     <div
-      className={`relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-lg bg-slate-100 ${className}`}
+      className={`relative flex ${vertical ? "mx-auto aspect-[9/16] max-h-[70dvh]" : "aspect-video"} w-full items-center justify-center overflow-hidden rounded-lg bg-slate-100 ${className}`}
     >
       {children}
     </div>
@@ -195,7 +198,7 @@ function MediaPreview({ post }: { post: SocialPost }) {
     }
 
     return (
-      <MediaPreviewShell className="bg-slate-950">
+      <MediaPreviewShell vertical={post.post_placement === "reel" || post.post_placement === "story"} className="bg-slate-950">
         <video
           key={`${preview.mediaUrl}:${reloadToken}`}
           src={preview.mediaUrl}
@@ -203,7 +206,7 @@ function MediaPreview({ post }: { post: SocialPost }) {
           controls
           playsInline
           preload="metadata"
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain"
           onError={() => {
             console.warn("[social-posts] video preview failed to load", {
               postId: post.id,
@@ -271,7 +274,7 @@ function MediaPreview({ post }: { post: SocialPost }) {
         <img
           src={preview.mediaUrl}
           alt={post.title ?? "Social post media preview"}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain"
           onError={() => {
             console.warn("[social-posts] image preview failed to load", {
               postId: post.id,
@@ -333,6 +336,7 @@ export default function SocialPostsAdminClient({
   agentUiProtection,
   ownerMode,
   detailMode = false,
+  sceneMode = false,
   showMarketingMemory = false,
 }: Props) {
   const router = useRouter();
@@ -565,9 +569,10 @@ export default function SocialPostsAdminClient({
             const isEditing = detailMode;
             const detailHref = `/admin/social-posts/${post.id}${token ? `?token=${encodeURIComponent(token)}` : ""}`;
             const compactImage =
-              post.media_url ??
+              (post.media_type === "image" ? post.media_url : null) ??
               post.approved_image_url ??
-              post.source_image_url;
+              post.source_image_url ??
+              post.generated_image_url;
 
             if (!detailMode) {
               return (
@@ -582,12 +587,14 @@ export default function SocialPostsAdminClient({
                     aria-label={`Open ${post.title ?? "untitled social post"}`}
                   >
                     <div className="relative min-h-0 flex-[1.15] overflow-hidden bg-slate-100">
-                      {compactImage ? (
+                      {post.media_type === "video" && post.media_url ? (
+                        <video src={post.media_url} poster={compactImage ?? undefined} muted playsInline preload="metadata" className="h-full w-full object-contain" />
+                      ) : compactImage ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={compactImage}
                           alt=""
-                          className="h-full w-full object-cover transition duration-200 group-hover:scale-[1.02]"
+                          className="h-full w-full object-contain transition duration-200 group-hover:scale-[1.02]"
                         />
                       ) : (
                         <div className="flex h-full items-center justify-center px-3 text-center text-[11px] font-black uppercase tracking-wide text-slate-400">
@@ -595,7 +602,7 @@ export default function SocialPostsAdminClient({
                         </div>
                       )}
                       <span className="absolute left-2 top-2 rounded-full border border-white/70 bg-white/90 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-slate-800 shadow-sm">
-                        {post.media_type}
+                        {post.media_type}{!post.media_url && " · Needs media"}
                       </span>
                     </div>
                     <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 p-2.5">
@@ -643,6 +650,20 @@ export default function SocialPostsAdminClient({
                     <StatusBadge status={post.status} />
                   </div>
 
+                  <div className="flex flex-wrap items-center gap-4 text-sm font-bold text-violet-800">
+                    <button type="button" className="min-h-11" disabled={!draft.caption.trim()} onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(draft.caption);
+                        setError(null);
+                        setMessage("Caption copied.");
+                      } catch {
+                        setError("Select the caption below and copy it manually.");
+                      }
+                    }}>Copy caption</button>
+                    {post.media_url && /^https:\/\//i.test(post.media_url) ? (
+                      <a className="flex min-h-11 items-center" href={post.media_url} target="_blank" rel="noopener noreferrer">Open full {post.media_type}</a>
+                    ) : !post.media_url ? <span>Final media still needed</span> : null}
+                  </div>
                   <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-3">
                     <div>
                       <p className="font-black text-slate-500">Scheduled for</p>
@@ -952,7 +973,7 @@ export default function SocialPostsAdminClient({
                     postId={post.id}
                     componentName="DirectorsConsole"
                   >
-                    <DirectorsConsole
+                    {!sceneMode && <DirectorsConsole
                       post={post}
                       token={token}
                       sourceImages={sourceImages}
@@ -960,7 +981,7 @@ export default function SocialPostsAdminClient({
                       onSourceImageChange={(url) => void updatePostSourceImage(post.id, url)}
                       onGenerateComplete={() => router.refresh()}
                       onMessage={setMessage}
-                    />
+                    />}
                   </SocialPostAdminErrorBoundary>
 
                   <div className="flex flex-col gap-2 sm:flex-row">

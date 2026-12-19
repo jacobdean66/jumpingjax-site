@@ -1,3 +1,5 @@
+import { DepositText } from "./DepositText";
+import { DepositEditor } from "./DepositEditor";
 import { GoogleOfferCard } from "@/components/GoogleOfferCard";
 import Link from "next/link";
 
@@ -126,7 +128,7 @@ function FacilityCard({ booking }: { booking: AdminFacilityBooking }) {
   );
   const paidCents = sumBookingPaymentCents(booking.paymentEntries);
   const balanceCents = remainingBookingBalanceCents(booking.total, paidCents);
-  const depositStatus = facilityDepositStatus(booking.paymentEntries);
+  const depositStatus = facilityDepositStatus(booking.paymentEntries, booking.depositPaidOverride);
   const paymentProjection = projectBookingPaymentStatus(booking.total, booking.paymentEntries);
   const canCollectPayment = !["cancelled", "canceled", "rejected"].includes(
     booking.status,
@@ -151,8 +153,11 @@ function FacilityCard({ booking }: { booking: AdminFacilityBooking }) {
         </div>
         <div className="flex flex-wrap gap-2 print:hidden">
           <BookingInvoiceButton kind="facility" bookingId={booking.id} />
+          <DepositText booking={booking} />
+          <DepositEditor bookingId={booking.id} override={booking.depositPaidOverride} status={depositStatus} />
           {canCollectPayment ? (
             <BookingPaymentButton
+              key={depositStatus}
               bookingId={booking.id}
               kind="facility"
               customerEmail={booking.email}
@@ -194,6 +199,13 @@ function FacilityCard({ booking }: { booking: AdminFacilityBooking }) {
               >
                 Invitations
               </InvitationAgentLink>
+              <Link
+                href={`/admin/facility/${encodeURIComponent(booking.id)}/invitations?edit=details#invitation-details`}
+                prefetch={false}
+                className="rounded-full bg-sky-800 px-4 py-2 text-xs font-black text-white hover:bg-sky-900"
+              >
+                Edit invitation details
+              </Link>
               <Link
                 href={`/api/facility/invitations/${encodeURIComponent(booking.id)}/editable`}
                 download
@@ -353,7 +365,7 @@ function FacilityCard({ booking }: { booking: AdminFacilityBooking }) {
             <Detail
               label="Deposit"
               value={
-                depositStatus === "paid" ? "Deposit paid" : depositStatus === "review" ? "Needs verification" : "No deposit recorded"
+                depositStatus === "paid" ? "Deposit paid" : depositStatus === "review" ? "Needs verification" : "Deposit not paid"
               }
             />
             <Detail label="Deposit requirement acknowledged" value={booking.depositAcknowledged ? "Yes" : "No"} />
@@ -448,8 +460,9 @@ function FacilityExpandableCard({
 }: {
   booking: AdminFacilityBooking;
 }) {
-  const depositStatus = facilityDepositStatus(booking.paymentEntries);
+  const depositStatus = facilityDepositStatus(booking.paymentEntries, booking.depositPaidOverride);
   const paymentProjection = projectBookingPaymentStatus(booking.total, booking.paymentEntries);
+  const automatic = booking.depositPaidOverride == null;
   const paidInFull = paymentProjection.status === "paid" || paymentProjection.status === "overpaid";
   return (
     <details
@@ -461,8 +474,8 @@ function FacilityExpandableCard({
         <p className="text-xs font-semibold text-slate-600">
           {new Date(booking.startTime).toLocaleDateString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", year: "numeric" })}
         </p>
-        <p className={`text-xs font-black ${booking.total === 0 || paidInFull || depositStatus === "paid" ? "text-emerald-800" : "text-amber-800"}`}>
-          {booking.total === 0 ? "Free — no deposit due" : paidInFull ? paymentStatusLabel(paymentProjection.status) : depositStatus === "paid" ? "Deposit paid" : depositStatus === "review" ? "Deposit needs verification" : "Deposit not paid"}
+        <p className={`text-xs font-black ${(automatic && (booking.total === 0 || paidInFull)) || depositStatus === "paid" ? "text-emerald-800" : "text-amber-800"}`}>
+          {automatic && booking.total === 0 ? "Free — no deposit due" : automatic && paidInFull ? paymentStatusLabel(paymentProjection.status) : depositStatus === "paid" ? "Deposit paid" : depositStatus === "review" ? "Deposit needs verification" : "Deposit not paid"}
         </p>
       </summary>
       <div className="bg-slate-100 p-3 sm:p-5">
@@ -493,7 +506,7 @@ export default async function AdminFacilityPage({ searchParams }: Props) {
       ? bookings.filter((booking) => booking.partyKind === "private")
       : bookings;
   const depositFilter = ["paid", "unrecorded", "review"].includes(resolved?.deposit ?? "") ? resolved!.deposit! : "all";
-  const displayedBookings = scopedBookings.filter(b => depositFilter === "all" || facilityDepositStatus(b.paymentEntries) === depositFilter);
+  const displayedBookings = scopedBookings.filter(b => depositFilter === "all" || facilityDepositStatus(b.paymentEntries, b.depositPaidOverride) === depositFilter);
   const baseQuery = new URLSearchParams({ ...(token ? { token } : {}), view, from, to, q: search }).toString();
   const privateCount = allFacility.bookings.filter(
     (booking) => booking.partyKind === "private",

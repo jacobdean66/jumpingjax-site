@@ -3,6 +3,7 @@ import { verifyAdminDeliveryToken } from "@/lib/admin/delivery-auth";
 
 export const dynamic = "force-dynamic";
 
+import { stagingOrigin } from "@/lib/deployment-runtime";
 async function readSitemap(url: string) {
   try {
     const response = await fetch(`${url.replace(/\/+$/, "")}/sitemap.xml`, {
@@ -25,6 +26,7 @@ export async function GET(request: NextRequest) {
   }
 
   const siteUrl =
+    stagingOrigin() ||
     process.env.NEXT_PUBLIC_SITE_URL?.trim() ||
     process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim() ||
     request.nextUrl.origin;

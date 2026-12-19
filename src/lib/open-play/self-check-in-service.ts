@@ -2,7 +2,7 @@ import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { isWaiverExpired } from "@/lib/waivers/expiration";
 import { runDeskCommand } from "./desk-service";
 import { loadBirthdayPartiesForDay } from "./birthday-parties";
-import { findAndAddFacilityPartyGuest, setFacilityPartyGuestPresent } from "@/lib/facility-parties/check-in-service";
+import { findAndAddFacilityPartyGuest } from "@/lib/facility-parties/check-in-service";
 import { ageInCompletedYearsOnDate } from "./pricing";
 import {
   dobMatchesAge,
@@ -157,38 +157,54 @@ export async function createPublicSelfCheckIn(options: {
   if (!selected) return { needsWaiver: true };
 
   const birthdayParty = options.selection.paymentMethod === "birthday_party"
-    ? (await loadBirthdayPartiesForDay(options.businessDayYmd)).find(
+    ? (await loadBirthdayPartiesForDay(options.businessDayYmd, true)).find(
         (party) => party.id === options.selection.birthdayPartyId,
       ) ?? null
     : null;
   if (options.selection.paymentMethod === "birthday_party" && !birthdayParty) {
     throw new Error("Birthday party is not available today");
   }
+  if (birthdayParty && selected.source === "legacy") {
+    const db = createServiceRoleClient();
+    const { data: person, error } = await db
+      .from("smartwaiver_legacy_participants")
+      .select("id,legacy_waiver_id,dob,role,smartwaiver_legacy_waivers!inner(activated,expires_on,signer_first_name,signer_last_name)")
+      .eq("id", selected.participantId)
+      .maybeSingle();
+    if (error) throw error;
+    const waiver = one(person?.smartwaiver_legacy_waivers);
+    if (!person || !waiver?.activated || !waiver.expires_on || waiver.expires_on <= options.businessDayYmd)
+      return { needsWaiver: true };
+    const saved = await db.from("facility_party_guests").upsert({
+      booking_id: birthdayParty.id,
+      legacy_waiver_id: person.legacy_waiver_id,
+      legacy_participant_id: person.id,
+      guest_first_name: selected.firstName,
+      guest_last_name: selected.lastName,
+      guest_dob: person.dob,
+      participant_role: person.role,
+      signer_first_name: waiver.signer_first_name || selected.firstName,
+      signer_last_name: waiver.signer_last_name || selected.lastName,
+      waiver_expires_on: waiver.expires_on,
+    }, { onConflict: "booking_id,legacy_participant_id" });
+    if (saved.error) throw saved.error;
+    return { needsWaiver: false };
+  }
+  if (birthdayParty && selected.source === "native") {
+    const result = await findAndAddFacilityPartyGuest({
+      bookingId: birthdayParty.id,
+      firstName: selected.firstName,
+      lastName: selected.lastName,
+      dob: selected.dobYmd,
+      participantId: selected.participantId,
+      partyDate: options.businessDayYmd,
+    });
+    return { needsWaiver: !result.ok || !result.found };
+  }
   if (selected.source === "native") {
     await runDeskCommand(options.businessDayYmd, "mark_here", "customer-self-check-in", {
       source: "native", participantId: selected.participantId,
     });
-    if (birthdayParty) {
-      try {
-        const partyGuest = await findAndAddFacilityPartyGuest({
-          bookingId: birthdayParty.id,
-          firstName: selected.firstName,
-          lastName: selected.lastName,
-          dob: selected.dobYmd,
-          partyDate: options.businessDayYmd,
-        });
-        if (partyGuest.ok && partyGuest.found) {
-          await setFacilityPartyGuestPresent({
-            bookingId: birthdayParty.id,
-            guestId: partyGuest.guest.id,
-            present: true,
-            staffLabel: "Customer kiosk",
-          });
-        }
-      } catch {
-        // The Open Play attendance record is authoritative; party guest sync is best effort.
-      }
-    }
     return { needsWaiver: false };
   }
   if (selected.source === "legacy") {

@@ -1,3 +1,4 @@
+import {partyRoster} from "./household-store";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { isWaiverExpired } from "@/lib/waivers/expiration";
 import { getCompletionByToken } from "@/lib/waivers/submit";
@@ -178,7 +179,8 @@ export async function loadPublicFacilityParty(
 ): Promise<PublicFacilityParty | null> {
   const booking = await loadFacilityBooking(bookingId);
   if (!booking || (!bookingAcceptsGuests(booking.status) && !(allowPendingHost && booking.status === "pending"))) return null;
-  const guests = guestListVisible ? await loadFacilityPartyGuests(booking.id) : [];
+  const {confirmed:guests,pending,notes} = guestListVisible ? await partyRoster(booking.id,await loadFacilityPartyGuests(booking.id)) : {confirmed:[],pending:[],notes:[]};
+  const waiting=pending.map(({id,person})=>({id,displayName:publicGuestName(person.first,person.last)}));
   return {
     id: booking.id,
     title: cleanPartyCheckInText(booking.child_name) || "Birthday party",
@@ -187,10 +189,18 @@ export async function loadPublicFacilityParty(
     time: cleanPartyCheckInText(booking.readable_time),
     isPartyDay: booking.readable_date === businessDayYmdFromInstant(evaluationAt),
     guestListVisible,
+    ...(allowPendingHost && guestListVisible ? {host:{
+      pending:booking.status==="pending",
+      notes,
+      adults:pending.filter(p=>p.person.role==="adult").length+guests.filter(g=>g.role?.startsWith("adult")).length,
+      children:pending.filter(p=>p.person.role==="child").length+guests.filter(g=>g.role==="child").length,
+      validWaivers:guests.filter(g=>g.waiverExpiresOn && booking.readable_date && g.waiverExpiresOn>booking.readable_date).length,
+      review:waiting.map(w=>w.displayName).concat(guests.filter(g=>!g.waiverExpiresOn || !booking.readable_date || g.waiverExpiresOn<=booking.readable_date).map(g=>publicGuestName(g.firstName,g.lastName)))
+    }}:{}),
     expectedGuests: guests.filter(guest => !guest.checkedInAt).map(guest => ({
       id: guest.id,
       displayName: publicGuestName(guest.firstName, guest.lastName),
-    })),
+    })).concat(waiting),
     checkedInGuests: guests
       .filter(
         (guest): guest is FacilityPartyGuest & { checkedInAt: string } =>
@@ -253,7 +263,7 @@ export async function checkInFacilityPartyWaiverMatch(input: {
   lastName: unknown;
   partyDate?: unknown;
   evaluationAt?: Date;
-  markPresent?: boolean;
+  ownerHash?:string;
 }) {
   const bookingId = cleanPartyCheckInText(input.bookingId, 64);
   const participantId = cleanPartyCheckInText(input.participantId, 64);
@@ -283,17 +293,7 @@ export async function checkInFacilityPartyWaiverMatch(input: {
       message: "That current waiver is no longer available.",
     };
   }
-  let guest = await upsertPartyGuest({ bookingId, participant });
-  if (input.markPresent !== false && !guest.checkedInAt) {
-    const present = await setFacilityPartyGuestPresent({
-      bookingId,
-      guestId: guest.id,
-      present: true,
-      staffLabel: "Customer QR",
-    });
-    if (!present.ok) throw new Error("The guest could not be checked in.");
-    guest = present.guest;
-  }
+  const guest = await upsertPartyGuest({ bookingId, participant,ownerHash:input.ownerHash });
   const partyDate = booking.readable_date;
   return {
     ok: true as const,
@@ -304,6 +304,7 @@ export async function checkInFacilityPartyWaiverMatch(input: {
 }
 
 async function upsertPartyGuest(input: {
+  ownerHash?:string;
   bookingId: string;
   participant: WaiverParticipantLookup;
 }) {
@@ -318,6 +319,7 @@ async function upsertPartyGuest(input: {
     .upsert(
       {
         booking_id: input.bookingId,
+        ...(input.ownerHash?{response_owner_hash:input.ownerHash}:{}),
         waiver_submission_id: input.participant.submission_id,
         waiver_participant_id: input.participant.id,
         guest_first_name: input.participant.first_name,
@@ -344,12 +346,13 @@ export async function findAndAddFacilityPartyGuest(input: {
   firstName: unknown;
   lastName: unknown;
   dob: unknown;
+  participantId: string;
   partyDate?: unknown;
   evaluationAt?: Date;
 }) {
   const bookingId = cleanPartyCheckInText(input.bookingId, 64);
   const booking = await loadFacilityBooking(bookingId);
-  if (!booking) {
+  if (!booking || !bookingAcceptsGuests(booking.status) || booking.readable_date !== input.partyDate) {
     return { ok: false as const, code: "not_found", message: "Party not found." };
   }
 
@@ -373,6 +376,7 @@ export async function findAndAddFacilityPartyGuest(input: {
     )
     .eq("search_first_name", firstName.toLowerCase())
     .eq("search_last_name", lastName.toLowerCase())
+    .eq("id", input.participantId)
     .eq("dob", dob)
     .limit(5);
   if (error) throw new Error(error.message);
@@ -403,7 +407,7 @@ export async function findAndAddFacilityPartyGuest(input: {
     found: true as const,
     partyDate,
     guest,
-    message: partyCheckInArrivalMessage(partyDate),
+    message: partyRsvpMessage(partyDate),
   };
 }
 
@@ -411,7 +415,7 @@ export async function addFacilityPartySubmissionGuests(input: {
   bookingId: string;
   publicToken: string;
   partyDate?: unknown;
-  markPresent?: boolean;
+  ownerHash?:string;
 }) {
   const bookingId = cleanPartyCheckInText(input.bookingId, 64);
   const booking = await loadFacilityBooking(bookingId);
@@ -435,17 +439,7 @@ export async function addFacilityPartySubmissionGuests(input: {
 
   const guests: FacilityPartyGuest[] = [];
   for (const participant of (data ?? []) as WaiverParticipantLookup[]) {
-    let guest = await upsertPartyGuest({ bookingId, participant });
-    if (input.markPresent && !guest.checkedInAt) {
-      const present = await setFacilityPartyGuestPresent({
-        bookingId,
-        guestId: guest.id,
-        present: true,
-        staffLabel: "Customer kiosk",
-      });
-      if (!present.ok) throw new Error("The guest could not be checked in.");
-      guest = present.guest;
-    }
+    const guest = await upsertPartyGuest({ bookingId, participant,ownerHash:input.ownerHash });
     guests.push(guest);
   }
 
@@ -454,7 +448,7 @@ export async function addFacilityPartySubmissionGuests(input: {
     ok: true as const,
     partyDate,
     guests,
-    message: input.markPresent ? partyCheckInArrivalMessage(partyDate) : partyRsvpMessage(partyDate),
+    message: partyRsvpMessage(partyDate),
   };
 }
 
@@ -481,6 +475,13 @@ export async function setFacilityPartyGuestPresent(input: {
 }) {
   if (!isUuid(input.bookingId) || !isUuid(input.guestId)) {
     return { ok: false as const, code: "validation", message: "Invalid guest." };
+  }
+  if (input.present) {
+    const booking = await loadFacilityBooking(input.bookingId);
+    if (!booking || !bookingAcceptsGuests(booking.status) ||
+        booking.readable_date !== businessDayYmdFromInstant(new Date())) {
+      return { ok: false as const, code: "validation", message: "Confirm arrivals on the party date." };
+    }
   }
   const now = input.present ? new Date().toISOString() : null;
   const supabase = createServiceRoleClient();

@@ -1,0 +1,282 @@
+body:has(.jjx-studio[open]) {
+  overflow: hidden;
+}
+dialog.jjx-studio {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: #edf2fa;
+  color: #192340;
+  font:
+    14px/1.4 Arial,
+    sans-serif;
+  overscroll-behavior: contain;
+}
+.jjx-studio fieldset {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  padding-top: env(safe-area-inset-top);
+}
+.jjx-studio header,
+.jjx-studio footer,
+.jjx-studio nav {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 8px;
+  background: white;
+}
+.jjx-studio header {
+  background: #15234b;
+  color: white;
+  justify-content: flex-end;
+}
+.jjx-studio strong {
+  margin-right: auto;
+  font-size: 18px;
+}
+.jjx-studio button,
+.jjx-studio summary {
+  background: #edf1fa;
+  border: 1px solid transparent;
+  padding: 8px 11px;
+  margin: 2px;
+  border-radius: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 38px;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.jjx-studio header button {
+  background: #273960;
+}
+.jjx-studio button:is(:hover, [aria-pressed="true"]),
+.jjx-studio .studio-save {
+  background: #4344be;
+  color: white;
+  border-color: #989bff;
+}
+.jjx-studio button:disabled {
+  opacity: 0.52;
+}
+.jjx-studio main {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  max-width: none;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+}
+.jjx-studio nav {
+  width: 106px;
+  flex-direction: column;
+  align-items: stretch;
+}
+.jjx-studio section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  overflow: auto;
+}
+.jjx-studio aside {
+  width: 304px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  background: white;
+}
+.jjx-studio h2,
+.jjx-studio h3 {
+  margin: 8px 0;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.jjx-studio h2 {
+  font-size: 19px;
+}
+.jjx-studio p {
+  margin: 8px 0;
+}
+.jjx-studio label {
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.jjx-studio input:not([type="color"]),
+.jjx-studio select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  accent-color: #4344be;
+}
+.jjx-studio input:not([type="color"], [type="range"]),
+.jjx-studio select {
+  font-size: 16px;
+  border: 1px solid #becce1;
+  border-radius: 8px;
+  padding: 8px;
+  margin: 6px 0;
+}
+.jjx-studio output {
+  margin-left: auto;
+  color: #4344be;
+}
+.jjx-studio footer {
+  justify-content: center;
+  background: transparent;
+}
+.studio-scroll {
+  overflow: auto;
+  max-height: calc(100dvh - 180px);
+  overscroll-behavior: contain;
+}
+.studio-scroll > div {
+  max-width: 1800px;
+  margin: auto;
+}
+.studio-row {
+  display: flex;
+}
+.studio-row button:first-child {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.studio-notice {
+  padding: 7px;
+  text-align: center;
+  color: #284075;
+  font-weight: 600;
+}
+.studio-ai {
+  background: #16254d;
+  color: white;
+  padding: 10px;
+  border-radius: 10px;
+}
+.jjx-studio .studio-ai button {
+  color: #15234b;
+}
+@media (max-width: 850px) {
+  .jjx-studio main {
+    flex-direction: column;
+  }
+  .jjx-studio header strong {
+    display: none;
+  }
+  .jjx-studio header {
+    padding: 5px;
+    justify-content: space-evenly;
+    gap: 1px;
+  }
+  .jjx-studio button {
+    padding: 6px 8px;
+    flex-shrink: 0;
+  }
+  .jjx-studio header button {
+    font-size: 13px;
+    padding: 6px;
+    min-height: 40px;
+  }
+  .jjx-studio nav {
+    order: 3;
+    flex-direction: row;
+    width: 100%;
+    overflow-x: auto;
+    border-top: 1px solid #ddd;
+    padding: 5px 5px max(5px, env(safe-area-inset-bottom));
+  }
+  .jjx-studio section {
+    padding: 4px;
+    flex: 0 1 auto;
+    max-height: 58dvh;
+  }
+  .jjx-studio section:only-child {
+    max-height: 100%;
+    flex: 1;
+  }
+  .jjx-studio footer {
+    padding: 0;
+  }
+  .jjx-studio .studio-notice {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .jjx-studio aside {
+    flex: 1;
+    width: 100%;
+    min-height: 120px;
+    padding: 8px 14px 40px;
+  }
+  .jjx-studio h2 {
+    font-size: 16px;
+    display: inline;
+    margin-right: 8px;
+  }
+  .jjx-studio h3 {
+    display: inline;
+  }
+}
+@media print {
+  dialog.jjx-studio {
+    display: none;
+  }
+}
+@media (max-width: 850px) {
+  .jjx-studio nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+  }
+  .jjx-studio nav button {
+    margin: 0;
+    font-size: 13px;
+    padding: 4px;
+    min-height: 34px;
+  }
+  .jjx-studio aside h2,
+  .jjx-studio aside h3 {
+    display: inline-block;
+    margin: 4px 8px 8px 0;
+  }
+  .jjx-studio aside h3 {
+    display: block;
+  }
+}
+.jjx-studio .inv-advice button { white-space: normal; color:#15234b; }
+.jjx-studio .inv-advice button:hover { color:white; }
+.jjx-studio .inv-advice textarea { font-size:16px; }
+.jjx-studio .inv-advice { overflow-wrap:anywhere; }
+.jjx-studio aside[hidden] {display:none}
+.jjx-studio input[type="range"] {
+  min-height: 32px;
+  touch-action: pan-y;
+  cursor: pointer;
+}
+.jjx-studio input[type="range"]:disabled {
+  opacity: .48;
+  cursor: default;
+}
+
+.jjx-studio header { flex-wrap: wrap; }
+@media (max-width: 850px) {
+  .jjx-studio header .studio-back { order: 1; flex-basis: calc(100% - 4px); }
+}

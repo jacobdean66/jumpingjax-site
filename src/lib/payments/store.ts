@@ -24,21 +24,26 @@ export function paymentEntryFromRow(row: BookingPaymentRow): BookingPaymentEntry
   };
 }
 
-export async function loadBookingPaymentMap(kind: BookingPaymentKind, ids: string[]) {
+export async function loadBookingPaymentMap(kind: BookingPaymentKind, ids: string[], approval = false) {
   const result = new Map<string, BookingPaymentEntry[]>();
   if (!ids.length) return result;
   const db = createServiceRoleClient();
   for (let batch = 0; batch < ids.length; batch += 100) {
     for (let offset = 0; ; offset += 1000) {
-      const { data, error } = await db.from("booking_payment_entries").select("*")
+      const { data, error, count } = await db.from("booking_payment_entries").select("*", approval ? { count: "exact" } : {})
         .eq("booking_kind", kind).in("booking_id", ids.slice(batch, batch + 100))
         .order("paid_at", { ascending: false }).order("id").range(offset, offset + 999);
       if (error) throw new Error("Payment history could not be loaded. Do not assume this booking is unpaid.");
+      // A payment invitation requires a complete single-booking snapshot.
+      if (approval && (kind !== "rental" || ids.length !== 1 || !Array.isArray(data) ||
+          count !== data.length || data.some(row => row.booking_kind !== kind || String(row.booking_id) !== ids[0]))) {
+        throw new Error("Rental approval payment history unavailable");
+      }
       for (const row of (data ?? []) as BookingPaymentRow[]) {
         const entry = paymentEntryFromRow(row);
         result.set(entry.bookingId, [...(result.get(entry.bookingId) ?? []), entry]);
       }
-      if ((data?.length ?? 0) < 1000) break;
+      if (approval || (data?.length ?? 0) < 1000) break;
     }
   }
   return result;
@@ -55,9 +60,9 @@ export async function loadRecentPayments(page = 0): Promise<RecentPayment[]> {
   if (error) throw new Error("Payment history is unavailable. Please retry.");
   const entries = ((data ?? []) as BookingPaymentRow[]).map(paymentEntryFromRow);
   const customers = new Map<string, { name: string; child: string | null; date: string | null }>();
-  for (const kind of ["facility", "rental"] as const) {
+  await Promise.all((["facility", "rental"] as const).map(async kind => {
     const ids = [...new Set(entries.filter(e => e.bookingKind === kind).map(e => e.bookingId))];
-    if (!ids.length) continue;
+    if (!ids.length) return;
     const { data: bookings, error: loadError } = await db.from(kind === "facility" ? "facility_bookings" : "bookings")
       .select(kind === "facility" ? "id,customer_name,child_name,readable_date" : "id,customer_name,event_date").in("id", ids);
     if (loadError) throw new Error("Payment booking details are unavailable. Please retry.");
@@ -65,7 +70,7 @@ export async function loadRecentPayments(page = 0): Promise<RecentPayment[]> {
       const b = raw as unknown as { id: string | number; customer_name: string; child_name?: string; readable_date?: string; event_date?: string };
       customers.set(`${kind}:${b.id}`, { name: b.customer_name || "Guest", child: b.child_name ?? null, date: b.readable_date ?? b.event_date ?? null });
     }
-  }
+  }));
   return entries.map(entry => {
     const customer = customers.get(`${entry.bookingKind}:${entry.bookingId}`);
     const date = customer?.date?.slice(0, 10);

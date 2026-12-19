@@ -1,13 +1,13 @@
+import { activeAdmin } from "./revocation";
 import { cookies } from "next/headers";
 import {
   ADMIN_SESSION_COOKIE,
   type AdminDeliveryAuthResult,
-  verifyAdminSessionValue,
 } from "./delivery-auth";
 
 async function cookieAuth(): Promise<AdminDeliveryAuthResult> {
   const cookieStore = await cookies();
-  return verifyAdminSessionValue(cookieStore.get(ADMIN_SESSION_COOKIE)?.value);
+  return activeAdmin(cookieStore.get(ADMIN_SESSION_COOKIE)?.value);
 }
 
 export async function verifyAdminAccess(

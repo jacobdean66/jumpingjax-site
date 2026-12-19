@@ -31,8 +31,19 @@ export async function runOne(workerId: string): Promise<AgentJob | null> {
   if (reconciliation.error && !["42883", "PGRST202"].includes(reconciliation.error.code)) throw new Error("Agent conversation recovery unavailable.");
   const { data, error } = await db.rpc("claim_agent_job", { p_worker_id: workerId, p_lease_seconds: 90 });
   if (error) throw new Error(`Unable to claim job: ${error.message}`);
-  const job = data as AgentJob | null;
-  if (!job) return null;
+  // A null composite from SELECT * FROM claim_agent_job(...) can arrive as
+  // a row of nulls. Stop before dispatch or an update filtered by id=eq.null.
+  if (data === null) return null;
+  if (typeof data !== "object" || Array.isArray(data)) throw new Error("Invalid agent job claim");
+  if (data.id === null && data.agent_id === null && data.job_type === null &&
+      Object.values(data).every(value => value === null)) return null;
+  const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+  if (typeof data.id !== "string" || !uuid.test(data.id) ||
+      typeof data.agent_id !== "string" || !uuid.test(data.agent_id) ||
+      typeof data.job_type !== "string" || !data.job_type.trim() || data.status !== "claimed") {
+    throw new Error("Invalid agent job claim");
+  }
+  const job = data as AgentJob;
   if (job.job_type === "agent.network.dispatch") {
     const { runNetworkJob } = await import("./network/service");
     return runNetworkJob(job, workerId);

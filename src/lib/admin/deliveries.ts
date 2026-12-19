@@ -31,7 +31,7 @@ const RENTAL_ITEM_SELECT =
   "id, booking_id, rental_item, rental_name, delivery_date, delivery_truck, trailer_load, delivery_sequence, planned_arrival_time, planned_setup_start, planned_setup_end, estimated_setup_minutes, delivery_route_status, delivery_route_notes, pickup_date, pickup_time, pickup_truck, pickup_trailer_load, pickup_sequence, pickup_route_status, pickup_route_notes";
 
 const RENTAL_DELIVERY_SELECT =
-  "id, status, customer_name, customer_email, customer_phone, rental_item, rental_name, event_date, duration, span_days, event_address, delivery_time, event_start_time, requested_delivery_window, distance_miles, delivery_fee, mileage_fee, setup_location, setup_surface, setup_access, setup_notes, payment_method, subtotal, total, payment_confirmed_at, payment_confirmed_by, payment_confirmation_notes, google_calendar_event_id, delivery_truck, delivery_sequence, planned_arrival_time, planned_setup_start, planned_setup_end, estimated_setup_minutes, delivery_route_status, delivery_route_notes";
+  "id, status, customer_name, customer_email, customer_phone, rental_item, rental_name, event_date, duration, span_days, event_address, delivery_time, event_start_time, requested_delivery_window, distance_miles, delivery_fee, mileage_fee, setup_location, setup_surface, setup_access, customer_arrival_note, setup_notes, payment_method, subtotal, total, payment_confirmed_at, payment_confirmed_by, payment_confirmation_notes, google_calendar_event_id, delivery_truck, delivery_sequence, planned_arrival_time, planned_setup_start, planned_setup_end, estimated_setup_minutes, delivery_route_status, delivery_route_notes";
 
 type RentalDeliveryRow = {
   id: number | string;
@@ -54,6 +54,7 @@ type RentalDeliveryRow = {
   setup_location: string | null;
   setup_surface: string | null;
   setup_access: string | null;
+  customer_arrival_note?: string | null;
   setup_notes: string | null;
   payment_method: string | null;
   subtotal: number | null;
@@ -373,7 +374,7 @@ function mapBookingRow(
     setupLocation: cleanString(booking.setup_location),
     setupSurface: cleanString(booking.setup_surface),
     setupAccess: cleanString(booking.setup_access),
-    setupNotes: cleanString(booking.setup_notes),
+    setupNotes: [cleanString(booking.setup_notes), booking.customer_arrival_note && "Customer arrival note: " + booking.customer_arrival_note].filter(Boolean).join(" • ") || null,
     paymentMethod: cleanString(booking.payment_method),
     duration: cleanString(booking.duration),
     spanDays:
@@ -597,14 +598,22 @@ export async function loadAdminDeliveriesForDates(
   const windowEnd = addDays(maxDate, 14);
   const supabase = createServiceRoleClient();
 
-  const { data: rows, error } = await supabase
-    .from("bookings")
-    .select(RENTAL_DELIVERY_SELECT)
-    .in("status", RENTAL_OPERATIONAL_STATUSES)
-    .gte("event_date", windowStart)
-    .lte("event_date", windowEnd)
-    .order("event_start_time", { ascending: true, nullsFirst: false })
-    .order("customer_name", { ascending: true });
+  const [{ data: rows, error }, { data: workDateItems, error: workDateError }] = await Promise.all([
+    supabase
+      .from("bookings")
+      .select(RENTAL_DELIVERY_SELECT)
+      .in("status", RENTAL_OPERATIONAL_STATUSES)
+      .gte("event_date", windowStart)
+      .lte("event_date", windowEnd)
+      .order("event_start_time", { ascending: true, nullsFirst: false })
+      .order("customer_name", { ascending: true }),
+    supabase
+      .from("booking_rental_items")
+      .select(RENTAL_ITEM_SELECT)
+      .or(
+        `delivery_date.in.(${dates.join(",")}),pickup_date.in.(${dates.join(",")})`,
+      ),
+  ]);
 
   if (error) {
     throw new Error(error.message);
@@ -612,13 +621,6 @@ export async function loadAdminDeliveriesForDates(
 
   let bookings = (rows ?? []) as RentalDeliveryRow[];
   const bookingIdSet = new Set(bookings.map((booking) => String(booking.id)));
-
-  const { data: workDateItems, error: workDateError } = await supabase
-    .from("booking_rental_items")
-    .select(RENTAL_ITEM_SELECT)
-    .or(
-      `delivery_date.in.(${dates.join(",")}),pickup_date.in.(${dates.join(",")})`,
-    );
 
   if (workDateError) {
     throw new Error(workDateError.message);
