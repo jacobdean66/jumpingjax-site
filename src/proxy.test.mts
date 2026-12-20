@@ -44,13 +44,14 @@ test("canonical and preview hosts do not redirect", () => {
   assert.equal(preview.headers.get("location"), null);
 });
 
-test("old dashboard shortcut bypasses Check-in rendering before the worker takes over", () => {
+test("direct and restored Check-in requests stay on Check-in", () => {
   const request = (suffix = "", headers: Record<string, string> = {}) =>
     proxy(new NextRequest("https://jumpingjaxllc.com/admin/check-in" + suffix, {
       headers: { accept: "text/html", ...headers },
     }));
-  assert.equal(request().headers.get("x-middleware-rewrite"), "https://jumpingjaxllc.com/dashboard-start.html");
+
   for (const response of [
+    request(),
     request("?desk=1"),
     request("?date=2026-12-19"),
     request("", {referer:"https://jumpingjaxllc.com/admin"}),

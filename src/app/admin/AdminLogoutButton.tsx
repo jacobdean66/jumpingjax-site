@@ -10,6 +10,10 @@ export function AdminLogoutButton({ compact = false, className }: { compact?: bo
       type="button"
       onClick={async () => {
         await fetch("/api/admin/session", { method: "DELETE" });
+        if (window.parent !== window && window.frameElement?.hasAttribute("data-station")) {
+          window.parent.location.replace("/admin");
+          return;
+        }
         router.push("/admin");
         router.refresh();
       }}

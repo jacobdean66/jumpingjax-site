@@ -1,13 +1,12 @@
 const CACHE_PREFIX = "jumping-jax-pwa-";
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
-const DASHBOARD_START = "/dashboard-start.html";
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const OFFLINE_URL = "/offline.html";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll([OFFLINE_URL, DASHBOARD_START].map(url => new Request(url, { cache: "reload" }))))
+      .then((cache) => cache.addAll([OFFLINE_URL].map(url => new Request(url, { cache: "reload" }))))
       .then(() => self.skipWaiting()),
   );
 });
@@ -36,14 +35,6 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || url.pathname.startsWith("/api/")) {
-    return;
-  }
-
-  // Legacy home-screen installs still open this exact URL. Only cache the
-  // static launch decision, never the signed-in dashboard or check-in data.
-  if (url.pathname === "/admin/check-in" && !url.search &&
-      (!request.referrer || request.referrer === "about:client")) {
-    event.respondWith(caches.match(DASHBOARD_START).then(response => response || fetch(request)));
     return;
   }
 

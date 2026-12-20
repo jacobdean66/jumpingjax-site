@@ -7,12 +7,12 @@ import "./admin-home-theme.css";
 import "./front-desk.css";
 
 const stations = [
-  { label: "Check-in", href: "/admin/check-in#check-in-desk", icon: TicketCheck },
+  { label: "Check-in", href: "/admin/stations?open=check-in", icon: TicketCheck },
   { label: "Invitations", href: "/admin/front-desk/invitations", icon: Mail },
   { label: "Invoices", href: "/admin/invoices", icon: ReceiptText },
   { label: "Payments", href: "/admin/payments", icon: CreditCard },
   { label: "Rentals", href: "/admin/rentals", icon: Truck },
-  { label: "Facility Parties", href: "/admin/facility", icon: CalendarClock },
+  { label: "Facility Parties", href: "/admin/stations?open=parties", icon: CalendarClock },
 ];
 
 export function FrontDeskDashboard({ role, name }: { role: AdminRole; name: string }) {
