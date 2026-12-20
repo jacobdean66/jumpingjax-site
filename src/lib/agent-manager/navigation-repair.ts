@@ -1,6 +1,6 @@
 import { codeRepairDraftSchema } from "./action-drafts";
 
-export function navigationFault(question: string, previous = "") {
+export function navigationFault(question: string, previous = ""): boolean {
   const q = question.toLowerCase();
   if (/\b(?:how (?:do|can) i|show me how|no longer|fixed now|working now|do not fix)\b/.test(q)) return false;
   const tabs = /\b(?:tabs?|windows?|re[- ]?open\w*|re[- ]?enter\w*|switch\w*|focus|resum\w*)\b/.test(q);
