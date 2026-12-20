@@ -36,3 +36,28 @@ export function mayGenerate(saved: Record<string, unknown> | null) {
     (!saved?.confirmedTheme || saved.autoArtwork === true)
   );
 }
+
+export function usableTheme(value: string) {
+  const theme = value.trim();
+  return (
+    theme.length > 0 &&
+    theme.length <= 160 &&
+    !/^(?:t\.?\s*b\.?\s*[da]\.?|to be (?:determined|announced|decided)|undecided|unknown|n\/a|none|pending|[-?]+)$/i.test(
+      theme,
+    )
+  );
+}
+
+export function generationState(
+  saved: Record<string, unknown> | null,
+  theme: string,
+  state?: string,
+) {
+  const eligible = mayGenerate(saved);
+  const busy = eligible && (state === "queued" || state === "working");
+  return {
+    busy,
+    needsTheme: eligible && !usableTheme(theme),
+    canGenerate: eligible && !busy && usableTheme(theme),
+  };
+}

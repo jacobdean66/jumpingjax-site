@@ -4,7 +4,7 @@ import { printedPartyUrl } from "../printed-party";
 import { albumPrintSetting } from "../memories/print-setting";
 import { invitationNeedsArtworkConfirmation } from "./artwork-policy";
 import { loadFacilityInvitationView } from "./load-invitation";
-import { mayGenerate, protectedDesign } from "./quick";
+import { mayGenerate, protectedDesign, generationState } from "./quick";
 import { invitationRevision } from "./admin-save";
 
 export async function quickView(id: string) {
@@ -31,6 +31,7 @@ export async function quickView(id: string) {
     quantity: b.invitation_quantity || 4,
     revision: invitationRevision(b),
     canGenerate: false,
+    needsTheme: false,
     busy: false,
     automatic: !!saved?.autoArtwork && !protectedDesign(saved),
   };
@@ -40,21 +41,18 @@ export async function quickView(id: string) {
     return { ...info, message: "Generic office invitations requested" };
   if (!b.child_name?.trim() || !b.readable_date || !b.readable_time)
     return { ...info, message: "Missing child’s name, date or time" };
-  if (!theme && !saved?.approvedPrint)
-    return { ...info, message: "Add a party theme" };
-  const busy = job?.state === "queued" || job?.state === "working";
   const eligible = mayGenerate(saved);
-  const base = {
-    ...info,
-    busy: busy && eligible,
-    canGenerate: eligible && !busy && Date.parse(b.start_time) > Date.now(),
-  };
+  const base = { ...info, ...generationState(saved, theme, job?.state) };
+  if (base.busy && base.needsTheme)
+    return { ...base, message: "Waiting for theme check…" };
+  if (base.needsTheme)
+    return { ...base, message: "Enter a party theme to generate invitations" };
   if (base.busy) return { ...base, message: "Generating invitation…" };
   if (!saved?.confirmedTheme && !saved?.approvedPrint && eligible)
     return {
       ...base,
       message:
-        job?.state === "review" ? "Artwork needs review" : "Ready to generate",
+        job?.state === "review" ? "Artwork needs review" : "No invitation yet",
     };
   const view = await loadFacilityInvitationView(id).catch(() => null);
   if (
@@ -70,7 +68,9 @@ export async function quickView(id: string) {
     message:
       job?.state === "review" && eligible
         ? "Kept previous design · check artwork"
-        : "Ready to print",
+        : info.automatic
+          ? "Generated · Ready to print"
+          : "Ready to print",
     view,
     album,
     guestUrl: printedPartyUrl(id, view.childName),

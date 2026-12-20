@@ -9,7 +9,7 @@ import { inspiredArtwork, inspirationRequest } from "./inspired-artwork";
 import { confirmInvitationWorkflow } from "./workflow";
 import { invitationArtworkBucket } from "./artwork-bucket";
 import { invitationSnapshotFromChoice } from "./snapshot";
-import { mayGenerate, quickPalette } from "./quick";
+import { mayGenerate, quickPalette, usableTheme } from "./quick";
 import { verifyBookedInvitation } from "./booking-evidence";
 
 async function checkScene(theme: string, imagePath: string) {
@@ -139,14 +139,15 @@ export async function processInvitation() {
       .eq("id", id)
       .single()
       .throwOnError();
+    // The confirmation trigger only queues future parties. Staff can also request older bookings.
     const theme = b.party_theme?.trim();
     if (
       !theme ||
+      !usableTheme(theme) ||
       !b.child_name?.trim() ||
       !b.readable_date ||
       !b.readable_time ||
       !["approved", "confirmed"].includes(b.status) ||
-      Date.parse(b.start_time) <= Date.now() ||
       !mayGenerate(b.invitation)
     )
       throw Error("Ineligible");
@@ -164,8 +165,7 @@ export async function processInvitation() {
       .eq("id", id)
       .eq("status", b.status)
       .eq("party_theme", b.party_theme)
-      .eq("start_time", b.start_time)
-      .gt("start_time", new Date().toISOString());
+      .eq("start_time", b.start_time);
     write =
       b.child_gender == null
         ? write.is("child_gender", null)

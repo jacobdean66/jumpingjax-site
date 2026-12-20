@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { QuickInfo } from "@/lib/facility-parties/invitations/quick-view";
-import { quickQuantity } from "@/lib/facility-parties/invitations/quick";
+import {
+  quickQuantity,
+  usableTheme,
+} from "@/lib/facility-parties/invitations/quick";
 import { sheetSize } from "@/lib/facility-parties/invitations/print-size";
 import { printedBackDesign } from "@/lib/facility-parties/invitations/back";
 import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
@@ -21,6 +24,7 @@ export function QuickInvitation({ id }: { id: string }) {
   const [count, change] = useState<string>();
   const [open, toggle] = useState(false);
   const [saving, wait] = useState(false);
+  const [theme, setTheme] = useState("");
   const [palette, pick] = useState("");
   const [error, warn] = useState("");
   const [retry, refresh] = useState(0);
@@ -58,6 +62,7 @@ export function QuickInvitation({ id }: { id: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action,
+          theme: action === "theme" ? theme.trim() : undefined,
           gender,
           palette: palette || undefined,
           revision: info?.revision,
@@ -66,7 +71,7 @@ export function QuickInvitation({ id }: { id: string }) {
       if (!res.ok) throw Error();
       set(await res.json());
       refresh((n) => n + 1);
-      toggle(false);
+      toggle(action !== "gender");
     } catch {
       warn("Couldn’t save. Refresh and retry.");
     } finally {
@@ -119,60 +124,109 @@ export function QuickInvitation({ id }: { id: string }) {
               <MemoriesSwitch id={id} compact />
             </span>
           </div>
-          <form
-            action={
-              "/admin/facility/invitations/" + encodeURIComponent(id) + "/quick"
-            }
-            target="_blank"
-            className="flex flex-wrap items-end gap-2"
-            onSubmit={(e) => {
-              if (!rounded || !view || saving) e.preventDefault();
-              else change(String(rounded));
-            }}
-          >
-            <label className="text-xs">
-              Quantity
+          {info.needsTheme && (
+            <form
+              className="flex flex-wrap gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (usableTheme(theme) && !saving && !info.busy)
+                  void save("theme");
+              }}
+            >
               <input
-                type="number"
-                inputMode="numeric"
-                min="1"
-                max="200"
+                aria-label="Party theme"
                 required
-                className="mt-1 block h-11 w-20 rounded-xl border border-slate-300 px-2 text-base"
-                value={value}
-                onChange={(e) => change(e.target.value)}
-                onBlur={() => {
-                  if (rounded) change(String(rounded));
-                }}
+                maxLength={160}
+                placeholder="Enter party theme"
+                className="min-h-11 w-36 grow rounded-xl border border-slate-300 px-3 text-base"
+                value={theme}
+                onChange={(e) => setTheme(e.target.value)}
               />
-            </label>
-            <input type="hidden" name="count" value={rounded ?? ""} />
-            <button
-              className="min-h-11 rounded-xl bg-sky-800 px-3 text-white disabled:opacity-40"
-              disabled={!view || !rounded || saving}
-            >
-              Quick Print
-            </button>
-            <button
-              type="button"
-              className={secondary}
-              disabled={!view}
-              aria-expanded={open}
-              aria-controls={"preview-" + id}
-              onClick={() => toggle(!open)}
-            >
-              {open ? "Hide" : "View"}
-            </button>
-          </form>
-          <p aria-live="polite" className="text-xs font-medium text-slate-600">
-            {rounded
-              ? rounded +
-                " invitations · " +
-                rounded / 4 +
-                (rounded === 4 ? " sheet" : " sheets") +
-                " · 4 per sheet"
-              : "Enter a whole number from 1 to 200."}
-          </p>
+              <button
+                disabled={saving || info.busy || !usableTheme(theme)}
+                className="min-h-11 rounded-xl bg-sky-800 px-3 text-white disabled:opacity-50"
+              >
+                Save &amp; Generate
+              </button>
+            </form>
+          )}
+          {(view || info.canGenerate || info.busy) && (
+            <>
+              <form
+                action={
+                  "/admin/facility/invitations/" +
+                  encodeURIComponent(id) +
+                  "/quick"
+                }
+                target="_blank"
+                className="flex flex-wrap items-end gap-2"
+                onSubmit={(e) => {
+                  if (!rounded || !view || saving) e.preventDefault();
+                  else change(String(rounded));
+                }}
+              >
+                <label className="text-xs">
+                  Quantity
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    max="200"
+                    required
+                    className="mt-1 block h-11 w-20 rounded-xl border border-slate-300 px-2 text-base"
+                    value={value}
+                    onChange={(e) => change(e.target.value)}
+                    onBlur={() => {
+                      if (rounded) change(String(rounded));
+                    }}
+                  />
+                </label>
+                {!view && info.canGenerate && (
+                  <button
+                    type="button"
+                    className="min-h-11 rounded-xl bg-sky-800 px-4 text-white disabled:opacity-50"
+                    disabled={saving}
+                    onClick={() => void save("generate")}
+                  >
+                    {saving ? "Starting…" : "Generate Invitation"}
+                  </button>
+                )}
+                {view && (
+                  <>
+                    <input type="hidden" name="count" value={rounded ?? ""} />
+                    <button
+                      className="min-h-11 rounded-xl bg-sky-800 px-3 text-white disabled:opacity-40"
+                      disabled={!view || !rounded || saving}
+                    >
+                      Quick Print
+                    </button>
+                    <button
+                      type="button"
+                      className={secondary}
+                      disabled={!view}
+                      aria-expanded={open}
+                      aria-controls={"preview-" + id}
+                      onClick={() => toggle(!open)}
+                    >
+                      {open ? "Hide" : "View"}
+                    </button>
+                  </>
+                )}
+              </form>
+              <p
+                aria-live="polite"
+                className="text-xs font-medium text-slate-600"
+              >
+                {rounded
+                  ? rounded +
+                    " invitations · " +
+                    rounded / 4 +
+                    (rounded === 4 ? " sheet" : " sheets") +
+                    " · 4 per sheet"
+                  : "Enter a whole number from 1 to 200."}
+              </p>
+            </>
+          )}
           {open && view && size && ready && (
             <div
               id={"preview-" + id}
@@ -209,7 +263,7 @@ export function QuickInvitation({ id }: { id: string }) {
             </div>
           )}
           {info.canGenerate && (
-            <details open={!view}>
+            <details>
               <summary className="cursor-pointer py-1 text-sky-800">
                 Artwork options
               </summary>
@@ -225,21 +279,23 @@ export function QuickInvitation({ id }: { id: string }) {
                   <option value="Girl">Pink, violet & teal</option>
                   <option value="No preference">Theme colors</option>
                 </select>
-                <button
-                  className={secondary}
-                  disabled={saving}
-                  onClick={() => {
-                    if (
-                      !view ||
-                      window.confirm(
-                        "Replace this automatically generated picture with a new one?",
+                {view && (
+                  <button
+                    type="button"
+                    className={secondary}
+                    disabled={saving}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Replace this automatically generated picture with a new one?",
+                        )
                       )
-                    )
-                      void save("generate");
-                  }}
-                >
-                  {view ? "Regenerate" : "Generate invitation"}
-                </button>
+                        void save("generate");
+                    }}
+                  >
+                    Regenerate
+                  </button>
+                )}
               </div>
             </details>
           )}
