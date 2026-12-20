@@ -56,9 +56,7 @@ export function AdminNavigation({ role, variant = "standard", children }: { role
   }
   function renderLink(item: AdminNavItem) {
     const active = isAdminNavActive(item, pathname);
-    const href = item.id === "facility" ? "/admin/stations?open=parties"
-      : item.id === "open-play" ? "/admin/stations?open=check-in" : item.href;
-    return <Link key={item.id} href={href} prefetch={false} className={linkClass(active, item.id)} aria-current={active ? "page" : undefined} onClick={event => { event.currentTarget.closest(".admin-navigation")?.querySelectorAll("details[open]").forEach(menu => menu.removeAttribute("open")); }}>{item.label}</Link>;
+    return <Link key={item.id} href={item.href} prefetch={false} className={linkClass(active, item.id)} aria-current={active ? "page" : undefined} onClick={event => { event.currentTarget.closest(".admin-navigation")?.querySelectorAll("details[open]").forEach(menu => menu.removeAttribute("open")); }}>{item.label}</Link>;
   }
   const surface = variant === "home" ? "ah-panel" : variant === "route" ? "rp-panel" : "rounded-xl border border-slate-200 bg-white shadow-lg";
   function otherTools(mobile = false) {

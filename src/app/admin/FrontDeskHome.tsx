@@ -1,5 +1,6 @@
 import { verifyAdminAccess } from "@/lib/admin/session";
 import { AdminTokenGate } from "./AdminTokenGate";
+import { StationTabs } from "./stations/StationTabs";
 import { FrontDeskDashboard } from "./FrontDeskDashboard";
 
 export default async function AdminHomePage() {
@@ -11,5 +12,5 @@ export default async function AdminHomePage() {
       {auth.reason === "invalid_token" ? <div className="mt-6"><AdminTokenGate /></div> : null}
     </section>
   </main>;
-  return <FrontDeskDashboard role={auth.role} name={auth.identity.name} />;
+  return <StationTabs><FrontDeskDashboard role={auth.role} name={auth.identity.name} /></StationTabs>;
 }

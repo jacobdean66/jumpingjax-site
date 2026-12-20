@@ -9,5 +9,6 @@ export default async function StationsPage({ searchParams }: {
 }) {
   const auth = await verifyAdminAccess();
   if (!auth.ok) return <AdminAuthError reason={auth.reason} />;
-  return <StationTabs initial={(await searchParams).open === "parties" ? "parties" : "check-in"} />;
+  const { open } = await searchParams;
+  return <StationTabs initial={open === "parties" || open === "check-in" ? open : "home"} />;
 }

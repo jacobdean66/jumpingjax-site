@@ -1,68 +1,75 @@
 "use client";
 
-import { useState } from "react";
-import { CalendarDays, ExternalLink, House, TicketCheck } from "lucide-react";
+import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ExternalLink, House } from "lucide-react";
+import { stationLabel, recordVisit } from "./visits";
 
-const stations = [
-  { id: "parties", label: "Parties", path: "/admin/facility", icon: CalendarDays },
-  { id: "check-in", label: "Check-in", path: "/admin/check-in", icon: TicketCheck },
-] as const;
-type Station = typeof stations[number]["id"];
+const subscribe = () => () => {};
+const ids = [0, 1] as const;
+type Tab = typeof ids[number];
 
-export function StationTabs({ initial }: { initial: Station }) {
-  const [active, setActive] = useState(initial);
+// The outer app owns the tabs. Inside either tab /admin is the ordinary
+// dashboard, including when a client-side navigation returns there.
+export function StationTabs({ initial = "home", children }: {
+  initial?: "parties" | "check-in" | "home";
+  children?: ReactNode;
+}) {
+  const topLevel = useSyncExternalStore(subscribe, () => window === window.top, () => false);
+  if (!topLevel) return children ?? null;
+  const start = initial === "parties" ? "/admin/facility" : initial === "check-in" ? "/admin/check-in" : "/admin";
+  return <Workspace start={start} />;
+}
+
+function Workspace({ start }: { start: string }) {
+  const [active, setActive] = useState<Tab>(0);
   const [both, setBoth] = useState(false);
-  function open(id: Station) {
-    if (id !== initial) setBoth(true);
-    setActive(id);
+  const [labels, setLabels] = useState([stationLabel(start), stationLabel("/admin")]);
+  const frames = useRef<(HTMLIFrameElement | null)[]>([]);
+  const visits = useRef<string[][]>([[], []]);
+
+  function connect(frame: HTMLIFrameElement, id: Tab) {
+    if (frames.current[id] === frame) return;
+    frames.current[id] = frame;
+    function observe() {
+      const url = frame.contentDocument?.location;
+      if (!url || url.origin !== location.origin) return;
+      const label = stationLabel(url.pathname);
+      setLabels(old => old[id] === label ? old : old.map((v, i) => i === id ? label : v));
+      recordVisit(visits.current[id], url);
+    }
+    frame.addEventListener("load", observe);
+    frame.addEventListener("station-visit", observe);
+    frame.addEventListener("station-back", event => {
+      event.preventDefault();
+      const stack = visits.current[id];
+      stack.pop();
+      frame.contentWindow?.location.replace(stack.at(-1) ?? "/admin");
+    });
+    observe();
   }
 
-  // Each screen owns its own document so even a form submission or date
-  // change can reload one screen without clearing the other one's work.
-  function connect(frame: HTMLIFrameElement) {
-    const doc = frame.contentDocument;
-    if (!doc || doc.documentElement.hasAttribute("data-station-bound")) return;
-    doc.documentElement.setAttribute("data-station-bound", "");
-    doc.addEventListener("click", event => {
-      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.defaultPrevented) return;
-      const link = (event.target as Element | null)?.closest<HTMLAnchorElement>("a[href]");
-      if (!link || link.target || link.hasAttribute("download")) return;
-      const url = new URL(link.href);
-      if (url.origin !== location.origin) return;
-      const station = stations.find(s => (
-        url.pathname === s.path && !url.search && (!url.hash || url.hash === "#check-in-desk")
-      ) || (
-        url.pathname === "/admin/stations" && url.searchParams.get("open") === s.id
-      ));
-      if (station && station.id !== frame.dataset.station) {
-        event.preventDefault();
-        event.stopPropagation();
-        doc.querySelectorAll(".admin-navigation details[open]").forEach(el => el.removeAttribute("open"));
-        open(station.id);
-      } else if (url.pathname === "/admin/stations" || (link.closest(".admin-navigation") && url.pathname !== frame.dataset.path)) {
-        event.preventDefault();
-        event.stopPropagation();
-        if (!station) location.assign(url.href);
-      }
-    }, true);
-  }
-
-  const current = stations.find(s => s.id === active)!;
   return <div className="flex h-dvh flex-col bg-slate-100">
-    <nav aria-label="Front desk screens" className="flex shrink-0 items-center justify-center gap-1 bg-slate-950 p-1.5 text-white sm:gap-3 print:hidden">
-      <a href="/admin" aria-label="Front Desk" title="Front Desk" className="flex size-11 items-center justify-center rounded-xl hover:bg-slate-700"><House size={20} /></a>
-      {stations.map(({ id, label, icon: Icon }) =>
-        <button key={id} type="button" aria-pressed={active === id} onClick={() => open(id)}
-          className="flex min-h-11 items-center gap-1.5 rounded-xl px-2.5 text-sm font-bold hover:bg-slate-700 aria-pressed:bg-cyan-300 aria-pressed:text-slate-950 sm:px-6">
-          <Icon size={18} aria-hidden />{label}
+    <nav aria-label="Admin tabs" className="flex shrink-0 items-center justify-center gap-1 bg-slate-950 p-1.5 text-white sm:gap-3 print:hidden">
+      <button type="button" aria-label="Front Desk in this tab" title="Front Desk in this tab"
+        onClick={() => frames.current[active]?.contentWindow?.location.assign("/admin")}
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-slate-700"><House size={20} /></button>
+      {ids.map(id =>
+        <button key={id} type="button" aria-pressed={active === id} aria-label={`Tab ${id + 1}, ${labels[id]}`}
+          onClick={() => { if (id === 1) setBoth(true); setActive(id); }}
+          className="flex min-h-11 min-w-0 max-w-60 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-bold hover:bg-slate-700 aria-pressed:bg-cyan-300 aria-pressed:text-slate-950 sm:px-5">
+          <span className="shrink-0 rounded-md border border-current px-1.5 text-xs">{id + 1}</span>
+          <span className="truncate">{labels[id]}</span>
         </button>)}
-      <a href={current.path} target="_blank" rel="noopener" title={`Open ${current.label} separately`}
-        aria-label={`Open ${current.label} separately`} className="flex size-11 items-center justify-center rounded-xl hover:bg-slate-700"><ExternalLink size={19} /></a>
+      <button type="button" title="Open current page separately" aria-label="Open current page separately"
+        onClick={() => {
+          const url = frames.current[active]?.contentDocument?.location;
+          if (url?.origin === location.origin) window.open(url.href, "_blank", "noopener");
+        }}
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-slate-700"><ExternalLink size={19} /></button>
     </nav>
-    {stations.map(({ id, label, path }) => (both || initial === id) &&
-      <iframe key={id} title={label} data-station={id} data-path={path} src={path}
-        ref={frame => { if (frame?.contentDocument?.readyState === "complete") connect(frame); }}
-        onLoad={event => connect(event.currentTarget)}
+    {ids.map(id => (id === 0 || both) &&
+      <iframe key={id} title={`Tab ${id + 1}`} data-station={id} src={id === 0 ? start : "/admin"}
+        ref={frame => { if (frame) connect(frame, id); }}
         hidden={active !== id} className="min-h-0 w-full flex-1 border-0" />)}
   </div>;
 }
