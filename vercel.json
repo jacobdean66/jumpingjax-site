@@ -1,5 +1,6 @@
 {
   "crons": [
+    { "path": "/api/cron/invitation-artwork", "schedule": "* * * * *" },
     { "path": "/api/cron/viral-trends", "schedule": "17 */6 * * *" },
     { "path": "/api/cron/marketing-renders", "schedule": "*/5 * * * *" },
     { "path": "/api/cron/party-memories", "schedule": "* * * * *" },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { requestBrowserPrint } from "@/lib/browser-print";
 
 import { notifyInvitationAgent } from "@/lib/facility-parties/invitations/agent-client";
@@ -9,6 +9,7 @@ export function PrintButton({
   label,
   invitation,
   choosePrinter = false,
+  autoPrint = false,
   orientation,
 }: {
   label: string;
@@ -19,14 +20,35 @@ export function PrintButton({
     bookingId?: string;
   };
   choosePrinter?: boolean;
+  autoPrint?: boolean;
   orientation?: "portrait" | "landscape";
 }) {
   const [printBlocked, setPrintBlocked] = useState(false);
   const [edgePrintUrl, setEdgePrintUrl] = useState<string | null>(null);
   const [assetError, setAssetError] = useState("");
 
+  const control = useRef<HTMLButtonElement>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!autoPrint) return;
+    let attempts = 0;
+    const timer = window.setInterval(() => {
+      const sheet = document.querySelector(".invitation-print-document");
+      const images = Array.from(sheet?.querySelectorAll<HTMLImageElement>("img") ?? []);
+      if (started.current || ++attempts > 150) {
+        window.clearInterval(timer);
+        if (!started.current) setAssetError("Check that all pages loaded, then choose Print.");
+        return;
+      }
+      if (!sheet || !images.length || images.some(image => !image.complete || !image.naturalWidth) || document.fonts?.status === "loading") return;
+      window.clearInterval(timer);
+      control.current?.click();
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [autoPrint]);
   const button = (
     <button
+      ref={control}
       type="button"
       onClick={() => {
         if (invitation?.bookingId) {
@@ -43,6 +65,7 @@ export function PrintButton({
             return;
           }
         }
+        started.current = true;
         setAssetError("");
         if (invitation) {
           notifyInvitationAgent({

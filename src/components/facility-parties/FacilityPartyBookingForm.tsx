@@ -86,7 +86,7 @@ const FACILITY_DRINK_CHOICES = [
 ] as const;
 
 const PAYMENT_METHOD_CHOICES = ["Cash", "Card"] as const;
-const CHILD_GENDER_CHOICES = ["Boy", "Girl"] as const;
+const CHILD_GENDER_CHOICES = ["Boy", "Girl", "No preference"] as const;
 
 const PARTY_KIND_CHOICES: {
   id: FacilityPartyKind;
@@ -164,6 +164,7 @@ export function FacilityPartyBookingForm({
   const [customerPhone, setCustomerPhone] = useState("");
   const [parentName, setParentName] = useState("");
   const [childNameDraft, setChildNameDraft] = useState<string | null>(null);
+  const [partyMemories, setPartyMemories] = useState(false);
   const [childGender, setChildGender] = useState("");
   const [childAgeDraft, setChildAgeDraft] = useState<string | null>(null);
   const [partyThemeDraft, setPartyThemeDraft] = useState<string | null>(null);
@@ -557,12 +558,13 @@ export function FacilityPartyBookingForm({
           phone: request.customerPhone,
           parent_name: parentName.trim(),
           child_name: childName.trim(),
+          party_memories: partyMemories,
           child_gender: childGender.trim(),
           child_age: childAge.trim(),
           party_theme: partyTheme.trim(),
           invitation_option_index: invitationSnapshot.optionIndex,
           invitation_alternates_used: invitationSnapshot.alternatesUsed,
-          invitation_theme_token: themeDesign?.confirmationToken,
+          invitation_theme_token: invitationCreationPreference === "create" ? themeDesign?.confirmationToken : undefined,
           balloon_colors: balloonColors.trim(),
           table_cloth_colors: tableClothColors.trim(),
           drink_choice: drinkChoice.trim(),
@@ -1153,6 +1155,12 @@ export function FacilityPartyBookingForm({
                     placeholder="Princess, Sonic, sports, glow party..."
                   />
                 </label>
+                <label className="flex items-start gap-3 rounded-xl border border-cyan-400/30 p-3">
+                  <input type="checkbox" className="mt-1 size-5 shrink-0" checked={partyMemories} onChange={e => setPartyMemories(e.target.checked)} />
+                  <span><strong>Enable Party Memories</strong>
+                    <span className="block text-sm text-slate-300">Let checked-in guests upload party photos. You approve which photos and party video to share.</span>
+                  </span>
+                </label>
                 {partyTheme.trim() && invitationCreationPreference !== "office_generic" ? (
                   <InvitationThemeSearch
                     key={partyTheme}
@@ -1175,10 +1183,19 @@ export function FacilityPartyBookingForm({
                       Birthday invitations
                     </legend>
                     <p className="mt-1 text-sm leading-relaxed text-slate-300">
-                      Optional — create themed invitations now, or get generic
-                      ones from the office later.
+                      We’ll prepare a themed invitation when your party is confirmed. You can also choose your own picture now or request generic invitations from the office.
                     </p>
                     <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <button type="button" aria-pressed={!invitationCreationPreference}
+                        className={`rounded-xl border px-3 py-3 text-left text-sm font-semibold ${!invitationCreationPreference ? "border-cyan-300 bg-cyan-300/15 text-white" : "border-white/10 bg-white/5 text-slate-200"}`}
+                        onClick={() => {
+                          setInvitationCreationPreference(null);
+                          setThemeDesign(null);
+                          setInvitationOverride(null);
+                          setInvitationDeliveryPreference("print");
+                        }}>
+                        Create for me when confirmed
+                      </button>
                       {FACILITY_INVITATION_CREATION_PREFERENCES.map(
                         (preference) => {
                           const active =
@@ -1259,6 +1276,11 @@ export function FacilityPartyBookingForm({
                         </div>
                         <div className="grid gap-3">
                           <p className="text-sm text-cyan-100">After you submit your booking, choose to email your invitation link or download the file.</p>
+
+                        </div>
+                      </div>
+                    ) : null}
+                    {invitationCreationPreference !== "office_generic" && (
                             <label className="block rounded-xl border border-white/10 bg-[#071326]/55 p-3">
                               <span className="text-xs font-bold uppercase tracking-wider text-cyan-100">
                                 Number of invitations
@@ -1281,9 +1303,7 @@ export function FacilityPartyBookingForm({
                                 Printed four per letter-size page. Choose 4 through 28 in groups of four.
                               </span>
                             </label>
-                        </div>
-                      </div>
-                    ) : null}
+                    )}
                   </fieldset>
                 ) : null}
                 <div className="grid gap-4 sm:grid-cols-2">

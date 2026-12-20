@@ -435,6 +435,7 @@ export async function POST(req: NextRequest) {
           party_theme: String(party_theme ?? "").trim(),
           invitation: {
             ...invitationSnapshot,
+            partyMemories: body.party_memories === true,
             ...(invitationCreationPreference
               ? { creationPreference: invitationCreationPreference }
               : {}),

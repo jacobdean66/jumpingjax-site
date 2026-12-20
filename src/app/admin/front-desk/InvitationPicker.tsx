@@ -1,3 +1,4 @@
+import { QuickInvitation } from "./QuickInvitation";
 import Link from "next/link";
 import type { loadPartyTaskBookings } from "@/lib/admin/operations";
 import { invitationCorrectionHref } from "@/lib/facility-parties/invitations/correction";
@@ -66,9 +67,10 @@ export function InvitationPicker({ bookings, error, q, view, correction, page }:
                   {booking.childName && booking.childName !== booking.customerName && `${booking.customerName} · `}
                   <span className={deposit === "paid" ? "text-emerald-800" : "text-amber-800"}>{deposit === "paid" ? "Deposit paid" : deposit === "review" ? "Deposit needs verification" : "Deposit not paid"}</span>
                 </p>
+                {active && !correction && <QuickInvitation id={booking.id} />}
                 <div className="mt-2 flex flex-wrap items-center gap-x-2 text-sm font-bold">
-                  <Link href={correction ? invitationCorrectionHref(correction, booking.id) : invite} prefetch={false} className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-3 text-white">{correction ? "Correct invitation" : "Make / Print"}</Link>
-                  {active && <Link href={`${invite}?edit=details#invitation-details`} prefetch={false} aria-label="Edit invitation details" className="inline-flex min-h-11 min-w-11 items-center justify-center text-sky-800 underline">Edit</Link>}
+                  <Link href={correction ? invitationCorrectionHref(correction, booking.id) : invite} prefetch={false} className="inline-flex min-h-11 items-center rounded-full bg-slate-950 px-3 text-white">{correction ? "Correct invitation" : "Make / Edit Invitations"}</Link>
+                  {active && <Link href={`${invite}?edit=details#invitation-details`} prefetch={false} aria-label="Edit invitation details" className="inline-flex min-h-11 min-w-11 items-center justify-center text-sky-800 underline">Edit Details</Link>}
                   <details className="open:basis-full">
                     <summary className="cursor-pointer py-3 text-sky-800">Details</summary>
                     <p className="text-xs font-normal text-slate-600">Booking #{booking.id}</p>

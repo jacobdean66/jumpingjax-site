@@ -1,0 +1,63 @@
+import { verifyAdminAccess } from "@/lib/admin/session";
+import { isValidBookingId } from "@/lib/admin/booking-edit";
+import { privateJson, validateOwnerPost } from "@/lib/security/request-guard";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { quickView } from "@/lib/facility-parties/invitations/quick-view";
+import { z } from "zod";
+type Context = { params: Promise<{ id: string }> };
+export async function GET(_: Request, { params }: Context) {
+  const { id } = await params;
+  if (!(await verifyAdminAccess()).ok || !isValidBookingId(id))
+    return privateJson({ error: "Unavailable" }, 403);
+  return privateJson(await quickView(id));
+}
+export async function POST(req: Request, { params }: Context) {
+  const { id } = await params;
+  if (!(await verifyAdminAccess()).ok || !isValidBookingId(id))
+    return privateJson({ error: "Unavailable" }, 403);
+  const rejected = validateOwnerPost(req);
+  if (rejected) return rejected;
+  const parsed = z
+    .object({
+      revision: z.string(),
+      action: z.enum(["gender", "generate"]),
+      gender: z.enum(["Boy", "Girl", "No preference"]).optional(),
+      palette: z.enum(["Boy", "Girl", "No preference"]).optional(),
+    })
+    .safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return privateJson({ error: "Invalid option" }, 400);
+  const input = parsed.data;
+  const info = await quickView(id);
+  const conflict = () =>
+    privateJson({ error: "Party changed. Refresh and retry." }, 409);
+  if (info.busy || input.revision !== info.revision) return conflict();
+  const db = createServiceRoleClient();
+  if (input.action === "gender" && input.gender) {
+    await db
+      .from("facility_bookings")
+      .update({ child_gender: input.gender })
+      .eq("id", id)
+      .in("status", ["pending", "approved", "confirmed"])
+      .select("id")
+      .single()
+      .throwOnError();
+  } else if (input.action === "generate" && info.canGenerate) {
+    const jobs = () => db.from("invitation_jobs");
+    const values = {
+      booking_id: id,
+      state: "queued",
+      request_id: crypto.randomUUID(),
+      updated_at: new Date().toISOString(),
+      palette: input.palette ?? null,
+    };
+    const { data } = await jobs()
+      .update(values)
+      .eq("booking_id", id)
+      .in("state", ["review", "ready"])
+      .select()
+      .maybeSingle()
+      .throwOnError();
+    if (!data && (await jobs().insert(values)).error) return conflict();
+  } else return conflict();
+  return privateJson(await quickView(id));
+}
