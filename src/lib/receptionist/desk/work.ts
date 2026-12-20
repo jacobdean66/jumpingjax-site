@@ -68,6 +68,12 @@ export function chooseMode(q: string): Mode {
     )
   )
     return "repair";
+  // An employee can report a concrete failure without using a coding command.
+  if (
+    /\b(?:admin|dashboard|website|page|button|link|print(?:ing)?|tabs?|checkout|form)\b/i.test(q) &&
+    /\b(?:broken|does(?:n't|n’t| not) work|won['’]t (?:open|load|save|print)|keeps? (?:crashing|resetting|redirecting|freezing)|nothing happens|shows? (?:an? )?error|fails? to (?:open|load|save|print))\b/i.test(q) &&
+    !/\b(?:no longer|fixed now|do not fix)\b/i.test(q)
+  ) return "repair";
   return "ask";
 }
 export function proposal(mode: Mode, draft: unknown) {

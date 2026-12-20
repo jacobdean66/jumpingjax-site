@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
     "/api/social-posts/*/direct-clip": ["./.generated/venue-encoder.br"],
     "/api/social-posts/studio": ["./.generated/venue-encoder.br"],
     "/api/social-posts/photo-journey": ["./.generated/venue-encoder.br"],
+    "/api/admin/receptionist/sol": ["./.generated/agent-repository-index.json"],
     "/api/admin/agents/supervisor-chat": ["./.generated/agent-repository-index.json"],
     "/api/facility/invitations/themes/*": ["./public/invitation-library/**/*.png"],
   },

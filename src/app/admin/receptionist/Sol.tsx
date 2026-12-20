@@ -465,7 +465,7 @@ export function Sol({
                   {owner && work && (
                     <Proposal work={work} run={run} busy={busy} />
                   )}
-                  <PageLinks
+                  {!work?.repair && model !== "Navigation check" && <PageLinks
                     pages={
                       navigation(
                         role,
@@ -474,9 +474,9 @@ export function Sol({
                         answer,
                       ).links
                     }
-                  />
+                  />}
                   {model === "Site directory" && <small>Site directory</small>}
-                  {model !== "Site directory" && model !== "Saved answer" && (
+                  {model !== "Navigation check" && model !== "Site directory" && model !== "Saved answer" && (
                     <>
                       <small>
                         {model || "Direct checks"} ·{" "}

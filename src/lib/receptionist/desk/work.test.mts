@@ -6,6 +6,9 @@ test("questions stay questions, requests prepare bounded review panels", () => {
   assert.equal(chooseMode("Add a rental for $250"), "catalog");
   assert.equal(chooseMode("Change the homepage heading"), "copy");
   assert.equal(chooseMode("Fix the broken button"), "repair");
+  assert.equal(chooseMode("The inventory page won't load"), "repair");
+  assert.equal(chooseMode("Nothing happens when clicking the save button"), "repair");
+  assert.equal(chooseMode("The page is no longer broken"), "ask");
   assert.equal(chooseMode("Build a tool for calls"), "tool");
   assert.equal(
     proposal("repair", {

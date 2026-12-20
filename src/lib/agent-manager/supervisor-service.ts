@@ -1,4 +1,5 @@
 import "server-only";
+import { inspectNavigation, navigationFault } from "./navigation-repair";
 
 import { RENTALS } from "@/data/rentals";
 import { getAnsweringMachineReadiness } from "@/lib/answering-machine/readiness";
@@ -285,7 +286,13 @@ export async function runSupervisorConversation(message: string, actorId: string
         const history = await loadSupervisorConversation(4, actorId);
         const previousAction = history[0]?.relatedAction;
         const acceptsEditor = !pictureCount && /^(?:(?:ok(?:ay)?|yes|sure)[,!.]?\s*)?(?:let['’]?s do (?:that|it)|do (?:that|it)|go ahead|open it|send (?:me )?the link|yes please|please do)[.!?]*$/i.test(message.trim());
-        if (acceptsEditor && previousAction?.kind === "party_invitation") {
+        if (!pictureCount && navigationFault(message, history[0]?.question)) {
+          const review = await inspectNavigation(reader.execute);
+          await reader.execute("prepare_code_repair", review.repair);
+          reply = review.diagnosis + (reader.actions.length
+            ? " Open Review coding request to inspect the proposed repair. Nothing has been queued."
+            : " I could not prepare the repair form.");
+        } else if (acceptsEditor && previousAction?.kind === "party_invitation") {
           followUpAction = previousAction;
           reply = "Open the invitation editor below to make your changes.";
         } else {

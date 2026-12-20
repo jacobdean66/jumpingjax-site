@@ -1,3 +1,5 @@
+import { inspectNavigation, navigationFault } from "@/lib/agent-manager/navigation-repair";
+import { createInvestigationReader } from "@/lib/agent-manager/investigation-service";
 import {
   cleanText,
   copyFields,
@@ -511,12 +513,23 @@ export async function POST(req: Request) {
     );
   }
   const mode = v.mode ?? "ask";
+  const fault = !v.tool && (mode === "ask" || mode === "repair") &&
+    navigationFault(v.question, v.history.at(-1)?.q);
+  const review = fault && owner
+    ? await inspectNavigation(createInvestigationReader({}, req.signal).execute)
+    : undefined;
+  const repairWork = review ? { repair: review.repair } : undefined;
   const nav = navigation(
     auth.role,
     v.question,
     v.history.map((t) => t.q),
   );
   if (v.screen || v.tool || mode !== "ask") nav.direct = undefined;
+  if (fault) {
+    nav.direct = review
+      ? review.diagnosis + " If this persists, open Review repair below and check the draft before starting a paid coding run. Nothing has been queued."
+      : "Switching tabs should keep your work open. Save your work and reopen the app once. If it continues, give the owner this report to open in Sol for review. “Admin tabs or print windows keep going back to Front Desk.”";
+  }
   const settings =
     mode === "copy" ? await loadSiteSettings().catch(() => null) : null;
   const evidence: Evidence = nav.direct
@@ -528,7 +541,7 @@ export async function POST(req: Request) {
       : await inspect(v.question, owner).catch(() => ({}));
   if (
     owner &&
-    (mode === "repair" ||
+    (review || mode === "repair" ||
       /repair (status|queue)|pending repairs/i.test(v.question))
   )
     evidence.repairs = await repairStatus(auth.identity.id).catch(
@@ -540,6 +553,7 @@ export async function POST(req: Request) {
       answer: nav.direct ?? answer,
       evidence,
       failed: !nav.direct,
+      work: repairWork,
     });
   if (!upstream)
     return fallback("Sol is disconnected. Only direct checks are shown.");
@@ -661,6 +675,8 @@ export async function POST(req: Request) {
           warning =
             "Could not verify the current website settings. Open Website Settings to review.";
       }
+      if (fault)
+        return privateJson({ answer: nav.direct, model: "Navigation check", evidence, saved, work: repairWork });
       if (answer)
         return privateJson({ answer, model, evidence, saved, work, warning });
     }
