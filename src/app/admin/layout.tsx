@@ -1,9 +1,6 @@
 import "./admin-navigation.css";
 import "./admin-experience.css";
 import { AdminExperience } from "./AdminExperience";
-import { DashboardLaunch } from "./DashboardLaunch";
-import { FrontDeskDashboard } from "./FrontDeskDashboard";
-import { verifyAdminAccess } from "@/lib/admin/session";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -21,20 +18,8 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function AdminLayout({
+export default function AdminLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const auth = await verifyAdminAccess();
-  return (
-    <AdminExperience>
-      {children}
-      <DashboardLaunch
-        home={
-          auth.ok ? (
-            <FrontDeskDashboard role={auth.role} name={auth.identity.name} />
-          ) : null
-        }
-      />
-    </AdminExperience>
-  );
+  return <AdminExperience>{children}</AdminExperience>;
 }

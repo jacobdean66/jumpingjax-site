@@ -9,7 +9,7 @@ const manifest: MetadataRoute.Manifest = {
   description:
     "Jumping Jax waiver search, Open Play check-in, attendance, and reporting.",
   start_url: "/admin",
-  launch_handler: { client_mode: "navigate-existing" },
+  launch_handler: { client_mode: "focus-existing" },
   scope: "/",
   display: "standalone",
   background_color: "#f8fafc",

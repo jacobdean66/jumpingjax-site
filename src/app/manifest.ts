@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     short_name: "Jumping Jax",
     description: "Jumping Jax booking, scheduling, and operations dashboard.",
     start_url: "/admin",
-    launch_handler: { client_mode: "navigate-existing" },
+    launch_handler: { client_mode: "focus-existing" },
     scope: "/",
     display: "standalone",
     background_color: "#07131e",

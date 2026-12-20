@@ -121,30 +121,3 @@
 .desk-bar .desk-sol {display:inline-flex;align-items:center;justify-content:center;min-height:44px;line-height:1.15;border-radius:14px;background:#143979;color:white;padding:6px clamp(6px,2vw,20px);font-size:clamp(12px,3vw,17px)}
 
 .desk-bar .jax-brand { order:-2; }
-
-dialog.dashboard-reopen[open] {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  width: 100%;
-  height: 100dvh;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0 0 max(8px, env(safe-area-inset-bottom));
-  border: none;
-  background: #07131e;
-  color: white;
-  overscroll-behavior: contain;
-}
-.dashboard-reopen .admin-home-theme.jax-dashboard { height: 100%; min-height: 0; }
-.dashboard-resume {
-  justify-self: center;
-  min-height: 44px;
-  padding: 8px 18px;
-  border-radius: 24px;
-  background: #14324b;
-  color: #a4ffef;
-  font-weight: 700;
-}
