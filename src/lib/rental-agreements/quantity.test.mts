@@ -34,15 +34,15 @@ test("approval and calendar keep the original price even after catalog changes",
 });
 
 import { rentalCardInstructions } from "../payments/rental-approval";
-import { SWIPESIMPLE_RENTAL_PAYMENT_URL } from "../payments/swipesimple";
 import { createTestInvoice } from "../invoices/shared";
-test("one approval link for the complete matching card invoice only",async()=>{
+test("payment instructions for the complete matching card invoice only",async()=>{
  const invoice = {...createTestInvoice(),kind:"rental" as const,bookingId:"123",lineItems:[
   {id:"table",description:"Table",quantity:10,unitPrice:8},{id:"chairs",description:"Chairs",quantity:80,unitPrice:3}
  ],deliveryFee:40,tax:0,discount:0,paymentsReceived:0};
  const load=async()=>invoice;
  const text=await rentalCardInstructions("confirm","Card","123",360,load);
- assert.equal(text?.split(SWIPESIMPLE_RENTAL_PAYMENT_URL).length,2);
+ assert.doesNotMatch(text!, /swipesimple\.com\/links/);
+ assert.match(text!, /jumpingjaxllc\.com\/contact/);
  assert.match(text!,/370\.80/);
  for(const action of ["reject","cancel","pending"])assert.equal(await rentalCardInstructions(action,"Card","123",360,load),null);
  assert.equal(await rentalCardInstructions("confirm","Cash","123",360,load),null);

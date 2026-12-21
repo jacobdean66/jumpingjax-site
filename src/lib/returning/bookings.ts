@@ -10,7 +10,6 @@ import { loadBookingPaymentMap } from "@/lib/payments/store";
 import { rentalCardInstructions } from "@/lib/payments/rental-approval";
 import {
   SWIPESIMPLE_FACILITY_DEPOSIT_URL,
-  SWIPESIMPLE_RENTAL_PAYMENT_URL,
 } from "@/lib/payments/swipesimple";
 import {
   rentalCalendarIds,
@@ -247,8 +246,7 @@ export async function details(db: DB, email: string, k: Key) {
         async () => i,
       );
       if (message) {
-        url = SWIPESIMPLE_RENTAL_PAYMENT_URL;
-        info = message.replace(url, "").trim();
+        info = message;
       }
     }
   }

@@ -6,7 +6,11 @@ import ts from "typescript";
 import * as payments from "../../lib/payments/booking-payments";
 import * as links from "../../lib/payments/swipesimple";
 
-type Element = { type: string; props: Record<string, any> };
+type Element = { type: string; props: Record<string, unknown> & {
+  children?: string | unknown[];
+  onClick: () => void;
+  onChange: (event: { target: { value: string } }) => void;
+} };
 function harness(balanceCents: number | null, depositRecorded = true) {
   const state: unknown[] = [];
   let cursor = 0;
@@ -27,7 +31,7 @@ function harness(balanceCents: number | null, depositRecorded = true) {
     cursor = 0;
     const root = exports.BookingPaymentButton!({ bookingId: "party", kind: "facility", customerEmail: null, balanceCents, depositRecorded });
     const elements: Element[] = [];
-    function walk(node: any) { if (Array.isArray(node)) node.forEach(walk); else if (node?.props) { elements.push(node); walk(node.props.children); } }
+    function walk(node: Element | Element[] | undefined) { if (Array.isArray(node)) node.forEach(walk); else if (node?.props) { elements.push(node); walk(node.props.children as Element | Element[] | undefined); } }
     walk(root);
     return elements;
   };
@@ -48,7 +52,7 @@ test("staff can switch away from an already recorded deposit and enter the remai
   elements = render();
   assert.equal(elements.find(e => e.props["aria-label"] === "Payment amount")!.props.value, "99.80");
   assert.equal(elements.find(e => e.props.type === "submit")!.props.disabled, false);
-  assert.equal(elements.find(e => e.type === "a")!.props.href, links.SWIPESIMPLE_GENERAL_PAYMENT_URL);
+  assert.equal(elements.some(e => e.type === "a"), false);
 });
 
 test("Mark as paid opens a balance payment for the exact outstanding amount, with or without a deposit", () => {

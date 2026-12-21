@@ -40,7 +40,6 @@ import { DriverLocationTracker } from "./DriverLocationTracker";
 import { DriverLogoutButton } from "./DriverLogoutButton";
 import { PrintButton } from "@/app/admin/PrintButton";
 import {
-  SWIPESIMPLE_RENTAL_PAYMENT_URL,
   adjustedCardTotal,
   formatPaymentAmount,
 } from "@/lib/payments/swipesimple";
@@ -777,14 +776,7 @@ function StopCard({
                 {formatPaymentAmount(adjustedCardTotal(task.total))}.
               </p>
             ) : null}
-            <a
-              href={SWIPESIMPLE_RENTAL_PAYMENT_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="mb-3 flex min-h-12 w-full items-center justify-center rounded-xl bg-sky-600 px-4 py-3 text-sm font-black text-white hover:bg-sky-700"
-            >
-              Open secure rental payment
-            </a>
+            <p className="mb-3 text-sm font-bold">Use the card reader or contact the office. Confirm payment only after approval.</p>
             <PaymentConfirmForm
               token={token}
               date={date}

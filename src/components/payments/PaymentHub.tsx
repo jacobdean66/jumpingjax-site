@@ -1,19 +1,16 @@
 /* eslint-disable @next/next/no-img-element */
+import qr from "qrcode-generator";
+import Link from "next/link";
 import { CreditCard, ExternalLink, QrCode, ReceiptText } from "lucide-react";
 import {
   FACILITY_DEPOSIT_AMOUNT,
   SWIPESIMPLE_FACILITY_DEPOSIT_URL,
-  SWIPESIMPLE_GENERAL_PAYMENT_URL,
-  SWIPESIMPLE_RENTAL_PAYMENT_URL,
   adjustedCardTotal,
-  buildPaymentQrCodeUrl,
   formatPaymentAmount,
 } from "@/lib/payments/swipesimple";
 
 type PaymentHubProps = {
   bookingId?: string | null;
-  rentalAmount?: number | null;
-  showGeneralPayment?: boolean;
   showQrCodes?: boolean;
 };
 
@@ -36,6 +33,9 @@ function PaymentOption({
   detail,
   showQrCode,
 }: PaymentOptionProps) {
+  const code = qr(0, "M");
+  code.addData(href);
+  code.make();
   return (
     <article className="grid gap-5 border-t border-slate-200 py-7 first:border-t-0 md:grid-cols-[1fr_auto] md:items-center">
       <div>
@@ -62,7 +62,7 @@ function PaymentOption({
       {showQrCode ? (
         <div className="w-fit border border-slate-200 bg-white p-3">
           <img
-            src={buildPaymentQrCodeUrl(href, 180)}
+            src={code.createDataURL(6, 24)}
             alt={`QR code for ${title}`}
             width={180}
             height={180}
@@ -80,14 +80,8 @@ function PaymentOption({
 
 export function PaymentHub({
   bookingId,
-  rentalAmount,
-  showGeneralPayment = true,
   showQrCodes = true,
 }: PaymentHubProps) {
-  const validRentalAmount =
-    typeof rentalAmount === "number" && Number.isFinite(rentalAmount) && rentalAmount > 0
-      ? rentalAmount
-      : null;
   const depositCardTotal = adjustedCardTotal(FACILITY_DEPOSIT_AMOUNT);
 
   return (
@@ -122,30 +116,14 @@ export function PaymentHub({
         showQrCode={showQrCodes}
       />
 
-      <PaymentOption
-        title="Rental payment"
-        description="Pay an approved inflatable, foam-party, accessory, or delivery rental in full. Enter the base rental total provided by Jumping Jax; SwipeSimple adds the 3% card adjustment."
-        href={SWIPESIMPLE_RENTAL_PAYMENT_URL}
-        buttonLabel="Pay rental in full"
-        amountLabel={
-          validRentalAmount !== null
-            ? `${formatPaymentAmount(validRentalAmount)} rental total + 3% = ${formatPaymentAmount(adjustedCardTotal(validRentalAmount))} card total`
-            : undefined
-        }
-        detail="Enter the approved base amount and your rental booking number in SwipeSimple."
-        showQrCode={showQrCodes}
-      />
-
-      {showGeneralPayment ? (
-        <PaymentOption
-          title="General payment"
-          description="Use this for another amount requested by Jumping Jax, including front-counter or miscellaneous payments."
-          href={SWIPESIMPLE_GENERAL_PAYMENT_URL}
-          buttonLabel="Make a general payment"
-          detail="Enter the base amount and a booking, invoice, or reference number. SwipeSimple adds 3%."
-          showQrCode={showQrCodes}
-        />
-      ) : null}
+      <article className="border-t border-slate-200 py-7">
+        <h2 className="text-xl font-black text-slate-950">Rentals and other payments</h2>
+        <p className="mt-2 text-sm text-slate-700">
+          Contact our team with your booking number for help paying the approved amount.
+          The party deposit above is for facility bookings only. Never send card details by message.
+        </p>
+        <Link className="mt-4 inline-block font-bold text-emerald-800 underline" href="/contact">Contact Jumping Jax</Link>
+      </article>
 
       <div className="border-t border-slate-200 pt-5 text-sm leading-relaxed text-slate-600">
         <p className="font-bold text-slate-900">Before paying</p>

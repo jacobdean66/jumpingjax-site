@@ -2,7 +2,6 @@
 import qr from "qrcode-generator";
 import {
   PartyPopper,
-  Truck,
   CreditCard,
   QrCode,
   ArrowUpRight,
@@ -12,8 +11,6 @@ import { Detail } from "@/components/payments/DeskControls";
 import {
   FACILITY_DEPOSIT_AMOUNT,
   SWIPESIMPLE_FACILITY_DEPOSIT_URL,
-  SWIPESIMPLE_GENERAL_PAYMENT_URL,
-  SWIPESIMPLE_RENTAL_PAYMENT_URL,
   adjustedCardTotal,
   formatPaymentAmount,
 } from "@/lib/payments/swipesimple";
@@ -27,23 +24,6 @@ const options = [
     note: `$${FACILITY_DEPOSIT_AMOUNT} deposit + 3% · Balance in cash`,
     instruction:
       "Enter the facility booking number in the Invoice Number field.",
-  },
-  {
-    title: "Rental payment",
-    icon: Truck,
-    href: SWIPESIMPLE_RENTAL_PAYMENT_URL,
-    price: "Pay in full",
-    note: "Approved rental total + 3%",
-    instruction: "Enter the approved base amount and rental booking number.",
-  },
-  {
-    title: "General payment",
-    icon: CreditCard,
-    href: SWIPESIMPLE_GENERAL_PAYMENT_URL,
-    price: "Custom amount",
-    note: "Counter or other payment + 3%",
-    instruction:
-      "Enter the base amount and a booking, invoice or reference number.",
   },
 ].map((option) => {
   const code = qr(0, "M");
@@ -99,6 +79,13 @@ export function Checkout() {
             </article>
           ),
         )}
+        <article>
+          <CreditCard className="pd-icon" aria-hidden />
+          <h2>Rentals and general payments</h2>
+          <p>Use the POS for in-person payments. For remote payments, select Invoices in SwipeSimple and send the approved amount to the customer.</p>
+          <p className="pd-guide">Check the booking and balance first. Record payment only after approval.</p>
+          <div className="pd-actions"><a href="https://swipesimple.com/transactions" target="_blank" rel="noreferrer">Open SwipeSimple <ArrowUpRight size={18} /></a></div>
+        </article>
       </div>
       <p className="pd-safe">
         <ShieldCheck size={18} />

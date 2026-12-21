@@ -1,7 +1,7 @@
 import { calculateInvoiceTotals, type BookingInvoice } from "../invoices/shared";
-import { adjustedCardTotal, formatPaymentAmount, SWIPESIMPLE_RENTAL_PAYMENT_URL } from "./swipesimple";
+import { adjustedCardTotal, formatPaymentAmount } from "./swipesimple";
 
-// Only include the existing rental processor in a staff-approved card order.
+// Only show payment instructions in a staff-approved card order.
 // Never invite full payment against a partial payment or a changed invoice.
 export async function rentalCardInstructions(
   action: string,
@@ -17,10 +17,9 @@ export async function rentalCardInstructions(
         invoice.paymentsReceived !== 0 || calculateInvoiceTotals(invoice).balanceDue !== approved) return null;
     return [
       "If you have already paid, please do not pay again.",
-      "To pay the entire rental by card, enter booking number " + bookingId +
-      " and the base amount of " + formatPaymentAmount(approved) + ".",
-      "SwipeSimple adds 3% for a card total of " + formatPaymentAmount(adjustedCardTotal(approved)) + ".",
-      SWIPESIMPLE_RENTAL_PAYMENT_URL,
+      "For booking number " + bookingId + ", the approved rental amount is " + formatPaymentAmount(approved) + ".",
+      "With the 3% card adjustment the total is " + formatPaymentAmount(adjustedCardTotal(approved)) + ".",
+      "Contact Jumping Jax for payment instructions at https://jumpingjaxllc.com/contact. Never send card details by message.",
     ].join("\n");
   } catch {
     // An unavailable ledger cannot authorize a request for payment.
