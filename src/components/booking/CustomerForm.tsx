@@ -270,7 +270,7 @@ export function CustomerForm({ value, onChange, step, errors }: Props) {
         </label>
         <label className={step === 2 ? "block" : "hidden"}>
           <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Setup surface
+            Will setup be inside or outside?
           </span>
           <select
             name="setupSurface"
@@ -281,13 +281,14 @@ export function CustomerForm({ value, onChange, step, errors }: Props) {
             onChange={(e) => patch({ setupSurface: e.target.value })}
             className="mt-1.5 w-full appearance-none rounded-xl border border-white/15 bg-[#071326]/80 px-3 py-3 text-base text-white outline-none ring-cyan-400/0 transition focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-400/30 aria-[invalid=true]:border-rose-400 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-rose-400/25"
           >
-            <option value="">Select surface</option>
-            <option value="Decide later">Decide later</option>
-            <option value="Grass">Grass</option>
-            <option value="Concrete">Concrete</option>
-            <option value="Asphalt">Asphalt</option>
-            <option value="Indoor">Indoor</option>
+            <option value="">Choose location and surface</option>
+            <option value="Indoor">Inside</option>
+            <option value="Grass">Outside on grass</option>
+            <option value="Concrete">Outside on concrete</option>
+            <option value="Asphalt">Outside on asphalt</option>
+            <option value="Outdoor / other surface">Outside on another surface</option>
             <option value="Other / unsure">Other / unsure</option>
+            <option value="Decide later">Decide later</option>
           </select>
 
           {errors.setupSurface && <p id="error-setupSurface" className="mt-2 text-sm font-semibold text-rose-200">{errors.setupSurface}</p>}
