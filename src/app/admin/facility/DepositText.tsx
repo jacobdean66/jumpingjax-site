@@ -5,6 +5,7 @@ import { SWIPESIMPLE_FACILITY_DEPOSIT_URL, FACILITY_DEPOSIT_AMOUNT } from "@/lib
 type Party = Pick<AdminFacilityBooking, "phone" | "total" | "startTime" | "status" | "paymentEntries" | "depositPaidOverride">;
 
 export function depositDraft(party: Party) {
+  if (!SWIPESIMPLE_FACILITY_DEPOSIT_URL) return null;
   const to = mobile(party.phone);
   if (!to || party.status !== "pending" || !(Date.parse(party.startTime) > Date.now()) ||
       party.depositPaidOverride || !(Number(party.total) >= FACILITY_DEPOSIT_AMOUNT) ||

@@ -659,14 +659,13 @@ export function FacilityPartyBookingForm({
         {pricingPreview?.total === 0 ? <p className="mt-6 font-bold text-emerald-200">This party is free. No deposit or payment is due.</p> : <div className="mt-6 border-t border-white/10 pt-6">
           <p className="text-sm font-black text-white">Facility party deposit</p>
           <p className="mt-2 text-sm leading-relaxed text-slate-300">
-            Pay the $50 deposit by card now. SwipeSimple adds the 3% card
-            adjustment, for a total of $51.50. The remaining balance is paid in cash.
+            Online payment links are paused. Contact our team with your booking number to arrange the $50 deposit. The remaining balance is paid in cash.
           </p>
           <Link
-            href={`/payments${successBookingId ? `?booking=${encodeURIComponent(successBookingId)}` : ""}`}
+            href="/contact"
             className="mt-4 inline-flex min-h-12 items-center justify-center rounded-md bg-emerald-400 px-5 py-3 text-sm font-black text-emerald-950 hover:bg-emerald-300"
           >
-            Pay facility deposit
+            Contact Jumping Jax
           </Link>
         </div>}
       </div>

@@ -234,8 +234,7 @@ export async function details(db: DB, email: string, k: Key) {
       invoice.balanceDue >= 50
     ) {
       url = SWIPESIMPLE_FACILITY_DEPOSIT_URL;
-      info =
-        "Use the $50 party deposit link only if you have not already paid.";
+      info = url ? "Use the $50 party deposit link only if you have not already paid." : "Contact Jumping Jax to arrange your $50 deposit.";
     }
     if (k.kind === "rental" && b.status === "approved") {
       const message = await rentalCardInstructions(

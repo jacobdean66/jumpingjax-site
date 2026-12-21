@@ -1,5 +1,5 @@
-export const SWIPESIMPLE_FACILITY_DEPOSIT_URL =
-  "https://swipesimple.com/links/lnk_b9bb3d8ad1dde33bf500f0ca77665060";
+// Online payment links are paused. No checkout URL should be sent to a client.
+export const SWIPESIMPLE_FACILITY_DEPOSIT_URL: string | null = null;
 
 export const SWIPESIMPLE_CARD_ADJUSTMENT_RATE = 0.03;
 export const FACILITY_DEPOSIT_AMOUNT = 50;

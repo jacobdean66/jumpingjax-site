@@ -88,7 +88,7 @@ export async function POST(req: Request) {
       return privateJson({nonce,drafted:true});
     }
     let offer: string | null = null;
-    if (kind === "facility" && before && d.url === SWIPESIMPLE_FACILITY_DEPOSIT_URL && !r.deposit_text_at) {
+    if (kind === "facility" && before && d.url && d.url === SWIPESIMPLE_FACILITY_DEPOSIT_URL && !r.deposit_text_at) {
       const row = await db.from("facility_bookings").select("phone,total").eq("id",r.booking_id).single();
       const to = mobile(row.data?.phone);
       if (to && Number(row.data?.total) >= 50 && before === await revision(db,email,key)) {

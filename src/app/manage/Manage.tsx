@@ -387,24 +387,8 @@ export default function Manage() {
                       </details>
                     </section>
                   )}
-                  {item.url && !mode && (
-                    <>
-                      <p className="whitespace-pre-line">
-                        {es
-                          ? item.kind === "facility"
-                            ? "Depósito de $50. No pague dos veces."
-                            : "Use el número de reserva y el monto base. Se agrega un 3% por tarjeta. No pague dos veces."
-                          : item.info}
-                      </p>
-                      <a
-                        className={button}
-                        href={item.url}
-                        rel="noreferrer noopener"
-                        target="_blank"
-                      >
-                        {t("Open payment link", "Abrir enlace de pago")}
-                      </a>
-                    </>
+                  {item.info && !mode && (
+                    <p>{t("Online payments are paused. Contact Jumping Jax for payment help.", "Los pagos en línea están en pausa. Contacta a Jumping Jax para obtener ayuda.")}</p>
                   )}
                   <details className="rounded-xl border border-sky-200 p-3">
                     <summary className="font-bold cursor-pointer">

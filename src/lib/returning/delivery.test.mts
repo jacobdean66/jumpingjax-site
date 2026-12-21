@@ -15,13 +15,11 @@ test("delivery edits accept notes, withdrawal and local times only for a reviewe
   }
 });
 
-test("only unpaid future pending parties with valid numbers get the fixed deposit draft", () => {
+test("paused checkout never produces a deposit text, even for an eligible party", () => {
   const party = {status:"pending", startTime:"2099-01-01T12:00:00Z", total:200,
     phone:"(864) 555-0123", depositPaidOverride:null, paymentEntries:[]};
-  const draft = depositDraft(party)!;
-  assert.equal(draft.to, "+18645550123");
-  assert.ok(draft.message.includes("$50"));
-  assert.ok(draft.message.endsWith(SWIPESIMPLE_FACILITY_DEPOSIT_URL));
+  assert.equal(SWIPESIMPLE_FACILITY_DEPOSIT_URL, null);
+  assert.equal(depositDraft(party), null);
   for (const patch of [{phone:"invalid"}, {depositPaidOverride:true}, {status:"cancelled"},
     {status:"confirmed"}, {total:0}, {total:null}, {startTime:"2020-01-01"}]) {
     assert.equal(depositDraft({...party, ...patch}), null);

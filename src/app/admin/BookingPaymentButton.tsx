@@ -10,9 +10,6 @@ import {
   type BookingPaymentKind,
   type BookingPaymentMethod,
 } from "@/lib/payments/booking-payments";
-import {
-  SWIPESIMPLE_FACILITY_DEPOSIT_URL,
-} from "@/lib/payments/swipesimple";
 
 type Props = {
   bookingId: string;
@@ -67,7 +64,6 @@ export function BookingPaymentButton({
     : 0;
   const feeCents =
     parsedCents > 0 ? processingFeeCents(parsedCents, method) : 0;
-  const isDeposit = kind === "facility" && purpose === "deposit";
 
   async function recordPayment(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -197,14 +193,7 @@ export function BookingPaymentButton({
                 Record the remaining balance after receiving payment to mark this party as paid in full.
               </p>
             ) : null}
-            {isDeposit ? <a
-              href={SWIPESIMPLE_FACILITY_DEPOSIT_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-emerald-700 px-4 py-2 text-sm font-black text-emerald-800 hover:bg-emerald-50"
-            >
-              Open secure $50 deposit checkout
-            </a> : <p className="mt-4 font-bold">Collect payment at the POS or send a fixed invoice from SwipeSimple. Verify approval before recording payment.</p>}
+            <p className="mt-4 font-bold">Online payment links are paused. Collect payment at the POS and verify approval before recording it.</p>
             <p className="mt-2 text-xs font-semibold text-slate-500">
               Use booking #{bookingId} as the SwipeSimple invoice number.
             </p>
