@@ -43,6 +43,18 @@ export function CustomerForm({ value, onChange, step, errors }: Props) {
   const patch = (partial: Partial<CustomerFields>) =>
     onChange(previous => ({ ...previous, ...partial }));
 
+  const [outsideSelected, setOutsideSelected] = useState(false);
+  const inside = value.setupSurface === "Indoor";
+  const outside = !inside && (outsideSelected || ["Grass", "Concrete", "Asphalt", "Outdoor / other surface"].includes(value.setupSurface));
+  function chooseLocation(location: "Inside" | "Outside" | "Decide later") {
+    if ((inside && location === "Inside") || (outside && location === "Outside")) return;
+    setOutsideSelected(location === "Outside");
+    patch({
+      setupSurface: location === "Inside" ? "Indoor" : location === "Outside" ? "" : "Decide later",
+      setupAccess: "",
+    });
+  }
+
   const mapSrc = useMemo(() => {
     if (!addressResult) return null;
     const query = encodeURIComponent(
@@ -120,6 +132,26 @@ export function CustomerForm({ value, onChange, step, errors }: Props) {
 
   return (
     <div className={step === 4 ? "hidden" : "grid gap-4 sm:grid-cols-2"}>
+        {(step === 1 || step === 2) && (
+          <fieldset className="sm:col-span-2 rounded-xl border border-cyan-300/30 p-4">
+            <legend className="px-1 text-base font-bold text-white">Will setup be inside or outside?</legend>
+            <div className="flex flex-wrap gap-2">
+              {(["Inside", "Outside", "Decide later"] as const).map((location) => {
+                const chosen = location === "Inside" ? inside : location === "Outside" ? outside : !outside && value.setupSurface === "Decide later";
+                return (
+                  <button type="button" key={location} onClick={() => chooseLocation(location)}
+                    aria-pressed={chosen}
+                    className={`min-h-11 rounded-xl border px-4 font-bold ${chosen ? "border-cyan-200 bg-cyan-200 text-slate-950" : "border-white/30 text-white hover:bg-white/10"}`}>
+                    {location}
+                  </button>
+                );
+              })}
+            </div>
+            {inside && <p className="mt-3 text-sm text-cyan-100">For inflatables, check the clear height below lights, fans and beams. Include that height and the narrowest doorway in your setup notes. Our team will check the fit.</p>}
+            {outside && <p className="mt-3 text-sm text-cyan-100">Choose the ground surface in delivery details. Include gates, slopes and power access in your notes.</p>}
+            {value.setupNotes && <p className="mt-2 text-sm text-slate-300">If you changed locations, check your setup notes before continuing.</p>}
+          </fieldset>
+        )}
         <label className={step === 1 ? "block sm:col-span-2" : "hidden"}>
           <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
             Full name
@@ -268,9 +300,9 @@ export function CustomerForm({ value, onChange, step, errors }: Props) {
             are included; after that, mileage is $2 per one-way mile.
           </p>
         </label>
-        <label className={step === 2 ? "block" : "hidden"}>
+        <label className={step === 2 && !inside && (outside || value.setupSurface !== "Decide later") ? "block" : "hidden"}>
           <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Will setup be inside or outside?
+            {outside ? "Outdoor surface" : "Setup location and surface"}
           </span>
           <select
             name="setupSurface"
@@ -282,7 +314,8 @@ export function CustomerForm({ value, onChange, step, errors }: Props) {
             className="mt-1.5 w-full appearance-none rounded-xl border border-white/15 bg-[#071326]/80 px-3 py-3 text-base text-white outline-none ring-cyan-400/0 transition focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-400/30 aria-[invalid=true]:border-rose-400 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-rose-400/25"
           >
             <option value="">Choose location and surface</option>
-            <option value="Indoor">Inside</option>
+            {!outside && <option value="Indoor">Inside</option>}
+            {outside && <option value="Outdoor / surface undecided">Outside — decide surface later</option>}
             <option value="Grass">Outside on grass</option>
             <option value="Concrete">Outside on concrete</option>
             <option value="Asphalt">Outside on asphalt</option>
@@ -295,7 +328,7 @@ export function CustomerForm({ value, onChange, step, errors }: Props) {
         </label>
         <label className={step === 2 ? "block sm:col-span-2" : "hidden"}>
           <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Setup access
+            {inside ? "Building access" : "Setup access"}
           </span>
           <select
             name="setupAccess"
@@ -309,11 +342,11 @@ export function CustomerForm({ value, onChange, step, errors }: Props) {
             <option value="">Select access</option>
             <option value="Decide later">Decide later</option>
             <option value="Vehicle can drive to setup area">
-              Vehicle can drive to setup area
+              {inside ? "Vehicle can reach the indoor setup area" : "Vehicle can drive to setup area"}
             </option>
             <option value="Hand trucks required">Hand trucks required</option>
             <option value="Stairs, hills, or narrow gate">
-              Stairs, hills, or narrow gate
+              {inside ? "Stairs or a narrow doorway" : "Stairs, hills, or narrow gate"}
             </option>
             <option value="Other / unsure">Other / unsure</option>
           </select>
@@ -343,7 +376,7 @@ export function CustomerForm({ value, onChange, step, errors }: Props) {
         </label>
         <label className={step === 2 ? "block sm:col-span-2" : "hidden"}>
           <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Setup notes — enter details or choose an answer below
+            {inside ? "Setup notes — ceiling clearance, doorway width and power" : "Setup notes — enter details or choose an answer below"}
           </span>
           <textarea
             name="setupNotes"
@@ -354,7 +387,7 @@ export function CustomerForm({ value, onChange, step, errors }: Props) {
             value={value.setupNotes}
             onChange={(e) => patch({ setupNotes: e.target.value })}
             className="mt-1.5 w-full resize-y rounded-xl border border-white/15 bg-[#071326]/80 px-3 py-3 text-base text-white outline-none ring-cyan-400/0 transition placeholder:text-slate-600 focus:border-cyan-400/50 focus:ring-2 focus:ring-cyan-400/30 aria-[invalid=true]:border-rose-400 aria-[invalid=true]:ring-2 aria-[invalid=true]:ring-rose-400/25"
-            placeholder="Gate width, slope, stairs, power location, or anything we should know"
+            placeholder={inside ? "Clear height, doorway width, stairs, elevator or outlet location" : "Gate width, slope, stairs, power location, or anything we should know"}
           />
           <span className="mt-3 flex flex-wrap gap-3">
             {["No additional notes", "Decide later"].map((answer) => (
