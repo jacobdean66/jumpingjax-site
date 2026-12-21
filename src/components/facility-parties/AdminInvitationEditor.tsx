@@ -19,7 +19,12 @@ import {
   type InvitationSnapshot,
 } from "@/lib/facility-parties/invitations/snapshot";
 
-const Studio = dynamic(() => import("./studio/Studio"), { ssr: false });
+const Studio = dynamic(() => import("./studio/Studio"), {
+  ssr: false,
+  loading: ({ error, retry }) => error
+    ? <button type="button" className="min-h-12 font-bold text-sky-900 underline" onClick={retry}>Designer failed to load. Try again</button>
+    : <p role="status" className="py-3">Loading invitation designer…</p>,
+});
 
 export function AdminInvitationEditor(props: {
   snapshot: InvitationSnapshot;
@@ -159,11 +164,60 @@ export function AdminInvitationEditor(props: {
 
   return (
     <div className="invite-workspace print:hidden">
-      <MemoriesSwitch id={props.bookingId}/>
+      <h2 className="text-xl font-black text-slate-950">Edit invitation</h2>
+      <p className="mt-1 mb-3 text-slate-700">Choose what to change. You can edit the wording before choosing a picture.</p>
+      <InvitationDetailsEditor
+        {...props}
+        snapshot={
+          design
+            ? {
+                ...props.snapshot,
+                sourceText: design.sourceText,
+                confirmedTheme: design.theme,
+                approvedPrint: undefined,
+                optionIndex,
+              }
+            : props.snapshot
+        }
+      />
+      <details
+        className="my-2 rounded-xl border border-sky-300 bg-sky-50 px-3"
+        open={Boolean(props.initialRequest)}
+      >
+        <summary className="flex cursor-pointer items-center gap-2 py-4 font-bold text-slate-900">
+          <Sparkles size={18} aria-hidden className="text-indigo-700" />
+          Ask the Invitation Agent
+          <ChevronDown className="ml-auto" size={18} aria-hidden />
+        </summary>
+        <InvitationCorrectionEditor
+          {...display}
+          original={props}
+          selection={design}
+          savedRevision={props.revision}
+          key={props.revision+props.initialRequest}
+          onInspire={inspire}
+          onPicture={confirmPicture}
+          artwork={currentArt}
+          artworkLabel={reference?.label ?? design?.theme.label ?? query}
+        />
+      </details>
+      <Studio
+        key={props.revision}
+        {...display}
+        selection={design}
+        optionIndex={optionIndex}
+        onSaved={finish}
+        onRemix={item => {
+          if (!item.picture) return;
+          setReference({ path: item.picture.theme.imagePath, label: item.picture.sourceText });
+          restore(item);
+        }}
+        onReference={setReference}
+      />
       <section
         id="create-invitation"
         aria-label="Invitation artwork"
-        className="scroll-mt-4 pb-5"
+        className="mt-4 scroll-mt-4 border-t border-slate-200 py-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-bold text-slate-950">
@@ -177,14 +231,14 @@ export function AdminInvitationEditor(props: {
           {!needsPicture && !design && (
             <button
               type="button"
-              className="min-h-11 text-sm font-bold text-sky-800"
+              className="min-h-12 rounded-xl bg-sky-900 px-4 font-bold text-white"
               onClick={() => {
                 setSearching(!searching);
                 setError("");
                 setSaved(false);
               }}
             >
-              {searching ? "Cancel" : "Change picture"}
+              {searching ? "Cancel" : savedPicture ? "Choose another picture" : "Add a picture"}
             </button>
           )}
         </div>
@@ -204,7 +258,7 @@ export function AdminInvitationEditor(props: {
             <input
               id="admin-invitation-theme"
               className="mt-1 w-full rounded-xl border border-slate-300 p-3 text-base text-slate-950"
-              placeholder="Search by theme or character"
+              placeholder="For example, space rockets"
               maxLength={160}
               value={query}
               onPaste={upload.paste}
@@ -272,19 +326,6 @@ export function AdminInvitationEditor(props: {
           </div>
         )}
         {currentArt && <InvitationScenes restored={restored} childAge={display.childAge} bookingId={props.bookingId} source={{path:currentArt,label:reference?.label ?? design?.theme.label ?? props.snapshot.confirmedTheme?.label ?? query,design:design?.theme.imagePath===currentArt?design:undefined}} onUse={confirmPicture}/>}
-        <Studio
-          key={props.revision}
-          {...display}
-          selection={design}
-          optionIndex={optionIndex}
-          onSaved={finish}
-          onRemix={item=>{
-           if(!item.picture)return;
-           setReference({path:item.picture.theme.imagePath,label:item.picture.sourceText});
-           restore(item);
-          }}
-          onReference={setReference}
-        />
         {design && !props.snapshot.studio && (
           <details className="mt-3">
             <summary className="cursor-pointer py-3 text-sm font-bold text-sky-800">
@@ -326,41 +367,7 @@ export function AdminInvitationEditor(props: {
           </p>
         )}
       </section>
-      <InvitationDetailsEditor
-        {...props}
-        snapshot={
-          design
-            ? {
-                ...props.snapshot,
-                sourceText: design.sourceText,
-                confirmedTheme: design.theme,
-                approvedPrint: undefined,
-                optionIndex,
-              }
-            : props.snapshot
-        }
-      />
-      <details
-        className="border-t border-slate-200"
-        open={Boolean(props.initialRequest)}
-      >
-        <summary className="flex cursor-pointer items-center gap-2 py-4 font-bold text-slate-900">
-          <Sparkles size={18} aria-hidden className="text-indigo-700" />
-          Ask the Invitation Agent
-          <ChevronDown className="ml-auto" size={18} aria-hidden />
-        </summary>
-        <InvitationCorrectionEditor
-          {...display}
-          original={props}
-          selection={design}
-          savedRevision={props.revision}
-          key={props.revision+props.initialRequest}
-          onInspire={inspire}
-          onPicture={confirmPicture}
-          artwork={currentArt}
-          artworkLabel={reference?.label ?? design?.theme.label ?? query}
-        />
-      </details>
+      <MemoriesSwitch id={props.bookingId}/>
     </div>
   );
 }

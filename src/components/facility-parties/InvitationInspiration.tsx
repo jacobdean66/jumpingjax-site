@@ -91,18 +91,18 @@ export function InvitationInspiration({ input, theme, onConfirmed, prompt, disab
     try {
       if (action === "cast") {
         const label = additional ? newTheme.trim() : theme.trim();
-        const empty = { names: [], sources: [], selected: [] };
-        if (additional) {
-          if (!label || duplicate || groups.length >= 3) return;
-          setOthers([...others, {...empty, theme: label}]);
-          setNewTheme("");
-          changeCast(cast);
-        } else changeCast(empty);
+        if (additional && (!label || duplicate || groups.length >= 3)) return;
+        // An empty selection disables generation. Commit only after lookup succeeds.
         const result = await postArtwork(endpoint, { action, theme: label }, signal);
         if (!signal.aborted) {
-          const list = { names: result.names, sources: result.sources, selected: selectAll ? result.names : [] };
-          if (additional) setOthers([...others, {...list, theme: label}]);
-          else changeCast(list);
+          if (!Array.isArray(result.names) || !result.names.length)
+            throw new Error("No characters found. Try another theme or enter names yourself.");
+          const list = { names: result.names, sources: result.sources ?? [], selected: selectAll ? result.names : [] };
+          if (additional) {
+            setOthers([...others, {...list, theme: label}]);
+            setNewTheme("");
+            changeCast(cast);
+          } else changeCast(list);
         }
         return;
       }
@@ -170,6 +170,10 @@ export function InvitationInspiration({ input, theme, onConfirmed, prompt, disab
   return <div ref={picker} className="mt-4 border-t border-white/20 pt-4">
     {!cast && <button className="mb-2 min-h-11 rounded-xl bg-indigo-700 px-3 py-2 font-bold text-white" type="button"
       disabled={!!busy || disabled || !theme.trim()} onClick={() => void run("cast", undefined, false, wantsCast(description))}>Find characters in {theme}</button>}
+    {!cast && error && theme.trim() && <button type="button" className="block min-h-11 font-bold underline"
+      disabled={!!busy || disabled} onClick={() => { setError(""); changeCast({ names: [], sources: [], selected: [] }); }}>
+      Enter character names yourself
+    </button>}
     {cast && <div>
       <InvitationCast theme={theme} cast={cast} change={changeCast} disabled={!!busy || !!disabled}
         closeLabel={multi ? "Close all casts" : "Close cast"} />

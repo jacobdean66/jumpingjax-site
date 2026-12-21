@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { QuickInfo } from "@/lib/facility-parties/invitations/quick-view";
 import {
   quickQuantity,
@@ -15,8 +15,46 @@ import { InvitationBack } from "@/components/facility-parties/InvitationBack";
 import { encodeInvitationQr } from "@/components/facility-parties/InvitationQrSource";
 import "@fontsource/fredoka/latin-700.css";
 
+// Render at the printed card dimensions so fonts and QR codes scale together.
+function CardPreview({
+  size,
+  children,
+}: {
+  size: ReturnType<typeof sheetSize>;
+  children: ReactNode;
+}) {
+  const frame = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0);
+  const width = size.cardWidth * 96;
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) =>
+      setScale(entry.contentRect.width / width),
+    );
+    observer.observe(frame.current!);
+    return () => observer.disconnect();
+  }, [width]);
+  return (
+    <div
+      ref={frame}
+      className="relative mt-1 overflow-hidden bg-white text-left font-normal shadow"
+      style={{ aspectRatio: size.cardWidth / size.cardHeight }}
+    >
+      <div
+        className="absolute left-0 top-0 origin-top-left"
+        style={{
+          width,
+          height: size.cardHeight * 96,
+          transform: `scale(${scale})`,
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 const secondary =
-  "min-h-11 rounded-xl border border-sky-200 bg-white px-3 text-sky-900 disabled:opacity-50";
+  "min-h-12 rounded-xl border border-sky-200 bg-white px-3 text-sky-900 disabled:opacity-50";
 export function QuickInvitation({ id }: { id: string }) {
   const url =
     "/api/admin/facility/" + encodeURIComponent(id) + "/invitation/quick";
@@ -44,7 +82,8 @@ export function QuickInvitation({ id }: { id: string }) {
         warn("");
         if (data.busy) timer = setTimeout(load, 8000);
       } catch {
-        if (!controller.signal.aborted) warn("Couldn’t load invitation.");
+        if (!controller.signal.aborted)
+          warn("Quick Print is unavailable. You can still open the editor.");
       }
     }
     void load();
@@ -85,7 +124,7 @@ export function QuickInvitation({ id }: { id: string }) {
   const value = count ?? String(info?.quantity ?? 4);
   const rounded = quickQuantity(value);
   return (
-    <section className="mt-3 space-y-2 border-t border-slate-200 pt-2 text-sm font-bold">
+    <section className="mt-3 space-y-2 border-t border-slate-200 pt-3 text-base font-bold">
       {error && (
         <p role="alert">
           {error}{" "}
@@ -100,7 +139,7 @@ export function QuickInvitation({ id }: { id: string }) {
             <span>{info.theme || "Theme not set"}</span>
             <select
               aria-label="Child’s gender"
-              className="min-h-10 rounded-lg border px-1"
+              className="min-h-11 max-w-full rounded-lg border px-1"
               disabled={saving || info.busy}
               value={info.gender}
               onChange={(e) => void save("gender", e.target.value)}
@@ -144,14 +183,15 @@ export function QuickInvitation({ id }: { id: string }) {
               />
               <button
                 disabled={saving || info.busy || !usableTheme(theme)}
-                className="min-h-11 rounded-xl bg-sky-800 px-3 text-white disabled:opacity-50"
+                className="min-h-12 rounded-xl bg-sky-800 px-3 text-white disabled:opacity-50"
               >
                 Save &amp; Generate
               </button>
             </form>
           )}
-          {(view || info.canGenerate || info.busy) && (
+          {(view || info.canGenerate) && (
             <>
+              {view && <h3 className="pt-2 text-lg">Print saved copies</h3>}
               <form
                 action={
                   "/admin/facility/invitations/" +
@@ -165,37 +205,39 @@ export function QuickInvitation({ id }: { id: string }) {
                   else change(String(rounded));
                 }}
               >
-                <label className="text-xs">
-                  Quantity
-                  <input
-                    type="number"
-                    inputMode="numeric"
-                    min="1"
-                    max="200"
-                    required
-                    className="mt-1 block h-11 w-20 rounded-xl border border-slate-300 px-2 text-base"
-                    value={value}
-                    onChange={(e) => change(e.target.value)}
-                    onBlur={() => {
-                      if (rounded) change(String(rounded));
-                    }}
-                  />
-                </label>
+                {view && (
+                  <label className="text-base">
+                    Copies
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min="1"
+                      max="200"
+                      required
+                      className="mt-1 block h-12 w-20 rounded-xl border border-slate-300 px-2 text-base"
+                      value={value}
+                      onChange={(e) => change(e.target.value)}
+                      onBlur={() => {
+                        if (rounded) change(String(rounded));
+                      }}
+                    />
+                  </label>
+                )}
                 {!view && info.canGenerate && (
                   <button
                     type="button"
-                    className="min-h-11 rounded-xl bg-sky-800 px-4 text-white disabled:opacity-50"
+                    className="min-h-12 rounded-xl bg-sky-800 px-4 text-white disabled:opacity-50"
                     disabled={saving}
                     onClick={() => void save("generate")}
                   >
-                    {saving ? "Starting…" : "Generate Invitation"}
+                    {saving ? "Starting…" : "Create picture automatically"}
                   </button>
                 )}
                 {view && (
                   <>
                     <input type="hidden" name="count" value={rounded ?? ""} />
                     <button
-                      className="min-h-11 rounded-xl bg-sky-800 px-3 text-white disabled:opacity-40"
+                      className="min-h-12 rounded-xl bg-sky-800 px-3 text-white disabled:opacity-40"
                       disabled={!view || !rounded || saving}
                     >
                       Quick Print
@@ -208,63 +250,59 @@ export function QuickInvitation({ id }: { id: string }) {
                       aria-controls={"preview-" + id}
                       onClick={() => toggle(!open)}
                     >
-                      {open ? "Hide" : "View"}
+                      {open ? "Hide preview" : "Preview"}
                     </button>
                   </>
                 )}
               </form>
-              <p
-                aria-live="polite"
-                className="text-xs font-medium text-slate-600"
-              >
-                {rounded
-                  ? rounded +
-                    " invitations · " +
-                    rounded / 4 +
-                    (rounded === 4 ? " sheet" : " sheets") +
-                    " · 4 per sheet"
-                  : "Enter a whole number from 1 to 200."}
-              </p>
+              {view && (
+                <p
+                  aria-live="polite"
+                  className="text-base font-medium text-slate-700"
+                >
+                  {rounded
+                    ? rounded +
+                      " invitations · " +
+                      rounded / 4 +
+                      (rounded === 4 ? " sheet" : " sheets") +
+                      " · 4 per sheet"
+                    : "Enter a whole number from 1 to 200."}
+                </p>
+              )}
             </>
           )}
           {open && view && size && ready && (
             <div
               id={"preview-" + id}
-              className="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-2 text-center text-xs"
+              className="grid grid-cols-1 gap-3 rounded-xl bg-slate-100 p-2 text-center text-base"
             >
               <div>
                 Front
-                <div
-                  className="mt-1 overflow-hidden bg-white shadow"
-                  style={{ aspectRatio: size.cardWidth / size.cardHeight }}
-                >
+                <CardPreview size={size}>
                   <PartyInvitationCard
                     {...view}
                     compact
                     sheetMode
                     sheetReadable
                   />
-                </div>
+                </CardPreview>
               </div>
               <div>
                 Back
-                <div
-                  className="mt-1 overflow-hidden bg-white shadow"
-                  style={{ aspectRatio: size.cardWidth / size.cardHeight }}
-                >
+                <CardPreview size={size}>
                   <InvitationBack
                     guestUrl={ready.guestUrl}
                     image={encodeInvitationQr(ready.guestUrl, true)}
                     design={printedBackDesign(view.snapshot.backDesign, album)}
                     party={envelopeParty(view.snapshot, view)}
                   />
-                </div>
+                </CardPreview>
               </div>
             </div>
           )}
           {info.canGenerate && (
             <details>
-              <summary className="cursor-pointer py-1 text-sky-800">
+              <summary className="cursor-pointer py-3 text-sky-800">
                 Artwork options
               </summary>
               <div className="flex flex-wrap gap-2">

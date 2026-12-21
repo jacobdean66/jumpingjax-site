@@ -16,14 +16,14 @@ export function InvitationDetailsEditor({ initiallyOpen, ...props }: EditorProps
   const [visited, setVisited] = useState(Boolean(initiallyOpen));
   const panel = useRef<HTMLElement>(null);
 
-  return <section ref={panel} id="invitation-details" className="scroll-mt-4 border-t border-slate-200 print:hidden">
+  return <section ref={panel} id="invitation-details" className="scroll-mt-4 rounded-xl border border-sky-300 bg-sky-50 px-3 print:hidden">
       <button type="button" aria-expanded={open} className="flex min-h-14 w-full items-center gap-2 text-left font-bold text-slate-900" onClick={() => { setVisited(true); setOpen(!open); setSaved(false); }}>
         <TextCursorInput size={18} aria-hidden className="text-indigo-700"/>Edit invitation details <ChevronDown size={18} aria-hidden className={open ? "ml-auto rotate-180" : "ml-auto"}/>
       </button>
       {saved && <p role="status" className="mt-3 font-bold text-emerald-800">Invitation details saved.</p>}
 
       {visited && <div hidden={!open} className="pb-5">
-        <p className="text-sm text-slate-600">These edits leave the reservation and QR destination unchanged.</p>
+        <p className="text-sm text-slate-600">Change the name, date or wording below, then choose Save invitation details. This only changes the invitation.</p>
         <DetailsForm key={props.revision} {...props} onClose={success => {
           setSaved(success);
           setOpen(false);
@@ -75,7 +75,7 @@ function DetailsForm({ bookingId, revision, onClose, ...card }: EditorProps & { 
 
   return <form className="mt-5 grid grid-cols-1 items-start gap-6 lg:grid-cols-2" onSubmit={event => { event.preventDefault(); if (!busy) void save(); }}>
       <fieldset disabled={busy} className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-        {detailKeys.map(key => <label key={key} className="text-sm font-bold">{detailFields[key][0]}
+        {detailKeys.map(key => <label key={key} className="text-base font-bold">{detailFields[key][0]}
           <input ref={input => { if (input) inputs.current.set(key, input); else inputs.current.delete(key); }} className="mt-1 w-full text-base rounded-lg border border-slate-300 p-2.5 font-normal"
             value={details[key] ?? defaults[key]} maxLength={detailFields[key][1]}
             required={Boolean(defaults[key]) && ["childName","dateLabel","timeLabel","venueName","address"].includes(key)}
@@ -86,7 +86,7 @@ function DetailsForm({ bookingId, revision, onClose, ...card }: EditorProps & { 
               setDetails(next);
             }} />
         </label>)}
-        <label className="text-sm font-bold sm:col-span-2">Headline
+        <label className="text-base font-bold sm:col-span-2">Headline
           <input ref={input => { if (input) inputs.current.set("headline", input); else inputs.current.delete("headline"); }} className="mt-1 w-full text-base rounded-lg border border-slate-300 p-2.5 font-normal" value={customHeadline} maxLength={100} onChange={event => setHeadline(event.target.value)} placeholder="Automatic • Use {name} and {age} for party details" />
         </label>
         <div className="flex flex-wrap gap-3 sm:col-span-2">

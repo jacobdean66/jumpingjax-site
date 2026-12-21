@@ -71,7 +71,7 @@
     #create-invitation
     > section
     :is(
-      .text-white,
+      .text-white:not(button, a),
       .text-cyan-100,
       .text-cyan-200,
       .text-slate-300,
@@ -94,6 +94,7 @@
   .invite-workspace #create-invitation > section :is(input, textarea) {
     border-width: 1px;
   }
+  .invite-workspace #create-invitation > section button.text-white,
   .invite-workspace #create-invitation > section .bg-cyan-300 {
     background: #075985;
     color: white;
@@ -124,6 +125,14 @@
     :is(button, summary, a, input, textarea, select):focus-visible {
     outline: 3px solid #0284c7;
     outline-offset: 3px;
+  }
+  .invite-workspace :is(button, summary, textarea, select):not(.jjx-studio *, article *),
+  .invite-actions :is(a, button, summary) {
+    font-size: 1rem;
+    min-height: 48px;
+  }
+  .invite-workspace #create-invitation > section :is(p, button) {
+    font-size: 1rem;
   }
   .invite-workspace .jjx-studio header {
     padding-top: max(8px, env(safe-area-inset-top));
