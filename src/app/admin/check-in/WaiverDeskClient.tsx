@@ -63,9 +63,8 @@ export function WaiverDeskClient({
     [stage, setStage] = useState<"search" | "checkout">("search");
   const [method, setMethod] = useState<"cash" | "card" | null>(null),
     [passes, setPasses] = useState<string[]>([]),
-    [showPasses, setShowPasses] = useState(false),
     [manage, setManage] = useState(false);
-  const [showParty, setShowParty] = useState(false),
+  const [category, setCategory] = useState<"open_play" | "birthday" | null>(null),
     [birthdayPartyId, setBirthdayPartyId] = useState<string | null>(null);
   const [nameTarget, setNameTarget] = useState<EditableWaiverName | null>(null);
   const [addingKey, setAddingKey] = useState<string | null>(null);
@@ -93,11 +92,13 @@ export function WaiverDeskClient({
           ? 0
           : 1000,
     );
+  // A pass only counts while its guest is still in the group.
+  const activePasses = passes.filter((id) => ticket?.items.some((item) => item.id === id));
   const deduction =
     ticket?.items.reduce(
       (sum, item) =>
         sum +
-        (passes.includes(item.id)
+        (activePasses.includes(item.id)
           ? Math.min(
               passValue(item),
               Math.max(0, (item.amount_cents ?? 0) - item.credited_cents),
@@ -105,7 +106,7 @@ export function WaiverDeskClient({
           : 0),
       0,
     ) ?? 0;
-  const partyDeduction = showParty && birthdayPartyId ? base?.due ?? 0 : 0;
+  const partyDeduction = category === "birthday" && birthdayPartyId ? base?.due ?? 0 : 0;
   const due = Math.max(0, (base?.due ?? 0) - deduction - partyDeduction);
   useEffect(() => {
     if (error || message) feedback.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -119,7 +120,7 @@ export function WaiverDeskClient({
     setPasses([]);
     setMethod(null);
     setBirthdayPartyId(null);
-    setShowParty(false);
+    setCategory(null);
     attempt.current = null;
     setPendingCheckout(false);
     try {
@@ -138,7 +139,6 @@ export function WaiverDeskClient({
     setLoading(false);
     setGroupLoading(false);
     setStage("search");
-    setShowPasses(false);
     setSavedCheckoutId(null);
   }, [chooseTicket]);
   const refresh = useCallback(async () => {
@@ -174,9 +174,8 @@ export function WaiverDeskClient({
       if (restored) {
         setMethod(restored.method);
         setPasses(restored.passes);
-        setShowPasses(restored.passes.length > 0);
         setBirthdayPartyId(restored.birthdayPartyId ?? null);
-        setShowParty(!!restored.birthdayPartyId);
+        setCategory(restored.birthdayPartyId ? "birthday" : "open_play");
         setStage("checkout");
       }
     });
@@ -293,7 +292,7 @@ export function WaiverDeskClient({
       }
     }
   }
-  async function add(g: Guest) {
+  async function add(g: Guest, from: "results" | "group" = "group") {
     if (lock.current || readOnly || recovering || attempt.current || !idFor(g)) return;
     setMessage("");
     setSavedCheckoutId(null);
@@ -385,8 +384,17 @@ export function WaiverDeskClient({
         latest = await refresh();
       }
       setMessage(
-        `✓ ${g.fullName} checked in and added to the current checkout.`,
+        `✓ ${g.fullName} added to this group. Search the next name, or press Group complete.`,
       );
+      if (from === "results") {
+        // Ready for the next child straight away.
+        groupController.current?.abort();
+        setQuery("");
+        setResults([]);
+        setGroup(null);
+        setGroupLoading(false);
+        window.setTimeout(() => input.current?.focus(), 50);
+      }
     } catch (e) {
       setError(
         e instanceof Error
@@ -401,11 +409,13 @@ export function WaiverDeskClient({
   }
   async function complete() {
     if (lock.current || !ticket || !base?.ready || readOnly || recovering || isDeskTicketClosed(ticket)) return;
+    if (!category) { setError("Choose Open play or Birthday party for this group."); return; }
+    if (category === "birthday" && !birthdayPartyId) { setError("Choose the birthday party for this group."); return; }
     if (due > 0 && !method) {
       setError("Choose cash or card for the balance.");
       return;
     }
-    if (showParty && !birthdayPartyId) { setError("Choose the birthday party for this checkout group."); return; }
+    const passes = activePasses;
     const key = checkoutRequestKey(ticket.id, method, passes, birthdayPartyId);
     if (attempt.current && attempt.current.key !== key) {
       setError(
@@ -473,6 +483,8 @@ export function WaiverDeskClient({
     finally { lock.current = false; setBusy(false); }
   }
   const lines = ticket?.items ?? [];
+  const step = stage === "search" ? 1 : !category || (category === "birthday" && !birthdayPartyId) ? 2 : 3;
+  const selectedParty = (state.birthdayParties ?? []).find((party) => party.id === birthdayPartyId);
   const completed = (ticket as typeof ticket & { completed_at?: string })
     ?.completed_at;
   if (readOnly)
@@ -530,6 +542,14 @@ export function WaiverDeskClient({
         }}>Open saved checkout</button>
       )}
       </div>
+      <ol aria-label="Check-in steps" className="grid grid-cols-3 gap-2 text-center text-sm font-black">
+        {["1 · Build the group", "2 · Open play or birthday", "3 · Payment"].map((label, index) => (
+          <li key={label} aria-current={step === index + 1 ? "step" : undefined}
+            className={`rounded-xl border-2 px-2 py-2 ${step === index + 1 ? "border-emerald-700 bg-emerald-700 text-white" : step > index + 1 ? "border-emerald-300 bg-emerald-50 text-emerald-900" : "border-slate-200 bg-white text-slate-500"}`}>
+            {label}
+          </li>
+        ))}
+      </ol>
       <div
         className={`grid items-start gap-5 ${lines.length ? "lg:grid-cols-[minmax(0,1fr)_380px]" : ""}`}
       >
@@ -560,16 +580,16 @@ export function WaiverDeskClient({
                   }}
                 />
                 <p className="mt-2 text-sm text-slate-600">
-                  Click a name to check that person in and add them to checkout. Use View waiver group to add others on the same waiver.
+                  Click a name to add that person to the group, then search the next name. Use Show others on this waiver to add brothers, sisters or parents.
                 </p>
               </section>
               {groupLoading && <p role="status">Opening waiver group…</p>}
               {group && (
                 <section ref={groupPanel} className="scroll-mt-6 rounded-2xl border-2 border-cyan-200 bg-cyan-50 p-4">
-                  <h2 className="text-xl font-black">Original waiver group</h2>
+                  <h2 className="text-xl font-black">Others on this waiver</h2>
                   <p className="mt-2 text-sm text-slate-600">
-                    Click each person who is here. Keep searching to add
-                    customers from other groups.
+                    Click each person who is here to add them to the group. Keep
+                    searching to add people from other waivers.
                   </p>
                   <div className="mt-4 space-y-3">
                     {group.map((g) => {
@@ -604,11 +624,11 @@ export function WaiverDeskClient({
                             </span>
                             <span className="mt-1 block text-sm font-bold text-emerald-800">
                               {onTicket
-                                ? "✓ Checked in — in current checkout"
+                                ? "✓ In this group"
                                 : savedTicket ? "✓ Already checked in — open saved checkout"
                                 : g.expired || !g.checkInEligible
                                   ? "New waiver required"
-                                  : addingKey === g.selectionKey ? "Checking in…" : "Click name to check in"}
+                                  : addingKey === g.selectionKey ? "Adding…" : "Click name to add to group"}
                             </span>
                             {(g.expired || !g.checkInEligible) && <span className="mt-1 block text-sm font-semibold text-red-800">{g.expiresOnYmd && g.expiresOnYmd <= day ? `Waiver expired ${g.expiresOnYmd}. Complete a new waiver.` : !g.dobYmd ? "Birthdate missing. Complete a new waiver with a date of birth." : "A current waiver is required before admission."}</span>}
                           </button>
@@ -637,7 +657,7 @@ export function WaiverDeskClient({
                 </section>
               )}
               <section>
-                <h2 className="mb-3 text-xl font-black">Search results</h2>
+                {query.trim() && <h2 className="mb-3 text-xl font-black">Search results</h2>}
                 {loading ? (
                   <p role="status">Loading…</p>
                 ) : (
@@ -654,7 +674,7 @@ export function WaiverDeskClient({
                         className="min-h-20 w-full text-left disabled:cursor-default"
                         aria-pressed={!!savedTicket}
                         disabled={busy || recovering || pendingCheckout || onTicket || closed}
-                        onClick={() => void add(r)}
+                        onClick={() => void add(r, "results")}
                       >
                         <span className="block text-lg font-black">
                           {r.fullName}
@@ -663,10 +683,10 @@ export function WaiverDeskClient({
                           {r.birthYear ? `Born ${r.birthYear}` : "Birthdate missing"}
                         </span>
                         <span className={`mt-2 block font-black ${savedTicket ? "text-emerald-900" : r.expired || !r.checkInEligible ? "text-red-800" : "text-slate-800"}`}>
-                          {onTicket ? "✓ Checked in — in current checkout" : closed ? "✓ Checked in — checkout complete" : savedTicket ? "✓ Checked in — click to reopen unpaid checkout" : addingKey === r.selectionKey ? "Checking in…" : r.expired || !r.checkInEligible ? "New waiver required" : "Click name to check in"}
+                          {onTicket ? "✓ In this group" : closed ? "✓ Checked in — checkout complete" : savedTicket ? "✓ Checked in — click to reopen unpaid checkout" : addingKey === r.selectionKey ? "Adding…" : r.expired || !r.checkInEligible ? "New waiver required" : "Click name to add to group"}
                         </span>
                       </button>
-                      <button type="button" className="mt-3 min-h-11 text-sm font-bold underline" disabled={busy || groupLoading} onClick={() => void openGroup(r)}>View waiver group</button>
+                      <button type="button" className="mt-3 min-h-11 text-sm font-bold underline" disabled={busy || groupLoading} onClick={() => void openGroup(r)}>Show others on this waiver</button>
                       </div>
                     ); })}
                   </div>
@@ -679,101 +699,145 @@ export function WaiverDeskClient({
               </section>
             </>
           ) : (
+            step === 2 ? (
             <section className="rounded-2xl border border-slate-200 bg-white p-5">
-              <h1 className="text-3xl font-black">Checkout</h1>
+              <h1 className="text-3xl font-black">Open play or birthday party?</h1>
               <p className="mt-2 text-slate-600">
-                Choose cash, card, free passes, or a birthday party for free play.
+                Choose where this whole group of {lines.length} is going.
               </p>
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {(["card", "cash"] as const).map((m) => (
-                  <button
-                    type="button"
-                    key={m}
-                    disabled={busy || pendingCheckout || (due === 0 && !showParty)}
-                    aria-pressed={due > 0 && method === m}
-                    className={checkoutChoice(due > 0 && method === m)}
-                    onClick={() => { setShowParty(false); setBirthdayPartyId(null); setMethod(m); }}
-                  >
-                    {due > 0 && method === m && <span aria-hidden="true">✓ </span>}
-                    {m === "card" ? "Card" : "Cash"}
-                  </button>
-                ))}
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
-                  aria-expanded={showPasses}
-                  aria-controls="checkout-free-passes"
-                  aria-pressed={passes.length > 0}
                   disabled={busy || pendingCheckout}
-                  className={checkoutChoice(showPasses || passes.length > 0)}
-                  onClick={() => { setShowParty(false); setBirthdayPartyId(null); setShowPasses((v) => !v); }}
+                  aria-pressed={category === "open_play"}
+                  className={`${checkoutChoice(category === "open_play")} min-h-20 text-xl`}
+                  onClick={() => { setError(""); setBirthdayPartyId(null); setCategory("open_play"); window.scrollTo({ top: 0 }); }}
                 >
-                  {passes.length > 0 && <span aria-hidden="true">✓ </span>}
-                  Free pass
+                  Open play
                 </button>
-                <button type="button" aria-expanded={showParty} aria-controls="checkout-birthday-party" aria-pressed={showParty}
-                  disabled={busy || pendingCheckout || (base?.paid ?? 0) > 0} className={checkoutChoice(showParty)}
-                  onClick={() => { setShowParty(v => !v); setBirthdayPartyId(null); setPasses([]); setShowPasses(false); setMethod(null); }}>
-                  {showParty && <span aria-hidden="true">✓ </span>}Birthday party
+                <button
+                  type="button"
+                  aria-expanded={category === "birthday"}
+                  aria-controls="checkout-birthday-party"
+                  aria-pressed={category === "birthday"}
+                  disabled={busy || pendingCheckout || (base?.paid ?? 0) > 0}
+                  className={`${checkoutChoice(category === "birthday")} min-h-20 text-xl`}
+                  onClick={() => { setError(""); setPasses([]); setMethod(null); setBirthdayPartyId(null); setCategory("birthday"); }}
+                >
+                  Birthday party
                 </button>
               </div>
-              {showParty && <fieldset id="checkout-birthday-party" className="mt-5 rounded-xl border-2 border-emerald-200 p-4">
-                <legend className="px-2 font-black">Birthday party — free play</legend>
-                <label className="block font-bold">Choose birthday party
-                  <select value={birthdayPartyId ?? ""} disabled={busy || pendingCheckout} onChange={e => setBirthdayPartyId(e.target.value || null)}
-                    className="mt-2 min-h-12 w-full rounded-xl border-2 border-slate-300 bg-white px-3 text-slate-900">
-                    <option value="">Select a party</option>
-                    {(state.birthdayParties ?? []).map(party => <option key={party.id} value={party.id}>{party.label}</option>)}
-                  </select>
-                </label>
-                <p className="mt-3 text-sm text-slate-600">Everyone on this checkout will be checked into the selected party. Admission is free and uses no free passes.</p>
-                {!state.birthdayParties?.length && <p className="mt-2 font-bold text-amber-800">No birthday parties are available for this date. Use Refresh to check again.</p>}
-              </fieldset>}
-              <p role="status" className="mt-3 font-bold text-emerald-800">
-                {showParty ? birthdayPartyId ? "Birthday party — free play. No payment is due." : "Choose a birthday party to apply free play." : due > 0
-                  ? `Payment: ${method === "card" ? "Card" : method === "cash" ? "Cash" : "Choose cash or card"}${passes.length > 0 ? ` + ${passes.length} free ${passes.length === 1 ? "pass" : "passes"}` : ""}`
-                  : deduction > 0 ? "Free passes cover the balance." : "No payment is due."}
-              </p>
-              {showPasses && (
-                <fieldset id="checkout-free-passes" className="mt-5 space-y-3 rounded-xl border-2 border-emerald-200 p-4">
-                  <legend className="px-2 font-black">
-                    Assign free passes
-                  </legend>
-                  {lines
-                    .filter(
-                      (i) =>
-                        (i.amount_cents ?? 0) > i.credited_cents &&
-                        i.classification !== "watching_adult",
-                    )
-                    .map((item) => (
-                      <label
-                        key={item.id}
-                        className="flex min-h-12 items-center gap-3 font-bold"
+              {category === "birthday" && (
+                <fieldset id="checkout-birthday-party" className="mt-5 rounded-xl border-2 border-emerald-200 p-4">
+                  <legend className="px-2 font-black">Which birthday party?</legend>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {(state.birthdayParties ?? []).map((party) => (
+                      <button
+                        type="button"
+                        key={party.id}
+                        disabled={busy || pendingCheckout}
+                        className={`${checkoutChoice(false)} text-left`}
+                        onClick={() => { setError(""); setBirthdayPartyId(party.id); window.scrollTo({ top: 0 }); }}
                       >
-                        <input
-                          type="checkbox"
-                          className="h-5 w-5 accent-emerald-700"
-                          disabled={busy || pendingCheckout}
-                          checked={passes.includes(item.id)}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setPasses((p) =>
-                              checked
-                                ? [...p, item.id]
-                                : p.filter((id) => id !== item.id),
-                            );
-                          }}
-                        />
-                        {personFor(item)
-                          ? displayName(personFor(item)!)
-                          : "Guest"}{" "}
-                        — deduct {formatCents(passValue(item))}
-                      </label>
+                        {party.label}
+                      </button>
                     ))}
-                  <p className="text-sm text-slate-600">
-                    Each pass covers its recipient’s admission. Watching adults
-                    are already free.
-                  </p>
+                  </div>
+                  {!state.birthdayParties?.length && (
+                    <p className="font-bold text-amber-800">
+                      No birthday parties are booked for this date. Use Refresh to check again, or choose Open play.
+                    </p>
+                  )}
                 </fieldset>
+              )}
+              <button
+                type="button"
+                disabled={busy || pendingCheckout}
+                className={`${secondary} mt-6 w-full`}
+                onClick={() => setStage("search")}
+              >
+                ← Back to add more names
+              </button>
+            </section>
+            ) : (
+            <section className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <h1 className="text-3xl font-black">
+                  {category === "birthday" ? "Birthday party" : "Open play payment"}
+                </h1>
+                <button
+                  type="button"
+                  disabled={busy || pendingCheckout}
+                  className={secondary}
+                  onClick={() => { setError(""); setPasses([]); setMethod(null); setBirthdayPartyId(null); setCategory(null); }}
+                >
+                  Change open play / birthday
+                </button>
+              </div>
+              {category === "birthday" ? (
+                <p role="status" className="mt-4 rounded-xl bg-emerald-50 p-4 font-bold text-emerald-900">
+                  {selectedParty?.label ?? "Selected birthday party"} — free play. Everyone in this group is checked into the party. No payment is due and no free passes are used.
+                </p>
+              ) : (
+                <>
+                  <h2 className="mt-5 text-lg font-black">1. Does anyone have a free pass?</h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Tap Use free pass beside each person who hands you one. Skip this if nobody has a pass.
+                  </p>
+                  <ul className="mt-3 space-y-2">
+                    {lines.map((item) => {
+                      const person = personFor(item);
+                      const name = person ? displayName(person) : "Guest";
+                      const eligible = (item.amount_cents ?? 0) > item.credited_cents && item.classification !== "watching_adult";
+                      const used = activePasses.includes(item.id);
+                      return (
+                        <li key={item.id} className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 p-3 ${used ? "border-emerald-600 bg-emerald-50" : "border-slate-200 bg-white"}`}>
+                          <span>
+                            <span className="block font-black">{name}</span>
+                            <span className="block text-sm text-slate-600">
+                              {item.classification === "watching_adult" ? "Watching adult · Free"
+                                : used ? `Free pass · −${formatCents(passValue(item))}`
+                                : formatCents(Math.max(0, (item.amount_cents ?? 0) - item.credited_cents))}
+                            </span>
+                          </span>
+                          {eligible && (
+                            <button
+                              type="button"
+                              aria-pressed={used}
+                              aria-label={`${used ? "Remove free pass from" : "Use free pass for"} ${name}`}
+                              disabled={busy || pendingCheckout}
+                              className={checkoutChoice(used)}
+                              onClick={() => setPasses((p) => used ? p.filter((id) => id !== item.id) : [...p.filter((id) => id !== item.id), item.id])}
+                            >
+                              {used ? "✓ Free pass — tap to remove" : "Use free pass"}
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <h2 className="mt-6 text-lg font-black">2. How is the rest being paid?</h2>
+                  <div className="mt-3 grid grid-cols-2 gap-3">
+                    {(["cash", "card"] as const).map((m) => (
+                      <button
+                        type="button"
+                        key={m}
+                        disabled={busy || pendingCheckout || due === 0}
+                        aria-pressed={due > 0 && method === m}
+                        className={`${checkoutChoice(due > 0 && method === m)} min-h-16 text-xl`}
+                        onClick={() => setMethod(m)}
+                      >
+                        {due > 0 && method === m && <span aria-hidden="true">✓ </span>}
+                        {m === "card" ? "Card" : "Cash"}
+                      </button>
+                    ))}
+                  </div>
+                  <p role="status" className="mt-3 font-bold text-emerald-800">
+                    {due > 0
+                      ? `${method === "card" ? "Card" : method === "cash" ? "Cash" : "Choose cash or card"} for ${formatCents(due)}${activePasses.length > 0 ? ` + ${activePasses.length} free ${activePasses.length === 1 ? "pass" : "passes"}` : ""}`
+                      : deduction > 0 ? "Free passes cover everything. No cash or card needed." : "No payment is due."}
+                  </p>
+                </>
               )}
               <dl className="mt-6 space-y-3 border-t border-slate-200 pt-4">
                 <div className="flex justify-between">
@@ -786,51 +850,49 @@ export function WaiverDeskClient({
                     <dd>−{formatCents(base!.credit)}</dd>
                   </div>
                 )}
-                <div className="flex justify-between text-emerald-800">
-                  <dt>Free passes</dt>
-                  <dd>−{formatCents(deduction)}</dd>
-                </div>
-                {showParty && <div className="flex justify-between text-emerald-800"><dt>Birthday party — free play</dt><dd>−{formatCents(partyDeduction)}</dd></div>}
+                {deduction > 0 && (
+                  <div className="flex justify-between text-emerald-800">
+                    <dt>Free passes ({activePasses.length})</dt>
+                    <dd>−{formatCents(deduction)}</dd>
+                  </div>
+                )}
+                {category === "birthday" && <div className="flex justify-between text-emerald-800"><dt>Birthday party — free play</dt><dd>−{formatCents(partyDeduction)}</dd></div>}
                 <div className="flex justify-between text-2xl font-black">
                   <dt>Amount due</dt>
                   <dd>{formatCents(due)}</dd>
                 </div>
               </dl>
-              {due === 0 && (
-                <p className="mt-3 font-bold text-emerald-800">
-                  No payment is due.
-                </p>
-              )}
               <div className="mt-6 grid gap-3">
+                <button
+                  type="button"
+                  className={`${primary} min-h-16 text-xl`}
+                  disabled={
+                    busy || recovering || !base?.ready || !!completed || (due > 0 && !method)
+                  }
+                  onClick={() => void complete()}
+                >
+                  {busy ? "Finishing…" : due > 0 && !method ? "Choose cash or card to finish" : "Finish check-in"}
+                </button>
                 <button
                   type="button"
                   disabled={busy || pendingCheckout}
                   className={secondary}
                   onClick={() => setStage("search")}
                 >
-                  Back to check-in / add more names
-                </button>
-                <button
-                  type="button"
-                  className={primary}
-                  disabled={
-                    busy || recovering || !base?.ready || !!completed || (due > 0 && !method) || (showParty && !birthdayPartyId)
-                  }
-                  onClick={() => void complete()}
-                >
-                  {busy ? "Completing checkout…" : "Complete checkout"}
+                  ← Back to add more names
                 </button>
               </div>
             </section>
+            )
           )}
         </div>
         {ticket && lines.length > 0 && (
           <aside
-            aria-label="Current checkout"
+            aria-label="This group"
             className="order-first self-start rounded-2xl border-2 border-emerald-300 bg-white p-4 shadow-lg lg:order-last lg:sticky lg:top-6"
           >
             <h2 className="text-xl font-black">
-              Current checkout ({lines.length})
+              This group ({lines.length})
             </h2>
             <div className="mt-4 space-y-3">
               {lines.map((item) => {
@@ -906,7 +968,7 @@ export function WaiverDeskClient({
                         </div>
                       </fieldset>
                     )}
-                    {passes.includes(item.id) && (
+                    {activePasses.includes(item.id) && (
                       <p className="font-bold text-emerald-800">
                         Free pass assigned
                       </p>
@@ -930,7 +992,7 @@ export function WaiverDeskClient({
                   window.scrollTo({ top: 0 });
                 }}
               >
-                Checkout
+                Group complete — next
               </button>
             )}
             {!base?.ready && (
