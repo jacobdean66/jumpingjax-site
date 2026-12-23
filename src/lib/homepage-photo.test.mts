@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
-import { activeHomepagePhoto, parseHomepagePhotoSetting, photoObjectPath, validPhotoDate, isMissingHomepagePhoto, MAX_HOMEPAGE_PHOTO_BYTES } from "./homepage-photo";
+import { activeHomepagePhoto, resolveHomepagePlan, parseHomepagePhotoSetting, photoObjectPath, validPhotoDate, isMissingHomepagePhoto, MAX_HOMEPAGE_PHOTO_BYTES } from "./homepage-photo";
 import { normalizeHomepagePhoto } from "./admin/homepage-photo-store";
 import { readFileSync } from "node:fs";
 
@@ -50,11 +50,17 @@ test("public route is read-only and admin mutation is owner-only and same-origin
   assert.match(admin,/origin !== req\.nextUrl\.origin/);
   assert.match(publicRoute,/no-store/);
   assert.doesNotMatch(publicRoute,/export async function POST/);
+  assert.match(admin,/getOwnerHomepagePhoto/);
+  const settingsPage = readFileSync(new URL("../app/admin/site-settings/page.tsx",import.meta.url),"utf8");
+  assert.match(settingsPage,/<details id="homepage-photo"/);
+  assert.match(settingsPage,/Save show-through date/);
+  assert.match(settingsPage,/Scheduled photos/);
 });
 
-test("isolated storage: publish, replace, reject old URL, remove, and fail closed", async () => {
+test("isolated storage: date-only save, queue, preview, schedule update, rollover, cancel, replace and remove", async (t) => {
+  t.mock.timers.enable({apis:["Date"],now:new Date("2026-12-23T17:00:00Z")});
   const { createServer } = await import("node:http");
-  const { loadHomepagePhoto, uploadHomepagePhoto, removeHomepagePhoto, getPublicHomepagePhoto } = await import("./admin/homepage-photo-store");
+  const { loadHomepagePhoto, uploadHomepagePhoto, removeHomepagePhoto, getPublicHomepagePhoto, getOwnerHomepagePhoto, homepagePhotoRevision, updateHomepagePhotoEnd, updateScheduledHomepagePhoto, cancelScheduledHomepagePhoto } = await import("./admin/homepage-photo-store");
   const objects = new Map<string, Buffer>();
   const missing = {statusCode:"404",error:"not_found",message:"Object not found"};
   const server = createServer(async (req,res) => {
@@ -86,21 +92,71 @@ test("isolated storage: publish, replace, reject old URL, remove, and fail close
   process.env.SUPABASE_SERVICE_ROLE_KEY="fake-isolated-test-key";
   try {
     assert.equal((await loadHomepagePhoto()).kind,"default");
+    let setting=await loadHomepagePhoto();
+    await updateHomepagePhotoEnd("default","2027-01-04",homepagePhotoRevision(setting));
+    setting=await loadHomepagePhoto();
+    assert.equal(activeHomepagePhoto(setting)?.id,"default");
+    assert.equal(activeHomepagePhoto(setting)?.expiresOn,"2027-01-04");
+    assert.ok(objects.has("homepage-photo/schedule.json"));
+    assert.equal(objects.has("homepage-photo/current.json"),false);
+    await assert.rejects(updateHomepagePhotoEnd("default","2027-01-06","stale"));
     const bytes=await sharp({create:{width:40,height:50,channels:3,background:"red"}}).jpeg().toBuffer();
     const file=new File([new Uint8Array(bytes)],"flyer.jpg");
+    await uploadHomepagePhoto(file,"Next","2027-01-07","2027-01-05",homepagePhotoRevision(setting));
+    setting=await loadHomepagePhoto();
+    const next=resolveHomepagePlan(setting)?.scheduled[0]?.photo;
+    assert.ok(next && next.kind==="custom");
+    assert.equal(activeHomepagePhoto(setting)?.id,"default");
+    assert.equal(await getPublicHomepagePhoto(next.id),null);
+    assert.ok(await getOwnerHomepagePhoto(next.id));
+    await assert.rejects(uploadHomepagePhoto(file,"Duplicate","","2027-01-05",homepagePhotoRevision(setting)));
+    await uploadHomepagePhoto(file,"Later","","2027-01-08",homepagePhotoRevision(setting));
+    setting=await loadHomepagePhoto();
+    const later=resolveHomepagePlan(setting)?.scheduled[1]?.photo;
+    assert.ok(later);
+    await updateScheduledHomepagePhoto(later.id,"2027-01-09","2027-01-10",homepagePhotoRevision(setting));
+    setting=await loadHomepagePhoto();
+    assert.equal(resolveHomepagePlan(setting)?.scheduled[1]?.startsOn,"2027-01-09");
+    await cancelScheduledHomepagePhoto(later.id,homepagePhotoRevision(setting));
+    setting=await loadHomepagePhoto();
+    assert.equal(resolveHomepagePlan(setting)?.scheduled.length,1);
+    assert.equal(activeHomepagePhoto(setting)?.id,"default");
+    assert.equal(await getOwnerHomepagePhoto(later.id),null);
+    const before=new Date("2027-01-05T04:59:59Z");
+    const after=new Date("2027-01-05T05:00:00Z");
+    assert.equal(activeHomepagePhoto(setting,before)?.id,"default");
+    assert.equal(await getPublicHomepagePhoto(next.id,()=>before),null);
+    assert.equal(activeHomepagePhoto(setting,after)?.id,next.id);
+    assert.ok(await getPublicHomepagePhoto(next.id,()=>after));
+    assert.equal(activeHomepagePhoto(setting,new Date("2027-01-08T05:00:00Z")),null);
+    assert.equal(await getPublicHomepagePhoto(next.id,()=>new Date("2027-01-08T05:00:00Z")),null);
     await uploadHomepagePhoto(file,"First","");
-    const first=await loadHomepagePhoto();
-    assert.ok(first.kind==="custom");
+    const first=activeHomepagePhoto(await loadHomepagePhoto());
+    assert.ok(first);
     assert.ok(await getPublicHomepagePhoto(first.id));
+    setting=await loadHomepagePhoto();
+    await updateHomepagePhotoEnd(first.id,"2026-12-30",homepagePhotoRevision(setting));
+    assert.equal(activeHomepagePhoto(await loadHomepagePhoto())?.expiresOn,"2026-12-30");
     await uploadHomepagePhoto(file,"Replacement","");
-    const second=await loadHomepagePhoto();
-    assert.ok(second.kind==="custom");
+    const second=activeHomepagePhoto(await loadHomepagePhoto());
+    assert.ok(second);
     assert.notEqual(second.id,first.id);
     assert.equal(await getPublicHomepagePhoto(first.id),null);
     assert.ok(await getPublicHomepagePhoto(second.id));
     await removeHomepagePhoto();
-    assert.equal((await loadHomepagePhoto()).kind,"removed");
+    setting=await loadHomepagePhoto();
+    assert.equal(resolveHomepagePlan(setting)?.current.kind,"removed");
+    assert.equal(resolveHomepagePlan(setting)?.scheduled.length,1);
     assert.equal(await getPublicHomepagePhoto(second.id),null);
+    // An older custom settings file remains readable and unchanged on migration.
+    objects.delete("homepage-photo/schedule.json");
+    objects.set("homepage-photo/current.json",Buffer.from(JSON.stringify(current)));
+    setting=await loadHomepagePhoto();
+    assert.equal(activeHomepagePhoto(setting)?.id,id);
+    const originalManifest=objects.get("homepage-photo/current.json")!.toString();
+    await updateHomepagePhotoEnd(id,"2026-12-31",homepagePhotoRevision(setting));
+    assert.equal(activeHomepagePhoto(await loadHomepagePhoto())?.expiresOn,"2026-12-31");
+    assert.equal(objects.get("homepage-photo/current.json")!.toString(),originalManifest);
   } finally {
     if(priorUrl===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_URL;else process.env.NEXT_PUBLIC_SUPABASE_URL=priorUrl;
     if(priorKey===undefined)delete process.env.SUPABASE_SERVICE_ROLE_KEY;else process.env.SUPABASE_SERVICE_ROLE_KEY=priorKey;

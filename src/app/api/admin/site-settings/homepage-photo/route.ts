@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { verifyAdminOwnerAccess } from "@/lib/admin/session";
-import { removeHomepagePhoto, uploadHomepagePhoto } from "@/lib/admin/homepage-photo-store";
+import { removeHomepagePhoto, uploadHomepagePhoto, updateHomepagePhotoEnd, cancelScheduledHomepagePhoto, updateScheduledHomepagePhoto, getOwnerHomepagePhoto } from "@/lib/admin/homepage-photo-store";
 import { MAX_HOMEPAGE_PHOTO_BYTES } from "@/lib/homepage-photo";
 
 export const runtime = "nodejs";
@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 function back(req: NextRequest, key: "message" | "error", message: string) {
   const target = new URL("/admin/site-settings", req.url);
   target.searchParams.set(key, message);
+  target.searchParams.set("photo", "1");
   target.hash = "homepage-photo";
   return NextResponse.redirect(target, 303);
 }
@@ -41,17 +42,43 @@ export async function POST(req: NextRequest) {
       headers: { "content-type": req.headers.get("content-type") ?? "" },
     }).formData();
     const action = form.get("action");
+    const revision = String(form.get("revision") ?? "");
+    const id = String(form.get("id") ?? "");
+    if (!/^[a-f0-9]{64}$/.test(revision)) throw new Error("Refresh Website Settings before saving photos.");
+    let message: string;
     if (action === "upload") {
       const photo = form.get("photo");
       if (!(photo instanceof File) || form.getAll("photo").length !== 1) throw new Error("Choose one photo to upload.");
-      await uploadHomepagePhoto(photo, String(form.get("alt") ?? ""), String(form.get("expiresOn") ?? ""));
+      const result = await uploadHomepagePhoto(photo, String(form.get("alt") ?? ""), String(form.get("expiresOn") ?? ""), String(form.get("startsOn") ?? ""), revision);
+      message = result === "scheduled" ? "Homepage photo scheduled." : "Homepage photo published.";
     } else if (action === "remove") {
-      await removeHomepagePhoto();
-    } else throw new Error("Choose a photo to upload or remove.");
+      await removeHomepagePhoto(revision, id);
+      message = "Homepage photo removed.";
+    } else if (action === "save-end") {
+      await updateHomepagePhotoEnd(id, String(form.get("expiresOn") ?? ""), revision);
+      message = "Homepage photo show-through date saved.";
+    } else if (action === "cancel-scheduled") {
+      await cancelScheduledHomepagePhoto(id, revision);
+      message = "Scheduled homepage photo cancelled.";
+    } else if (action === "save-scheduled") {
+      await updateScheduledHomepagePhoto(id, String(form.get("startsOn") ?? ""), String(form.get("expiresOn") ?? ""), revision);
+      message = "Homepage photo schedule saved.";
+    } else throw new Error("Choose a photo action.");
     revalidatePath("/");
     revalidatePath("/admin/site-settings");
-    return back(req, "message", action === "upload" ? "Homepage photo published." : "Homepage photo removed.");
+    return back(req, "message", message);
   } catch (error) {
     return back(req, "error", error instanceof Error ? error.message : "Homepage photo could not be saved.");
   }
+}
+
+export async function GET(req: NextRequest) {
+  const headers = {"Cache-Control":"private, no-store", "X-Content-Type-Options":"nosniff"};
+  const auth = await verifyAdminOwnerAccess();
+  if (!auth.ok) return new NextResponse(null, {status:401, headers});
+  try {
+    const image = await getOwnerHomepagePhoto(req.nextUrl.searchParams.get("v"));
+    if (image) return new NextResponse(await image.arrayBuffer(), {headers:{...headers,"Content-Type":"image/jpeg"}});
+  } catch { /* Do not disclose private storage errors. */ }
+  return new NextResponse(null, {status:404, headers});
 }

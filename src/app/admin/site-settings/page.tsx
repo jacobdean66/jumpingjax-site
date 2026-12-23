@@ -1,6 +1,7 @@
+import { easternDate } from "@/lib/holiday-hours";
 import Image from "next/image";
-import { activeHomepagePhoto } from "@/lib/homepage-photo";
-import { loadHomepagePhoto } from "@/lib/admin/homepage-photo-store";
+import { activeHomepagePhoto, resolveHomepagePlan } from "@/lib/homepage-photo";
+import { loadHomepagePhoto, homepagePhotoRevision } from "@/lib/admin/homepage-photo-store";
 import { loadSiteSettings } from "@/lib/admin/site-settings";
 import {
   formatUsd,
@@ -18,7 +19,7 @@ import SocialPostsInstructionManual from "./SocialPostsInstructionManual";
 export const dynamic = "force-dynamic";
 
 type Props = {
-  searchParams?: Promise<{ token?: string; message?: string; error?: string }>;
+  searchParams?: Promise<{ token?: string; message?: string; error?: string; photo?: string }>;
 };
 
 type PriceInput = {
@@ -59,7 +60,13 @@ export default async function AdminSiteSettingsPage({ searchParams }: Props) {
   }
 
   const [settings, photoSetting] = await Promise.all([loadSiteSettings(), loadHomepagePhoto()]);
-  const homepagePhoto = activeHomepagePhoto(photoSetting);
+  const now = new Date();
+  const homepagePhoto = activeHomepagePhoto(photoSetting, now);
+  const photoPlan = resolveHomepagePlan(photoSetting, now);
+  const photoRevision = homepagePhotoRevision(photoSetting);
+  const today = easternDate(now);
+  const tomorrow = new Date(Date.parse(today + "T00:00:00Z") + 86400000).toISOString().slice(0, 10);
+  const photoDateClass = inputClassName + " min-w-0 max-w-full [min-inline-size:0]";
   const priceRows = [
     {
       label: "10 kid public party",
@@ -280,7 +287,7 @@ export default async function AdminSiteSettingsPage({ searchParams }: Props) {
         </div>
       </details>
 
-      <details open={resolved?.message?.startsWith("Homepage photo") || resolved?.error?.includes("photo") || undefined} className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <details className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 text-lg font-black text-slate-950 [&::-webkit-details-marker]:hidden">Business Hours<span aria-hidden="true" className="text-sky-700">＋</span></summary>
         <div className="border-t border-slate-200 p-4 sm:p-5">
 <form
@@ -327,38 +334,102 @@ export default async function AdminSiteSettingsPage({ searchParams }: Props) {
         </div>
         <FormFooter label="Save hours" />
       </form>
-        <section id="homepage-photo" className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-2xl font-black">Homepage photo or flyer</h2>
-          <p className="mt-2 text-sm font-semibold text-slate-600">Upload a public image to display above Open Play hours. It will replace the previous image without changing hours or bookings.</p>
-          {photoSetting.kind === "unavailable" && <p role="alert" className="mt-3 text-sm font-bold text-red-700">Photo storage could not be checked. Try refreshing before making changes.</p>}
-          {homepagePhoto ? (
-            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
-              <p className="mb-2 text-sm font-bold text-emerald-800">Currently showing on the homepage{homepagePhoto.expiresOn ? ` through ${homepagePhoto.expiresOn}` : ""}.</p>
-              <Image src={homepagePhoto.src} alt={homepagePhoto.alt} width={homepagePhoto.width} height={homepagePhoto.height} unoptimized={homepagePhoto.src.startsWith("/api/")} className="max-h-80 w-auto max-w-full rounded-lg object-contain" />
-            </div>
-          ) : <p className="mt-4 text-sm font-bold text-slate-500">No photo currently showing.</p>}
-          {!auth.identity.readOnly && <form action="/api/admin/site-settings/homepage-photo" method="post" encType="multipart/form-data" className="mt-5 grid gap-4">
-            <input type="hidden" name="action" value="upload" />
-            <label className="block text-sm font-black text-slate-900">Choose a photo
-              <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required className={inputClassName} />
-              <span className="mt-1 block text-xs font-semibold text-slate-500">JPG, PNG or WebP, up to 3 MB. Use a public flyer, not a private customer image.</span>
-            </label>
-            <label className="block text-sm font-black text-slate-900">Image description (optional)
-              <input type="text" name="alt" maxLength={180} placeholder="Holiday Open Play hours flyer" className={inputClassName} />
-            </label>
-            <label className="block text-sm font-black text-slate-900">Show through (optional)
-              <input type="date" name="expiresOn" className={inputClassName} />
-              <span className="mt-1 block text-xs font-semibold text-slate-500">Leave blank to keep showing until you replace or remove it.</span>
-            </label>
-            <FormFooter label="Upload & publish photo" />
-          </form>}
-          {!auth.identity.readOnly && homepagePhoto && (
-            <form action="/api/admin/site-settings/homepage-photo" method="post" className="mt-4">
-              <input type="hidden" name="action" value="remove" />
-              <button type="submit" className="rounded-full border border-red-300 px-5 py-3 text-sm font-black text-red-800 hover:bg-red-50">Remove homepage photo</button>
-            </form>
+        </div>
+      </details>
+
+      <details id="homepage-photo" open={resolved?.photo === "1" || undefined} className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 text-lg font-black text-slate-950 [&::-webkit-details-marker]:hidden">Homepage Photos<span aria-hidden="true" className="text-sky-700">＋</span></summary>
+        <div className="border-t border-slate-200 p-4 sm:p-5">
+          <p className="text-sm font-semibold text-slate-600">Manage the public photo above Open Play hours. Photos change automatically at midnight Eastern on their scheduled start dates, without changing business hours.</p>
+          {!photoPlan && <p role="alert" className="mt-3 text-sm font-bold text-red-700">Photo storage could not be checked. Refresh before editing.</p>}
+          <section className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <h2 className="text-xl font-black">Current homepage photo</h2>
+            {homepagePhoto ? (
+              <>
+                <p className="mt-2 text-sm font-bold text-emerald-800">Showing now{homepagePhoto.expiresOn ? ` through ${homepagePhoto.expiresOn}` : ""}.</p>
+                <Image src={homepagePhoto.src} alt={homepagePhoto.alt} width={homepagePhoto.width} height={homepagePhoto.height} unoptimized={homepagePhoto.src.startsWith("/api/")} className="mt-3 max-h-80 w-auto max-w-full rounded-lg object-contain" />
+                {!auth.identity.readOnly && (
+                  <>
+                    <form action="/api/admin/site-settings/homepage-photo" method="post" className="mt-4 grid gap-3">
+                      <input type="hidden" name="action" value="save-end" />
+                      <input type="hidden" name="revision" value={photoRevision} />
+                      <input type="hidden" name="id" value={homepagePhoto.id} />
+                      <label className="block min-w-0 text-sm font-black text-slate-900">Show through (optional)
+                        <input type="date" name="expiresOn" defaultValue={homepagePhoto.expiresOn ?? ""} min={today} className={photoDateClass} />
+                        <span className="mt-1 block text-xs font-semibold text-slate-500">Leave blank to keep showing until the next scheduled photo starts or you replace or remove it.</span>
+                      </label>
+                      <button type="submit" className="w-fit rounded-full bg-slate-950 px-5 py-3 text-sm font-black text-white">Save show-through date</button>
+                    </form>
+                    <form action="/api/admin/site-settings/homepage-photo" method="post" className="mt-3">
+                      <input type="hidden" name="action" value="remove" />
+                      <input type="hidden" name="revision" value={photoRevision} />
+                      <input type="hidden" name="id" value={homepagePhoto.id} />
+                      <button type="submit" className="rounded-full border border-red-300 px-5 py-3 text-sm font-black text-red-800 hover:bg-red-50">Remove current photo</button>
+                    </form>
+                  </>
+                )}
+              </>
+            ) : <p className="mt-2 text-sm font-bold text-slate-500">No photo currently showing.</p>}
+          </section>
+          {photoPlan && !auth.identity.readOnly && (
+            <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
+              <h2 className="text-xl font-black">Upload or schedule a photo</h2>
+              <form action="/api/admin/site-settings/homepage-photo" method="post" encType="multipart/form-data" className="mt-4 grid gap-4">
+                <input type="hidden" name="action" value="upload" />
+                <input type="hidden" name="revision" value={photoRevision} />
+                <label className="block min-w-0 text-sm font-black text-slate-900">Choose a photo
+                  <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required className={inputClassName + " min-w-0 max-w-full"} />
+                  <span className="mt-1 block text-xs font-semibold text-slate-500">JPG, PNG or WebP, up to 3 MB. Only upload images intended for public viewing.</span>
+                </label>
+                <label className="block text-sm font-black text-slate-900">Image description (optional)
+                  <input type="text" name="alt" maxLength={180} placeholder="Homepage announcement" className={inputClassName} />
+                </label>
+                <label className="block min-w-0 text-sm font-black text-slate-900">Start showing (optional)
+                  <input type="date" name="startsOn" min={today} className={photoDateClass} />
+                  <span className="mt-1 block text-xs font-semibold text-slate-500">Leave blank to publish now. A future date schedules the next photo.</span>
+                </label>
+                <label className="block min-w-0 text-sm font-black text-slate-900">Show through (optional)
+                  <input type="date" name="expiresOn" min={today} className={photoDateClass} />
+                  <span className="mt-1 block text-xs font-semibold text-slate-500">Leave blank to show until another photo replaces it.</span>
+                </label>
+                <FormFooter label="Upload or schedule photo" />
+              </form>
+            </section>
           )}
-        </section>
+          <section className="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
+            <h2 className="text-xl font-black">Scheduled photos</h2>
+            {!photoPlan?.scheduled.length && <p className="mt-2 text-sm font-semibold text-slate-500">No upcoming photos scheduled.</p>}
+            {photoPlan?.scheduled.map(({startsOn,photo}) => (
+              <article key={photo.id} className="mt-4 rounded-xl border border-slate-200 p-3">
+                <div className="flex items-start gap-3">
+                  <Image src={`/api/admin/site-settings/homepage-photo?v=${photo.id}`} alt={photo.alt} width={photo.width} height={photo.height} unoptimized className="h-24 w-24 shrink-0 rounded-lg object-contain bg-slate-50" />
+                  <div className="min-w-0"><p className="font-black break-words">{photo.alt}</p><p className="text-sm font-semibold text-slate-600">Starts {startsOn}{photo.expiresOn ? ` · Through ${photo.expiresOn}` : ""}</p></div>
+                </div>
+                {!auth.identity.readOnly && (
+                  <>
+                    <form action="/api/admin/site-settings/homepage-photo" method="post" className="mt-3 grid gap-3">
+                      <input type="hidden" name="action" value="save-scheduled" />
+                      <input type="hidden" name="revision" value={photoRevision} />
+                      <input type="hidden" name="id" value={photo.id} />
+                      <label className="block min-w-0 text-sm font-black text-slate-900">Start showing
+                        <input type="date" name="startsOn" required defaultValue={startsOn} min={tomorrow} className={photoDateClass} />
+                      </label>
+                      <label className="block min-w-0 text-sm font-black text-slate-900">Show through
+                        <input type="date" name="expiresOn" defaultValue={photo.expiresOn ?? ""} min={tomorrow} className={photoDateClass} />
+                      </label>
+                      <button type="submit" className="w-fit rounded-full bg-slate-950 px-5 py-3 text-sm font-black text-white">Save schedule</button>
+                    </form>
+                    <form action="/api/admin/site-settings/homepage-photo" method="post" className="mt-3">
+                      <input type="hidden" name="action" value="cancel-scheduled" />
+                      <input type="hidden" name="revision" value={photoRevision} />
+                      <input type="hidden" name="id" value={photo.id} />
+                      <button type="submit" className="rounded-full border border-red-300 px-5 py-3 text-sm font-black text-red-800">Cancel scheduled photo</button>
+                    </form>
+                  </>
+                )}
+              </article>
+            ))}
+          </section>
         </div>
       </details>
 
