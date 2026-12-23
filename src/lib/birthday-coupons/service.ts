@@ -44,7 +44,8 @@ export type BirthdayCouponOutreachRow = {
   birthday_date: string;
   send_on: string;
   coupon_percent: number;
-  status: "pending" | "sent" | "failed" | "skipped";
+  status: "pending" | "sent" | "failed" | "skipped" | "uncertain";
+  transport_started_at: string | null;
   attempt_count: number;
   last_error: string | null;
   claim_token: string | null;
@@ -54,13 +55,14 @@ export type BirthdayCouponOutreachRow = {
 };
 
 export type BirthdayCouponRunResult = {
-  ok: true;
+  ok: boolean;
   dryRun: boolean;
   asOfYmd: string;
   materialized: number;
   claimed: number;
   sent: number;
   failed: number;
+  uncertain: number;
   skipped: number;
   errors: string[];
 };
@@ -197,19 +199,27 @@ export async function claimDueBirthdayCouponOutreach(input: {
   return (data ?? []) as BirthdayCouponOutreachRow[];
 }
 
-async function markSent(supabase: SupabaseClient, row: BirthdayCouponOutreachRow) {
-  await supabase.rpc("mark_birthday_coupon_outreach_sent", {
-    p_id: row.id,
-    p_claim_token: row.claim_token,
-  });
+// Acknowledgments must be the literal boolean true. Transport is never started
+// after a false, missing, thrown, or lost start ACK; the database fence wins.
+async function acknowledgedRpc(
+  supabase: SupabaseClient,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc(name, args);
+    return !error && data === true;
+  } catch {
+    return false;
+  }
 }
 
 async function markFailed(
   supabase: SupabaseClient,
   row: BirthdayCouponOutreachRow,
   errorCode: string,
-) {
-  await supabase.rpc("mark_birthday_coupon_outreach_failed", {
+): Promise<boolean> {
+  return acknowledgedRpc(supabase, "mark_birthday_coupon_outreach_failed", {
     p_id: row.id,
     p_claim_token: row.claim_token,
     p_error: errorCode,
@@ -221,46 +231,56 @@ export async function sendClaimedBirthdayCoupon(input: {
   row: BirthdayCouponOutreachRow;
   resendApiKey?: string;
   siteUrl?: string;
-}): Promise<"sent" | "failed" | "skipped"> {
+}): Promise<"sent" | "failed" | "skipped" | "uncertain"> {
   if (input.row.status === "sent" || input.row.sent_at) return "skipped";
-  if (!input.row.claim_token) {
-    await markFailed(input.supabase, input.row, "missing_claim_token");
-    return "failed";
-  }
-  const apiKey = input.resendApiKey ?? process.env.RESEND_API_KEY?.trim();
+  if (input.row.status === "uncertain" || input.row.transport_started_at) return "uncertain";
+  if (!input.row.claim_token) return "uncertain";
+  const apiKey = (input.resendApiKey ?? process.env.RESEND_API_KEY)?.trim();
   if (!apiKey) {
-    await markFailed(input.supabase, input.row, "email_not_configured");
-    return "failed";
+    return await markFailed(input.supabase, input.row, "email_not_configured") ? "failed" : "uncertain";
   }
 
   const messageKey = `birthday-coupon:${input.row.id}:${input.row.birthday_year}`;
+  let resend: Resend;
+  let message: Parameters<Resend["emails"]["send"]>[0];
   try {
-    const resend = new Resend(apiKey);
-    const { error } = await resend.emails.send(
-      {
-        from: getResendFromAddress(),
-        to: input.row.signer_email,
-        subject: birthdayCouponSubject({
-          childFirstName: input.row.child_first_name,
-          couponPercent: input.row.coupon_percent,
-        }),
-        text: birthdayCouponText({
-          childFirstName: input.row.child_first_name,
-          couponPercent: input.row.coupon_percent,
-          siteUrl: input.siteUrl,
-        }),
-      },
-      { idempotencyKey: messageKey },
-    );
-    if (error) {
-      await markFailed(input.supabase, input.row, "email_delivery_failed");
-      return "failed";
-    }
-    await markSent(input.supabase, input.row);
-    return "sent";
+    // Rendering and local setup happen before the irreversible transport fence.
+    resend = new Resend(apiKey);
+    message = {
+      from: getResendFromAddress(),
+      to: input.row.signer_email,
+      subject: birthdayCouponSubject({
+        childFirstName: input.row.child_first_name,
+        couponPercent: input.row.coupon_percent,
+      }),
+      text: birthdayCouponText({
+        childFirstName: input.row.child_first_name,
+        couponPercent: input.row.coupon_percent,
+        siteUrl: input.siteUrl,
+      }),
+    };
   } catch {
-    await markFailed(input.supabase, input.row, "email_delivery_failed");
-    return "failed";
+    return await markFailed(input.supabase, input.row, "email_preparation_failed") ? "failed" : "uncertain";
+  }
+
+  const started = await acknowledgedRpc(input.supabase, "begin_birthday_coupon_outreach_send", {
+    p_id: input.row.id,
+    p_claim_token: input.row.claim_token,
+  });
+  if (!started) return "uncertain";
+
+  try {
+    const { data, error } = await resend.emails.send(message, { idempotencyKey: messageKey });
+    // Any post-start ambiguity stays fenced, including explicit provider errors.
+    // We cannot prove a failed response means no accepted request exists upstream.
+    if (error || typeof data?.id !== "string" || !data.id.trim()) return "uncertain";
+    const completed = await acknowledgedRpc(input.supabase, "mark_birthday_coupon_outreach_sent", {
+      p_id: input.row.id,
+      p_claim_token: input.row.claim_token,
+    });
+    return completed ? "sent" : "uncertain";
+  } catch {
+    return "uncertain";
   }
 }
 
@@ -292,13 +312,14 @@ export async function runBirthdayCouponOutreach(input: {
     } catch (error) {
       const code = error instanceof Error ? error.message : "birthday_coupon_run_failed";
       return {
-        ok: true,
+        ok: false,
         dryRun,
         asOfYmd,
         materialized,
         claimed: claimed.length,
         sent: 0,
         failed: 1,
+        uncertain: 0,
         skipped: 0,
         errors: [code],
       };
@@ -316,6 +337,7 @@ export async function runBirthdayCouponOutreach(input: {
 
   let sent = 0;
   let failed = 0;
+  let uncertain = 0;
   let skipped = 0;
   for (const row of claimed) {
     const outcome = await sendClaimedBirthdayCoupon({
@@ -325,17 +347,19 @@ export async function runBirthdayCouponOutreach(input: {
     });
     if (outcome === "sent") sent += 1;
     else if (outcome === "failed") failed += 1;
+    else if (outcome === "uncertain") uncertain += 1;
     else skipped += 1;
   }
 
   return {
-    ok: true,
+    ok: failed === 0 && uncertain === 0 && errors.length === 0,
     dryRun,
     asOfYmd,
     materialized,
     claimed: claimed.length,
     sent,
     failed,
+    uncertain,
     skipped,
     errors,
   };
@@ -374,7 +398,7 @@ export async function loadBirthdayCouponAdminRows(input: {
     supabase
       .from("birthday_coupon_outreach")
       .select("*")
-      .in("status", ["sent", "failed", "skipped"])
+      .in("status", ["sent", "failed", "skipped", "uncertain"])
       .order("updated_at", { ascending: false })
       .limit(limit),
   ]);

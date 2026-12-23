@@ -9,7 +9,12 @@ function source(relativePath: string): string {
 test("availability, schedule, Route Planner, and Driver data share lifecycle constants", () => {
   assert.match(
     source("../../app/api/unavailable-dates/route.ts"),
-    /RENTAL_INVENTORY_BLOCKING_STATUSES/,
+    /readBatchRentalHolds\(/,
+  );
+  assert.match(source("../../app/api/unavailable-dates/route.ts"), /rental_stock_window/);
+  assert.match(
+    source("../bookings/unavailable-batch.ts"),
+    /statuses: RENTAL_INVENTORY_BLOCKING_STATUSES/,
   );
   assert.match(source("./schedule.ts"), /RENTAL_OPERATIONAL_STATUSES/);
   assert.match(source("./deliveries.ts"), /RENTAL_OPERATIONAL_STATUSES/);

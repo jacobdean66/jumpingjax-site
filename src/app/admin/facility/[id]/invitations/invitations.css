@@ -1,0 +1,131 @@
+@media screen {
+  .admin-shell:has(.invite-home) {
+    background: #f5f7fb;
+    --jax-surface-shadow: none;
+  }
+  .admin-experience
+    .admin-shell
+    :is(.invite-home, .invite-actions)
+    :is(a, button):not(:disabled) {
+    box-shadow: none;
+  }
+  .invite-workspace details[open] > summary > svg:last-child {
+    transform: rotate(180deg);
+  }
+  .invite-workspace summary::-webkit-details-marker {
+    display: none;
+  }
+  @media (max-width: 639px) {
+    .invite-print-row > :first-child {
+      grid-column: span 2;
+    }
+  }
+  .admin-shell:has(.invite-home) > section {
+    padding-top: max(12px, env(safe-area-inset-top));
+  }
+  .admin-shell .invite-workspace,
+  .admin-shell .invite-actions {
+    background: white;
+    border: 1px solid #dfe6ef;
+    border-radius: 20px;
+    box-shadow: 0 6px 24px #17255408;
+    padding: clamp(16px, 4vw, 28px) clamp(16px, 4vw, 28px) 4px;
+    overflow-wrap: anywhere;
+  }
+  .admin-shell
+    :is(.invite-home, .invite-actions)
+    :is(button, a, input, select, textarea):not(.jjx-studio *) {
+    box-shadow: none;
+    transform: none;
+  }
+  .admin-shell .invite-actions :is(a, button) {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 12px;
+    min-height: 44px;
+    background: white;
+    border: 1px solid #cbd5e1;
+    color: #075985;
+    padding: 8px 12px;
+  }
+  .admin-shell .invite-print-row a[aria-current="page"] {
+    background: #e0f2fe;
+    border-color: #0369a1;
+  }
+  .admin-shell .invite-print-row a[aria-current="page"]::before {
+    content: "✓";
+    margin-right: 0.35rem;
+  }
+  .admin-shell .invite-actions button {
+    background: #075985;
+    color: white;
+    border: 0;
+  }
+  .invite-workspace #create-invitation > section {
+    background: white;
+    border: 0;
+    padding: 0;
+  }
+  .invite-workspace
+    #create-invitation
+    > section
+    :is(
+      .text-white,
+      .text-cyan-100,
+      .text-cyan-200,
+      .text-slate-300,
+      .text-slate-200
+    ) {
+    color: #334155;
+  }
+  .invite-workspace #create-invitation > section .text-rose-200 {
+    color: #9f1239;
+  }
+  .invite-workspace #create-invitation > section .border-dashed {
+    background: #f8fafc;
+    border-color: #94a3b8;
+    text-align: center;
+  }
+  .invite-workspace #create-invitation > section :is(input, textarea, button) {
+    border-color: #cbd5e1;
+    min-height: 44px;
+  }
+  .invite-workspace #create-invitation > section :is(input, textarea) {
+    border-width: 1px;
+  }
+  .invite-workspace #create-invitation > section .bg-cyan-300 {
+    background: #075985;
+    color: white;
+  }
+  .invite-workspace #create-invitation > section > button {
+    width: 100%;
+  }
+  .invite-workspace #create-invitation > section .overflow-hidden {
+    border-color: #e2e8f0;
+  }
+  .invite-workspace
+    #create-invitation
+    > section
+    .border-dashed
+    > button:first-of-type {
+    background: white;
+    color: #075985;
+    border: 1px solid #94a3b8;
+  }
+  .invite-workspace
+    #create-invitation
+    > section
+    .border-dashed
+    > input[hidden] {
+    display: none;
+  }
+  .invite-workspace
+    :is(button, summary, a, input, textarea, select):focus-visible {
+    outline: 3px solid #0284c7;
+    outline-offset: 3px;
+  }
+  .invite-workspace .jjx-studio header {
+    padding-top: max(8px, env(safe-area-inset-top));
+  }
+}

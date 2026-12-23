@@ -264,9 +264,9 @@ export function buildSupervisorReply(message: string, snapshot: SupervisorSnapsh
 }
 
 export function supervisorWatchKey(snapshot: SupervisorSnapshot) {
-  const day = snapshot.generatedAt.slice(0, 10);
+  const fiveMinuteWindow = new Date(Math.floor(Date.parse(snapshot.generatedAt) / 300_000) * 300_000).toISOString().slice(0, 16);
   const fingerprint = createHash("sha256").update(snapshot.issues.map((issue) => `${issue.severity}:${issue.code}`).join("|") || "healthy").digest("hex").slice(0, 20);
-  return `supervisor-watch:${day}:${fingerprint}`;
+  return `supervisor-watch:${fiveMinuteWindow}:${fingerprint}`;
 }
 
 export function supervisorWatchSummary(snapshot: SupervisorSnapshot) {

@@ -22,6 +22,8 @@ export const RENTAL_EXTRA_MILE_RATE = 2;
 export const RENTAL_PRICES_INCLUDE_TAX = true;
 
 export type RentalLineInput = {
+  quantity?: number;
+  unit_price?: number | null;
   rental_item?: string;
   rental_name?: string;
   starting_price?: number;
@@ -225,7 +227,9 @@ export function estimateRentalLineSubtotal(
       : rental?.startingPrice;
   if (startingPrice == null) return null;
 
-  return estimateRentalSubtotal(
+  const qty = item.quantity === undefined ? 1 : item.quantity;
+  if (!Number.isSafeInteger(qty) || qty < 1) return null;
+  const unit = estimateRentalSubtotal(
     startingPrice,
     durationMultiplierForRentalItem(
       slug,
@@ -234,6 +238,7 @@ export function estimateRentalLineSubtotal(
       foamDurationLabel,
     ),
   );
+  return unit == null ? null : Math.round(unit * 100) * qty / 100;
 }
 
 export function estimateCartRentalSubtotal(
@@ -338,6 +343,11 @@ export function buildRentalListWithPrices(
           ? foamDurationLabel.trim()
           : null;
       const displayName = foamLabel ? `${name} — ${foamLabel}` : name;
+      // Post-booking communications must retain the booked rate even if the catalog changes.
+      if (typeof item.unit_price === "number" && Number.isFinite(item.unit_price)) {
+        const saved = Math.round(item.unit_price * 100) * (item.quantity ?? 1) / 100;
+        return `- ${displayName} (estimated ${formatUsd(saved)})`;
+      }
       if (startingPrice == null) {
         return `- ${displayName}`;
       }

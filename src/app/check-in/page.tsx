@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SelfCheckInPage() {
   const businessDayYmd = businessDayYmdFromInstant(new Date());
-  const birthdayParties = await loadBirthdayPartiesForDay(businessDayYmd).catch(() => []);
+  const birthdayParties = await loadBirthdayPartiesForDay(businessDayYmd, true).catch(() => []);
   return (
     <SelfCheckInClient
       birthdayParties={birthdayParties}

@@ -239,6 +239,15 @@ function RentalCard({ booking, agreements, removalStatus = "unavailable" }: { bo
           <div className="compact-print-detail-grid mt-3 grid gap-3">
             <Detail label="Phone" value={booking.customerPhone ? <a href={`tel:${booking.customerPhone}`} className="text-cyan-900 underline">{booking.customerPhone}</a> : "Not set"} />
             <Detail label="Email" value={booking.customerEmail ? <a href={`mailto:${booking.customerEmail}`} className="break-all text-cyan-900 underline">{booking.customerEmail}</a> : "Not set"} />
+            {(booking.newTime || booking.newAddress) && (
+              <div className="rounded-xl bg-amber-100 p-3 text-amber-950 break-words">
+                <strong>Delivery change requested</strong>
+                {booking.newTime && <p>Drop-off (local): {booking.newTime}</p>}
+                {booking.newAddress && <p>Address: {booking.newAddress}</p>}
+                <p>Confirm routing and fees with the customer before editing the booking.</p>
+              </div>
+            )}
+            {booking.arrivalNote && <Detail label="Arrival note" value={booking.arrivalNote} />}
             <Detail label="Address" value={booking.eventAddress ?? "Not set"} />
             <Detail
               label="Distance"
@@ -255,6 +264,7 @@ function RentalCard({ booking, agreements, removalStatus = "unavailable" }: { bo
             <Detail label="Surface" value={booking.setupSurface ?? "Not set"} />
             <Detail label="Access" value={booking.setupAccess ?? "Not set"} />
             <Detail label="Notes" value={booking.setupNotes ?? "None"} />
+            <Detail label="Setup photo" value={<a href={`/api/admin/rentals/${encodeURIComponent(booking.id)}/setup-photo`} target="_blank" rel="noreferrer" className="text-cyan-900 underline">View attached photo</a>} />
           </div>
         </section>
       </div>
@@ -404,7 +414,7 @@ export default async function AdminRentalsPage({ searchParams }: Props) {
           bookings.map((booking) => {
             const state = agreementState(booking.customerName, agreementMap.get(booking.id)?.[0]);
             const tone = state === "signed" ? "bg-emerald-100 text-emerald-900" : state === "failed" ? "bg-rose-100 text-rose-900" : state === "awaiting" ? "bg-sky-100 text-sky-900" : "bg-amber-100 text-amber-950";
-            return <RentalBookingSquare key={booking.id} id={booking.id} rentalNames={productSummary(booking.items.map(i => i.rental_name))} city={cityFromAddress(booking.eventAddress)} date={booking.spanDays > 1 ? `${formatDate(booking.eventDate)}–${formatDate(rentalDatePlusDays(booking.eventDate, booking.spanDays - 1))}` : formatDate(booking.eventDate)} customerName={booking.customerName} bookingStatus={<StatusBadge status={booking.status} />} agreementLabel={agreementStateLabel[state]} agreementTone={tone}>
+            return <RentalBookingSquare key={booking.id} id={booking.id} rentalNames={productSummary(booking.items.map(i => i.rental_name))} city={cityFromAddress(booking.eventAddress)} date={booking.spanDays > 1 ? `${formatDate(booking.eventDate)}–${formatDate(rentalDatePlusDays(booking.eventDate, booking.spanDays - 1))}` : formatDate(booking.eventDate)} customerName={booking.customerName} bookingStatus={<><StatusBadge status={booking.status} />{(booking.newTime || booking.newAddress) && <strong className="bg-amber-100 text-amber-950">Delivery request</strong>}</>} agreementLabel={agreementStateLabel[state]} agreementTone={tone}>
               <RentalCard booking={booking} removalStatus={removalStatuses.get(booking.id)} agreements={(agreementMap.get(booking.id) ?? []).map(a => ({ ...a, path: customerAgreementPath(a.id) }))} />
             </RentalBookingSquare>;
           })

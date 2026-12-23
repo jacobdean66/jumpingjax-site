@@ -58,8 +58,14 @@ export async function searchInvitationWorkflow(body: unknown, options: { provide
       if (await billableModelProtectionBlock()) throw new Error('theme_provider_protection_unavailable');
       const discovered = await searchInvitationThemes(context, options.signal);
       const candidates = [];
-      // Bound image decodes/uploads. A failed save is visible, never substituted.
-      for (const candidate of discovered.candidates) { options.signal?.throwIfAborted(); candidates.push(await stageCatalogTheme(candidate)); }
+      // An unavailable publisher image must not discard other verified matches.
+      let failed: unknown;
+      for (const candidate of discovered.candidates) {
+        options.signal?.throwIfAborted();
+        try { candidates.push(await stageCatalogTheme(candidate)); }
+        catch (error) { failed = error; }
+      }
+      if (!candidates.length && failed) throw failed;
       return { ...discovered, candidates };
     } });
     await recordInvitationEvent(result.candidates.length ? 'candidates_found' : 'clarification_required', {

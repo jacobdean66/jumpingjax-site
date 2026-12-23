@@ -40,7 +40,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
   let supervisorSnapshot: Awaited<ReturnType<typeof collectSupervisorSnapshot>> | null = null;
   const nominationReadiness = getNominationAgentReadiness();
   const nextSpecialist = getNextSpecialistReadiness();
-  const network = await loadNetworkOverview().catch(() => null);
+  const networkRequest = loadNetworkOverview().catch(() => null);
   const params = await searchParams;
   const repairDraft = parseReviewDraft(params.draft, codeRepairDraftSchema);
   const requestedContext = params.conversation;
@@ -58,6 +58,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
     ]);
   }
 
+  const network = await networkRequest;
   return (
     <AdminShell>
       <AdminHeader eyebrow="Owner Tools" title="Permanent Agent">

@@ -24,10 +24,10 @@ import { rentalDashboardQueryBounds, rentalMatchesDashboardDates, type RentalDas
 const SHOP_ADDRESS = "559 Beaudrot Rd, Greenwood, SC";
 
 const RENTAL_SELECT =
-  "id, customer_name, customer_email, customer_phone, rental_item, rental_name, event_date, duration, foam_duration, span_days, rental_day_charges, event_address, delivery_time, event_start_time, requested_delivery_window, distance_miles, delivery_fee, mileage_fee, setup_location, setup_surface, setup_access, setup_notes, payment_method, subtotal, total, payment_confirmed_at, payment_confirmed_by, payment_confirmation_notes, status, google_calendar_event_id, google_calendar_secondary_event_id, google_foam_calendar_event_id";
+  "id, customer_name, customer_email, customer_phone, rental_item, rental_name, event_date, duration, foam_duration, span_days, rental_day_charges, event_address, delivery_time, event_start_time, requested_delivery_window, distance_miles, delivery_fee, mileage_fee, setup_location, setup_surface, setup_access, customer_arrival_note, requested_new_time, requested_new_address, setup_notes, payment_method, subtotal, total, payment_confirmed_at, payment_confirmed_by, payment_confirmation_notes, status, google_calendar_event_id, google_calendar_secondary_event_id, google_foam_calendar_event_id";
 
 const FACILITY_SELECT =
-  "id, created_at, status, room, start_time, end_time, party_kind, customer_name, email, phone, notes, readable_date, readable_time, party_label, addon_selections, google_calendar_event_id, google_calendar_secondary_event_id, parent_name, child_name, child_gender, child_age, party_theme, invitation_delivery_preference, invitation_template_id, balloon_colors, table_cloth_colors, drink_choice, payment_method, deposit_acknowledged, facility_package_price, addon_subtotal, subtotal, tax, total";
+  "id, created_at, status, room, start_time, end_time, party_kind, customer_name, email, phone, notes, readable_date, readable_time, party_label, addon_selections, google_calendar_event_id, google_calendar_secondary_event_id, parent_name, child_name, child_gender, child_age, party_theme, invitation_delivery_preference, invitation_template_id, balloon_colors, table_cloth_colors, drink_choice, payment_method, deposit_acknowledged, deposit_paid_override, facility_package_price, addon_subtotal, subtotal, tax, total";
 
 type RentalRow = {
   id: string | number;
@@ -51,6 +51,9 @@ type RentalRow = {
   setup_location: string | null;
   setup_surface: string | null;
   setup_access: string | null;
+  customer_arrival_note?: string | null;
+  requested_new_time?: string | null;
+  requested_new_address?: string | null;
   setup_notes: string | null;
   payment_method: string | null;
   subtotal: number | string | null;
@@ -99,6 +102,7 @@ type FacilityRow = {
   table_cloth_colors: string | null;
   drink_choice: string | null;
   payment_method: string | null;
+  deposit_paid_override: boolean | null;
   deposit_acknowledged: boolean | null;
   facility_package_price: number | string | null;
   addon_subtotal: number | string | null;
@@ -130,6 +134,9 @@ export type AdminRentalBooking = {
   setupLocation: string | null;
   setupSurface: string | null;
   setupAccess: string | null;
+  arrivalNote?: string | null;
+  newTime?: string | null;
+  newAddress?: string | null;
   setupNotes: string | null;
   paymentMethod: string | null;
   subtotal: number | null;
@@ -192,6 +199,7 @@ export type AdminFacilityBooking = {
   tableClothColors: string | null;
   drinkChoice: string | null;
   paymentMethod: string | null;
+  depositPaidOverride: boolean | null;
   depositAcknowledged: boolean;
   notes: string | null;
   readableDate: string | null;
@@ -318,14 +326,15 @@ export async function loadAdminRentalBookings(input: {
 
   const ids = rows.map((row) => row.id);
   const itemMap = new Map<string, RentalItemRow[]>();
-  const paymentMap = await loadBookingPaymentMap("rental", ids.map(String));
-  const googleOfferMap = await loadBookingGoogleOffers("rental",ids.map(String));
+  const [paymentMap, googleOfferMap, items] = await Promise.all([
+    loadBookingPaymentMap("rental", ids.map(String)),
+    loadBookingGoogleOffers("rental", ids.map(String)),
+    ids.length ? supabase.from("booking_rental_items")
+      .select("booking_id, rental_item, rental_name").in("booking_id", ids) : null,
+  ]);
 
-  if (ids.length > 0) {
-    const { data: itemRows, error: itemError } = await supabase
-      .from("booking_rental_items")
-      .select("booking_id, rental_item, rental_name")
-      .in("booking_id", ids);
+  if (items) {
+    const { data: itemRows, error: itemError } = items;
 
     if (itemError) throw new Error(itemError.message);
     for (const item of (itemRows ?? []) as RentalItemRow[]) {
@@ -372,6 +381,9 @@ export async function loadAdminRentalBookings(input: {
       setupLocation: clean(row.setup_location),
       setupSurface: clean(row.setup_surface),
       setupAccess: clean(row.setup_access),
+      arrivalNote: clean(row.customer_arrival_note),
+      newTime: clean(row.requested_new_time),
+      newAddress: clean(row.requested_new_address),
       setupNotes: clean(row.setup_notes),
       paymentMethod: clean(row.payment_method),
       subtotal: moneyNumber(row.subtotal),
@@ -397,21 +409,28 @@ export async function loadAdminRentalBookings(input: {
   return { bookings, summary: summaryFromStatuses(bookings) };
 }
 
-export async function loadAdminFacilityBookings(input: {
+type FacilityFilters = {
   from?: string;
   to?: string;
   status: string;
   view?: FacilityPartyView;
   today?: string;
   search?: string;
-}): Promise<{ bookings: AdminFacilityBooking[]; summary: AdminStatusSummary }> {
+};
+
+const PARTY_TASK_SELECT = "id,status,start_time,customer_name,email,phone,parent_name,child_name,readable_date,readable_time,total,deposit_paid_override";
+
+type TaskRow = Pick<FacilityRow, "id" | "status" | "start_time" | "customer_name" | "email" | "phone" | "parent_name" | "child_name" | "readable_date" | "readable_time" | "total" | "deposit_paid_override">;
+function facilityRows(input: FacilityFilters, columns: typeof PARTY_TASK_SELECT): Promise<TaskRow[]>;
+function facilityRows(input: FacilityFilters, columns: typeof FACILITY_SELECT): Promise<FacilityRow[]>;
+async function facilityRows(input: FacilityFilters, columns: string) {
   const supabase = createServiceRoleClient();
   const bounds = input.view && input.today
     ? facilityDashboardBounds({ ...input, view: input.view, today: input.today })
     : facilityAdminUtcBoundsForYmdRange({ from: input.from ?? defaultFromYmd(), to: input.to ?? defaultToYmd(input.from ?? defaultFromYmd()) });
   let query = supabase
     .from("facility_bookings")
-    .select(FACILITY_SELECT)
+    .select(columns)
     .order("start_time", { ascending: input.view !== "past" })
     .order("id", { ascending: true });
 
@@ -422,19 +441,45 @@ export async function loadAdminFacilityBookings(input: {
     query = query.eq("status", input.status);
   }
 
-  const rows: FacilityRow[] = [];
+  const rows: TaskRow[] = [];
   for (let offset = 0; ; offset += 500) {
     const { data, error } = await query.range(offset, offset + 499);
     if (error) throw new Error(error.message);
-    const page = (data ?? []) as FacilityRow[];
+    const page = (data ?? []) as unknown as TaskRow[];
     rows.push(...page.filter((row) => matchesFacilityPartySearch({
       childName: row.child_name, parentName: row.parent_name, customerName: row.customer_name,
       phone: row.phone, startTime: row.start_time, readableDate: row.readable_date,
     }, input.search ?? "")));
     if (page.length < 500) break;
   }
+  return rows;
+}
+
+// Deposits and invitations only need the matching parties and their payment ledger.
+export async function loadPartyTaskBookings(input: FacilityFilters) {
+  const rows = await facilityRows(input, PARTY_TASK_SELECT);
+  const ledger = await loadBookingPaymentMap("facility", rows.map(row => row.id));
+  return rows.map(row => ({
+    id: row.id,
+    status: clean(row.status) ?? "pending",
+    startTime: row.start_time,
+    customerName: clean(row.customer_name) ?? "Guest",
+    childName: clean(row.child_name),
+    phone: clean(row.phone),
+    email: clean(row.email),
+    readableDate: clean(row.readable_date),
+    readableTime: clean(row.readable_time),
+    total: moneyNumber(row.total),
+    depositPaidOverride: row.deposit_paid_override,
+    paymentEntries: ledger.get(row.id) ?? [],
+  }));
+}
+
+export async function loadAdminFacilityBookings(input: FacilityFilters): Promise<{ bookings: AdminFacilityBooking[]; summary: AdminStatusSummary }> {
+  const supabase = createServiceRoleClient();
+  const rows = await facilityRows(input, FACILITY_SELECT);
   const bookingIds = rows.map((row) => row.id);
-  const googleOfferMap = await loadBookingGoogleOffers("facility",bookingIds);
+  const googleOfferMap = new Map<string, SavedGoogleOffer>();
   const agreementMap = new Map<string, AdminAgreementSummary[]>();
   const paymentMap = new Map<string, AgreementPayment[]>();
   const bookingPaymentMap = new Map<string, BookingPaymentEntry[]>();
@@ -444,17 +489,19 @@ export async function loadAdminFacilityBookings(input: {
   >();
   for (let offset = 0; offset < bookingIds.length; offset += 100) {
     const batchIds = bookingIds.slice(offset, offset + 100);
-    const [history, payments] = await Promise.all([
-      loadAgreementHistoryForBookings(batchIds), loadBookingPaymentMap("facility", batchIds),
+    const [history, offers, workflowResult] = await Promise.all([
+      loadAgreementHistoryForBookings(batchIds),
+      loadBookingGoogleOffers("facility", batchIds),
+      supabase.from("booking_integration_workflows")
+        .select("booking_id, calendar_status, decision_email_status, last_error_class")
+        .eq("booking_kind", "facility")
+        .in("booking_id", batchIds),
     ]);
+    for (const [id, offer] of offers) googleOfferMap.set(id, offer);
     for (const [id, items] of history.agreementMap) agreementMap.set(id, items);
     for (const [id, items] of history.paymentMap) paymentMap.set(id, items);
-    for (const [id, items] of payments) bookingPaymentMap.set(id, items);
-    const { data: workflows, error: workflowError } = await supabase
-      .from("booking_integration_workflows")
-      .select("booking_id, calendar_status, decision_email_status, last_error_class")
-      .eq("booking_kind", "facility")
-      .in("booking_id", batchIds);
+    for (const [id, items] of history.ledger) bookingPaymentMap.set(id, items);
+    const { data: workflows, error: workflowError } = workflowResult;
     if (workflowError) {
       console.error("[admin/facility] workflow load failed", {
         code: workflowError.code,
@@ -510,6 +557,7 @@ export async function loadAdminFacilityBookings(input: {
       tableClothColors: clean(row.table_cloth_colors),
       drinkChoice: clean(row.drink_choice),
       paymentMethod: clean(row.payment_method),
+      depositPaidOverride: row.deposit_paid_override,
       depositAcknowledged: row.deposit_acknowledged === true,
       notes: clean(row.notes),
       readableDate: clean(row.readable_date),

@@ -1,3 +1,7 @@
+import { albumPrintSetting } from "@/lib/facility-parties/memories/print-setting";
+import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
+import {sheetSize} from "@/lib/facility-parties/invitations/print-size";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PrintButton } from "@/app/admin/PrintButton";
@@ -8,7 +12,9 @@ import {
   AdminShell,
 } from "@/app/admin/_components";
 import { PartyInvitationCard } from "@/components/facility-parties/PartyInvitationCard";
-import { InvitationSheet } from "@/components/facility-parties/InvitationSheet";
+import "@fontsource/fredoka/latin-700.css";
+import { PrintRun, PrintControls, RunSheet } from "@/components/facility-parties/PrintRun";
+import { printedPartyUrl } from "@/lib/facility-parties/printed-party";
 import { InvitationAgentLink } from "@/components/facility-parties/InvitationAgentLink";
 import { verifyAdminAccess } from "@/lib/admin/session";
 import {
@@ -38,7 +44,31 @@ export default async function AdminFacilityInvitationPage({
 
   const view = await loadFacilityInvitationView(id);
   if (!view) notFound();
-  if (invitationNeedsArtworkConfirmation(view.snapshot)) return <AdminShell><AdminHeader eyebrow="Facility Admin" title="Invitation picture needs confirmation" /><AdminNav token={token} role={auth.role} active="facility" /><InvitationArtworkRequired themeText={view.snapshot.sourceText} bookingId={view.bookingId} /></AdminShell>;
+  const editDetails = (
+    <Link
+      href={`/admin/facility/${encodeURIComponent(view.bookingId)}/invitations?edit=details#invitation-details`}
+      prefetch={false}
+      className="inline-flex items-center rounded-full bg-sky-800 px-4 py-2 text-sm font-black text-white hover:bg-sky-900"
+    >
+      Edit invitation details
+    </Link>
+  );
+  if (invitationNeedsArtworkConfirmation(view.snapshot)) return (
+    <AdminShell>
+      <AdminHeader eyebrow="Facility Admin" title="Invitation picture needs confirmation" />
+      <AdminNav token={token} role={auth.role} active="facility" />
+      <div className="my-5 print:hidden">{editDetails}</div>
+      <InvitationArtworkRequired themeText={view.snapshot.sourceText} bookingId={view.bookingId} />
+    </AdminShell>
+  );
+  const size = sheetSize(view.snapshot, "letter");
+  const backPreview = {
+    album: await albumPrintSetting(view.bookingId),
+    party: envelopeParty(view.snapshot, view),
+    guestUrl: printedPartyUrl(view.bookingId, view.childName),
+    ratio: size.cardWidth / size.cardHeight,
+    design: view.snapshot.backDesign,
+  };
   const sheet = resolved?.sheet === "1";
   const agentResult = runInvitationAgent({
     action: sheet ? "view-sheet" : "view-single",
@@ -52,6 +82,7 @@ export default async function AdminFacilityInvitationPage({
   });
 
   return (
+    <PrintRun quantity={view.invitationQuantity}>
     <AdminShell>
       <AdminHeader
         eyebrow="Facility Admin"
@@ -59,8 +90,10 @@ export default async function AdminFacilityInvitationPage({
       />
       <AdminNav token={token} role={auth.role} active="facility" />
       <div className="mt-5 flex flex-wrap gap-2 print:hidden">
-        <PrintButton
-          label={sheet ? "Print 4-per-page sheet" : "Print invitation"}
+        {editDetails}
+        <PrintControls backPreview={backPreview} enabled={sheet}>
+          <PrintButton choosePrinter
+          label="Choose local printer & print"
           invitation={{
             sourceText: agentResult.snapshot.sourceText,
             optionIndex: agentResult.snapshot.optionIndex,
@@ -68,6 +101,7 @@ export default async function AdminFacilityInvitationPage({
             bookingId: view.bookingId,
           }}
         />
+          </PrintControls>
         <InvitationAgentLink
           href={`/admin/facility/invitations/${view.bookingId}${sheet ? "" : "?sheet=1"}`}
           invitationAction={sheet ? "view-single" : "view-sheet"}
@@ -98,10 +132,10 @@ export default async function AdminFacilityInvitationPage({
           Guest 4-per-page
         </InvitationAgentLink>
       </div>
-      <div className="mt-6 max-w-4xl">
+      <div className="mt-6 max-w-4xl print:mt-0 print:max-w-none">
         {sheet ? (
-          <InvitationSheet
-            snapshot={agentResult.snapshot}
+          <RunSheet album={backPreview.album} guestUrl={backPreview.guestUrl}
+            snapshot={view.snapshot}
             childName={view.childName}
             childAge={view.childAge}
             customerPhone={view.customerPhone}
@@ -114,7 +148,7 @@ export default async function AdminFacilityInvitationPage({
         ) : (
           <div className="max-w-xl">
             <PartyInvitationCard
-              snapshot={agentResult.snapshot}
+              snapshot={view.snapshot}
               childName={view.childName}
               childAge={view.childAge}
               customerPhone={view.customerPhone}
@@ -127,5 +161,6 @@ export default async function AdminFacilityInvitationPage({
         )}
       </div>
     </AdminShell>
+    </PrintRun>
   );
 }

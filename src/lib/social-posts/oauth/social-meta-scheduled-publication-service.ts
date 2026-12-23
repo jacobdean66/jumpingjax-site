@@ -31,6 +31,7 @@ export type MetaScheduledPublication = Readonly<{
   scheduledFor: string;
   state: MetaScheduledPublicationState;
   attemptCount: number;
+  claimToken: string | null;
   externalPostId: string | null;
   resultCode: string | null;
   resultMessage: string | null;
@@ -46,6 +47,7 @@ type ScheduledPublicationRow = Readonly<{
   scheduled_for: string;
   state: MetaScheduledPublicationState;
   attempt_count: number;
+  claim_token: string | null;
   external_post_id: string | null;
   result_code: string | null;
   result_message: string | null;
@@ -64,6 +66,7 @@ type ScheduledPublicationStore = Readonly<{
   claimDue(limit: number): Promise<readonly MetaScheduledPublication[]>;
   complete(input: {
     scheduleId: string;
+    claimToken: string;
     state: "published" | "failed" | "recovery_required";
     externalPostId: string | null;
     resultCode: string;
@@ -115,7 +118,7 @@ export async function scheduleMetaOrganicPublication(input: {
   scheduledFor: string;
   adminActorId: string;
 }): Promise<
-  | { ok: true; schedule: MetaScheduledPublication }
+  | { ok: true; schedule: Omit<MetaScheduledPublication, "claimToken"> }
   | { ok: false; code: string; message: string }
 > {
   const deps = dependencies();
@@ -189,7 +192,10 @@ export async function scheduleMetaOrganicPublication(input: {
       scheduledFor: new Date(scheduledAt).toISOString(),
       createdByActor: input.adminActorId,
     });
-    return { ok: true, schedule };
+    // Replaying a create can return a row already held by a worker.
+    const { claimToken, ...publicSchedule } = schedule;
+    void claimToken;
+    return { ok: true, schedule: publicSchedule };
   } catch (error) {
     return { ok: false, ...metaSchedulerFailure(error) };
   }
@@ -212,6 +218,9 @@ export async function runDueMetaOrganicPublications(input: {
   const results: { scheduleId: string; state: MetaScheduledPublicationState; code: string }[] = [];
 
   for (const job of jobs) {
+    // Older/missing claim RPC schemas must fail before invoking the protected
+    // publisher. Each processing attempt must carry its own durable fence.
+    if (!job.claimToken) throw new Error("Scheduled publication claim token is missing.");
     const result = await deps.publish({
       socialPostId: job.socialPostId,
       publicationTargetId: job.publicationTargetId,
@@ -222,6 +231,7 @@ export async function runDueMetaOrganicPublications(input: {
     if (result.ok) {
       await deps.store.complete({
         scheduleId: job.scheduleId,
+        claimToken: job.claimToken,
         state: "published",
         externalPostId: result.result.externalPostId,
         resultCode: result.replay ? "published_replay" : "published",
@@ -236,6 +246,7 @@ export async function runDueMetaOrganicPublications(input: {
     const state = uncertain ? "recovery_required" : "failed";
     await deps.store.complete({
       scheduleId: job.scheduleId,
+      claimToken: job.claimToken,
       state,
       externalPostId: result.externalPostId ?? null,
       resultCode: result.code,
@@ -291,6 +302,7 @@ function createSupabaseScheduledPublicationStore(): ScheduledPublicationStore {
       const client = createServiceRoleClient();
       const { error } = await client.rpc("finish_social_meta_scheduled_publication", {
         p_schedule_id: input.scheduleId,
+        p_claim_token: input.claimToken,
         p_state: input.state,
         p_external_post_id: input.externalPostId ?? "",
         p_result_code: input.resultCode,
@@ -311,6 +323,7 @@ function mapRow(row: ScheduledPublicationRow): MetaScheduledPublication {
     scheduledFor: row.scheduled_for,
     state: row.state,
     attemptCount: row.attempt_count,
+    claimToken: row.claim_token ?? null,
     externalPostId: row.external_post_id,
     resultCode: row.result_code,
     resultMessage: row.result_message,

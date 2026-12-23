@@ -1,6 +1,8 @@
+import { setFacilityPartyGuestPresent } from "../check-in-service.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readFile } from "node:fs/promises";
+import qr from "qrcode-generator";
+import sharp from "sharp";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import JSZip from "jszip";
@@ -52,7 +54,9 @@ test("every approved/confirmed layout and every printed card uses its own party 
 });
 
 test("editable invitation embeds and links each party QR and refuses a download when the QR is unavailable", async context => {
-  const image = await readFile("public/invitation-library/themes/princess-royal/princess.png");
+  const q = qr(0,"M");
+  q.addData(waiverUrl); q.make();
+  const image = new Uint8Array(await sharp(Buffer.from(q.createDataURL(6,24).split(",")[1],"base64")).png().toBuffer());
   let fail = false;
   context.mock.method(globalThis, "fetch", async (source: string) => {
     assert.equal(new URL(source).searchParams.get("data"), waiverUrl);
@@ -93,6 +97,7 @@ test("QR destination, RSVP, arrival and public guest list remain scoped to the s
       return json({ id: booking, status: rejected ? "cancelled" : "confirmed", readable_date: "2027-02-14", readable_time: "2–4 PM", child_name: "Birthday Test", child_age: "7", party_label: "Private Party", party_theme: "Sonic", invitation: null, invitation_quantity: 4 });
     }
     if (url.pathname.endsWith("/waiver_participants")) return json([participant]);
+    if(url.pathname.endsWith("/facility_party_responses"))return json([]);
     if (url.pathname.endsWith("/facility_party_guests")) {
       if (request.method === "POST") {
         const body = await request.json();
@@ -125,6 +130,10 @@ test("QR destination, RSVP, arrival and public guest list remain scoped to the s
       assert.equal(qrTarget, view.waiverUrl);
       assert.equal(new URL(qrTarget).searchParams.get("booking"), id);
     }
+    context.mock.timers.enable({apis:["Date"],now:Date.parse("2027-02-13T21:00:00Z")});
+    const confirm = () => setFacilityPartyGuestPresent({ bookingId: partyA, guestId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", present: true, staffLabel: "Staff" });
+    assert.equal((await confirm()).ok, false);
+    assert.equal(writes,0);
     const rsvpResponse = await post("rsvp");
     cookie = rsvpResponse.headers.get("set-cookie")!.split(";")[0];
     const rsvp = await rsvpResponse.json();
@@ -135,7 +144,11 @@ test("QR destination, RSVP, arrival and public guest list remain scoped to the s
     assert.equal((await list(partyB)).party.expectedGuests.length, 0);
     await post("rsvp");
     assert.equal(guests.size, 1, "Repeated RSVP must not duplicate the guest");
-    assert.equal((await (await post("check-in")).json()).checkedIn, true);
+    context.mock.timers.setTime(Date.parse("2027-02-14T17:00:00Z"));
+    assert.equal((await list(partyA)).party.expectedGuests.length, 1);
+    assert.equal((await (await post("check-in")).json()).checkedIn, false);
+    assert.equal((await confirm()).ok, true);
+    assert.equal((await (await post("rsvp")).json()).checkedIn, true);
     const arrived = (await list(partyA)).party;
     assert.equal(arrived.expectedGuests.length, 0);
     assert.equal(arrived.checkedInGuests.length, 1);
@@ -151,7 +164,9 @@ test("QR destination, RSVP, arrival and public guest list remain scoped to the s
     assert.equal((await list(partyA)).party.expectedGuests.length, 1);
     await complete(false);
     assert.equal(guests.size, 1);
-    assert.match((await (await complete(true)).json()).message, /checked in/);
+    assert.match((await (await complete(true)).json()).message, /give staff your name/);
+    assert.equal((await list(partyA)).party.checkedInGuests.length, 0);
+    assert.equal((await confirm()).ok, true);
     assert.equal((await list(partyA)).party.checkedInGuests.length, 1);
     assert.equal((await list(partyB)).party.checkedInGuests.length, 0);
     expiredWaiver = true;

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { stagingOrigin } from "../deployment-runtime";
 
 export function privateJson(body: unknown, status = 200, extraHeaders?: HeadersInit) {
   return NextResponse.json(body, {
@@ -33,7 +34,25 @@ export function validateOwnerPost(request: Request): NextResponse | null {
     return privateJson({ ok: false, error: "Invalid request origin." }, 403);
   }
 
-  if (originUrl.origin !== requestUrl.origin) {
+  // Standalone Next.js can expose its internal listener in request.url.
+  // Only the configured staging identity selects the expected proxy origin.
+  let staging: string | null;
+  try {
+    staging = stagingOrigin();
+  } catch {
+    return privateJson({ ok: false, error: "Invalid deployment origin." }, 403);
+  }
+  if (staging) {
+    const host = new URL(staging).host;
+    if (
+      origin !== staging ||
+      request.headers.get("host") !== host ||
+      request.headers.get("x-forwarded-host") !== host ||
+      request.headers.get("x-forwarded-proto") !== "https"
+    ) {
+      return privateJson({ ok: false, error: "Cross-origin request blocked." }, 403);
+    }
+  } else if (originUrl.origin !== requestUrl.origin) {
     return privateJson({ ok: false, error: "Cross-origin request blocked." }, 403);
   }
   return null;

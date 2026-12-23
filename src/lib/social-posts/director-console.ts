@@ -219,7 +219,7 @@ export function getGenerationSettings(
     aiVideoAppUrl: aiVideoAppUrl(),
     model: process.env.AI_VIDEO_MODEL?.trim() || "Configured by AI Video App",
     qualityMode: "draft",
-    durationSeconds: 5,
+    durationSeconds: 10,
     aspectRatio: `${format.aspectRatio} (${formatDimensionsLabel(format)})`,
     motionPreset,
     cameraPreset,

@@ -9,11 +9,15 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <PolicyPageLayout title="Jumping Jax LLC Privacy Policy" current="privacy" updatedAt={{ iso: "2026-10-30", label: "October 30, 2026" }}>
+    <PolicyPageLayout title="Jumping Jax LLC Privacy Policy" current="privacy" updatedAt={{ iso: "2026-12-15", label: "December 15, 2026" }}>
       <p>This policy explains how Jumping Jax LLC uses information in connection with our website, rental and facility-party services, and business integrations with Facebook, Instagram, and WhatsApp. It also explains how to contact us about your information.</p>
       <h2>Information you provide</h2>
       <p>When you contact us, request a booking, submit a waiver or rental agreement, enter a giveaway, or use an invitation or RSVP feature, we receive the information you submit. This may include your name, email address, phone number, delivery or event address, event date and time, rental selections, party details, guest information, messages, and signatures.</p>
       <p>Adults may provide information about children participating in an event, such as a child&apos;s name and party details. A parent or guardian can contact us about that information.</p>
+      <h2 id="party-texts">Optional party texts and privacy</h2>
+      <p>Where available, adults can request a verification text and enter the code to subscribe to Jumping Jax LLC reminders for one party. Consent is optional and is never required to book or attend. Providing a phone number on a booking or waiver does not subscribe you.</p>
+      <p>Expect one code per request and up to five automated reminders per scheduled party about party dates, RSVPs, waivers, arrival and a thank-you. Frequency depends on your choices and attendance. Message and data rates may apply. Turn off texts on the party page or reply STOP to block texts from the sending number. For help call <a href="tel:+18649331420">864-933-1420</a>.</p>
+      <p>We use your mobile number, verification and consent records, reminder choices and delivery status to provide and troubleshoot this service. SignalWire and mobile carriers process messages for delivery. We do not sell mobile numbers or share mobile opt-in information or consent with third parties for marketing or promotional purposes. Keep host links private.</p>
       <h2>Website activity and cookies</h2>
       <p>Our website uses cookies and similar technologies for features such as staff sign-in and measurement of website activity. Google Analytics and Google Ads tags are configured to measure visits and booking leads. These services may receive browser or device information, page activity, and event information. Your browser and the relevant provider&apos;s privacy settings may offer controls for cookies and advertising measurement.</p>
       <h2>Backyard Takeover contest and campaign measurement</h2>

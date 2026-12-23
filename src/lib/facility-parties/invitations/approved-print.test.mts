@@ -30,3 +30,14 @@ test("saved design survives the invitation agent and every four-up cell links to
   assert.match(html,/0.25in/);
   assert.equal((html.match(/src="\/api\/facility\/invitations\/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\/approved\?format=png"/g) || []).length,4);
 });
+
+test("duplex jobs alternate fronts and backs, four per side", () => {
+  const {snapshot} = runInvitationAgent({ action:"view-sheet",sourceText:"NASCAR",bookingId:details.bookingId,approvedPrint });
+  const html = renderToStaticMarkup(React.createElement(InvitationSheet, {
+    ...details, snapshot, sheets: 7, waiverUrl:details.rsvpUrl, back:{guestUrl:"https://example.com/party/test",image:"/qr.svg"},
+  }));
+  assert.deepEqual([...html.matchAll(/data-side="(front|back)"/g)].map(m=>m[1]),Array(7).fill(["front","back"]).flat());
+  assert.equal((html.match(/data-guest-qr="true"/g)||[]).length,28);
+  assert.equal((html.match(/data-invite-instance="true"/g)||[]).length,28);
+  assert.match(html,/gap: 0\.125in !important/);
+});

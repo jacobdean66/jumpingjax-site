@@ -1,3 +1,5 @@
+import {savedReleaseBlocked} from "./release";
+import {facts} from "./quality";
 import { resolveApprovedPrint } from "./approved-print";
 import { isValidBookingId } from "@/lib/admin/booking-edit";
 import {
@@ -16,6 +18,7 @@ import { invitationNeedsArtworkConfirmation } from "./artwork-policy";
 import { recordInvitationEvent } from "@/lib/agent-manager/invitation-run";
 
 export type FacilityInvitationView = {
+  releaseErrors?:string[];
   bookingId: string;
   childName: string;
   childAge: string;
@@ -48,6 +51,16 @@ type InvitationRow = {
 export async function loadFacilityInvitationView(
   bookingId: string,
 ): Promise<FacilityInvitationView | null> {
+  const loaded = await loadInspectionInput(bookingId);
+  if (!loaded) return null;
+  const {view, original, invitation, supabase} = loaded;
+  const releaseErrors=facts(view,original);
+  if(await savedReleaseBlocked(supabase,bookingId,invitation,original).catch(()=>true))releaseErrors.push("Staff must recheck the saved invitation.");
+  return releaseErrors.length?{...view,releaseErrors}:view;
+}
+
+// Inspection computes a fresh verdict. Guest release still requires the saved verdict above.
+export async function loadInspectionInput(bookingId: string) {
   if (!isValidBookingId(bookingId)) return null;
 
   const supabase = createServiceRoleClient();
@@ -84,17 +97,20 @@ export async function loadFacilityInvitationView(
 
   if (invitationNeedsArtworkConfirmation(snapshot)) await recordInvitationEvent("clarification_required", { stage: "booking", category: "theme_confirmation_required" });
 
-  return {
+  const view={
     bookingId: data.id,
     childName: data.child_name?.trim() || "Birthday Star",
     childAge: data.child_age?.trim() || "",
     customerPhone: data.phone?.trim() || "",
     dateLabel: data.readable_date?.trim() || "",
     timeLabel: data.readable_time?.trim() || "",
+    ...snapshot.details,
     partyLabel: data.party_label,
     snapshot,
     waiverUrl,
     qrUrl: buildQrCodeImageUrl(waiverUrl, 220),
     invitationQuantity: normalizeInvitationQuantity(data.invitation_quantity),
   };
+  const original={childName:data.child_name??"",childAge:data.child_age??"",dateLabel:data.readable_date??"",timeLabel:data.readable_time??"",customerPhone:data.phone??""};
+  return {view, original, invitation:data.invitation, supabase};
 }

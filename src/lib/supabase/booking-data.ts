@@ -33,7 +33,7 @@ export type CreateBookingInput = {
   promotion?: { code: string; discount: number };
   agreement?: { id: string; tokenHash: string; snapshot: RentalAgreementSnapshot; templateVersion: number; signerName: string; ipHmac: string | null; userAgent: string | null };
   idempotencyKey: string;
-  rental_items: { rental_item: string; rental_name?: string }[];
+  rental_items: { rental_item: string; rental_name?: string; quantity?: number; unit_price?: number }[];
   customerName: string;
   email: string;
   phone: string;
@@ -155,6 +155,8 @@ export async function insertPendingBooking(
     const rentalItemRows = input.rental_items.map((item) => ({
       rental_item: item.rental_item,
       rental_name: item.rental_name ?? item.rental_item,
+      quantity: item.quantity ?? 1,
+      unit_price: item.unit_price,
     }));
     // Use the versioned RPC so an old SQL snippet cannot silently replace the
     // production booking implementation again.
@@ -173,7 +175,9 @@ export async function insertPendingBooking(
         return {
           ok: false,
           code: "conflict",
-          message: formatRentalUnavailableMessage(
+          message: typeof error.details === "string" && /^[a-z0-9-]+ has [0-9]+ left$/.test(error.details)
+            ? error.details + ". Review your quantities or choose another date. Nothing was reserved."
+            : formatRentalUnavailableMessage(
             input.rental_items.map((item) => item.rental_name?.trim() || item.rental_item),
           ),
         };

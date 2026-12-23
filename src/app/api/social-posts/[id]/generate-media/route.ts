@@ -1,3 +1,9 @@
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { studio } from "@/lib/social-posts/party-cast";
+import { sceneCorrection } from "@/lib/social-posts/scene-correction";
+import {retimeMotion} from "@/lib/social-posts/directed-scene";
+import {playSources} from "@/lib/social-posts/play-sources";
+import {buildPlayScene, isRoomPhoto, roomCastUrl, scenePrefix } from "@/lib/social-posts/play-scene";
 import { revalidatePath } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import {
@@ -50,7 +56,9 @@ type RouteContext = {
 };
 
 type GenerateRequest = {
+  modal?: {engine:string; quality:string; seconds:number; aspect:string; audio:boolean; exportHD:boolean};
   token?: string;
+  qualityMode?: "draft" | "high";
   finalPrompt?: string;
   motionPreset?: string | null;
   cameraPreset?: string | null;
@@ -153,6 +161,21 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
 
     const effectiveSourceImageUrl = assetResolved.url;
+    const room = isRoomPhoto(post.source_image_url) || isRoomPhoto(post.original_image_url) || isRoomPhoto(candidateUrl);
+    const cast = roomCastUrl(candidateUrl, id);
+    if ((room || cast || (post.business_focus === "facility-parties" && post.goal?.startsWith(scenePrefix))) &&
+        (!room || !cast || !isRoomPhoto(post.source_image_url) || !post.goal?.startsWith(scenePrefix))) {
+      return NextResponse.json({ error: "Create and approve a new image with the room locked." }, { status: 409 });
+    }
+    const qualityMode = body.qualityMode === "high" ? "high" : "draft";
+    if (post.goal?.startsWith(scenePrefix) && (
+      post.status !== "draft" || post.media_url || post.image_generation_status !== "succeeded" ||
+      assetResolved.kind !== "owner-approved-generated" || candidateUrl !== post.approved_image_url ||
+      post.generated_image_url !== candidateUrl || post.image_generation_prompt !== post.prompt ||
+      post.original_image_url !== post.source_image_url
+    )) {
+      return NextResponse.json({ error: "Review and approve the current first frame before rendering." }, { status: 409 });
+    }
 
     const preview = buildDirectorPreview({
       originalPrompt: prompt.slice(0, AGENT_INPUT_LIMITS.prompt),
@@ -171,7 +194,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
       "finalPrompt",
       AGENT_INPUT_LIMITS.prompt,
     );
-    const videoPrompt = editedPrompt || preview.finalVideoPrompt;
+    const sceneSource=post.goal?.startsWith(scenePrefix)?playSources().find(s=>s.url===post.source_image_url):undefined;
+    const direction=sceneSource?buildPlayScene(sceneSource,post.goal!.slice(scenePrefix.length),"",sceneCorrection(post.prompt)).motion:null;
+    const seconds=body.modal?.seconds??10;
+    const videoPrompt=retimeMotion((room||body.modal)&&direction?direction:editedPrompt||preview.finalVideoPrompt,seconds);
 
     let compliance;
     try {
@@ -203,12 +229,37 @@ export async function POST(req: NextRequest, context: RouteContext) {
       });
     }
 
+    if (Object.hasOwn(body,"modal")) {
+      if(!req.headers.get("content-type")?.startsWith("application/json") || req.headers.get("sec-fetch-site")==="cross-site")
+        return NextResponse.json({error:"Same-origin JSON required."},{status:403});
+      const m=body.modal;
+      if(auth.role!=="owner" || !post.goal?.startsWith(scenePrefix) || !m ||
+        !["auto","ltx","wan"].includes(m.engine) || !["economy","standard","high"].includes(m.quality) ||
+        !["9:16","1:1","16:9"].includes(m.aspect) || ![6,8,10].includes(m.seconds) ||
+        (m.engine==="wan" ? m.audio||m.quality==="high" : m.seconds!==10) ||
+        !/^[a-f0-9-]{36}$/.test(body.idempotencyKey??""))
+        return NextResponse.json({error:"Choose supported owner video settings."},{status:400});
+      const origin=process.env.NEXT_PUBLIC_SUPABASE_URL;
+      const source=cast || effectiveSourceImageUrl;
+      if(!origin || !source.startsWith(origin+"/storage/v1/object/public/social-media/"+id+"/") ||
+        (room && !cast) || (room && post.image_generation_provider===studio))
+        return NextResponse.json({error:"Choose a saved approved still. Use the free renderer for local cartoons."},{status:409});
+      const spec={approved:candidateUrl,source,room,prompt:videoPrompt,seconds:m.seconds,aspect:m.aspect,
+        quality:m.quality,audio:m.audio===true,exportHD:m.exportHD===true};
+      const {data,error}=await createServiceRoleClient().rpc("modal_video_submit",{
+        p_post:id,p_request:body.idempotencyKey,p_engine:m.engine==="auto"?"ltx":m.engine,p_spec:spec
+      });
+      if(error) return NextResponse.json({error:error.code==="23505"?"A job already exists. Refresh status.":
+        error.message.includes("reserve")?"Credit safety margin reached.":"Modal locked or approval changed. No paid fallback."},{status:409});
+      return NextResponse.json({jobId:data,status:"queued"},{status:202});
+    }
     fingerprint = buildVideoGenerationFingerprint({
+      qualityMode,
       postId: id,
       prompt: videoPrompt,
       motionPreset: motionPreset ?? null,
       cameraPreset: cameraPreset ?? null,
-      assetId: assetResolved.assetId,
+      assetId: effectiveSourceImageUrl,
     });
     const idempotencyKey = normalizeIdempotencyKey(
       body.idempotencyKey ?? req.headers.get("idempotency-key"),
@@ -240,9 +291,13 @@ export async function POST(req: NextRequest, context: RouteContext) {
     }
     idemStoreKey = idem.storeKey;
 
-    const started = await startVideoGeneration({
+    const local = room && post.image_generation_provider === studio;
+    const started = local ? {
+      provider: studio, jobId: studio + "-" + crypto.randomUUID(), status: "processing", sourceImageUrl: effectiveSourceImageUrl,
+    } : await startVideoGeneration({
+      qualityMode,
       prompt: videoPrompt,
-      sourceImageUrl: effectiveSourceImageUrl,
+      sourceImageUrl: cast ?? effectiveSourceImageUrl,
     });
 
     const parentAsset =
@@ -284,7 +339,7 @@ export async function POST(req: NextRequest, context: RouteContext) {
           assetType: "video",
           assetStage: "generated",
           provider: started.provider,
-          generationEngine: SOCIAL_VIDEO_PROVIDER,
+          generationEngine: local ? studio : SOCIAL_VIDEO_PROVIDER,
           predictionId: started.jobId,
           generationStatus: normalizedStatus,
           generationPrompt: videoPrompt,
@@ -292,8 +347,10 @@ export async function POST(req: NextRequest, context: RouteContext) {
           metadata: {
             motion_preset: preview.generationSettings.motionPreset,
             camera_preset: preview.generationSettings.cameraPreset,
+            locked_room: room ? post.source_image_url : null,
             source_image_url: started.sourceImageUrl,
             source_kind: assetResolved.kind,
+            quality_mode: qualityMode,
           },
         });
 

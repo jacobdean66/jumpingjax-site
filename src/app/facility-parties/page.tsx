@@ -111,6 +111,7 @@ export default async function FacilityPartiesPage() {
           Reserve an indoor kids&apos; birthday party venue in Greenwood with
           inflatable play and a dedicated party room.
         </p>
+        <a className="mt-3 inline-flex min-h-11 items-center font-bold text-sky-800 underline" href="/facility-parties/guest-list">Already booked? Find your party dashboard</a>
       </section>
 
       <section

@@ -130,7 +130,7 @@ function AdultMode({
     </fieldset>
   );
 }
-export function WaiverFormClient() {
+export function WaiverFormClient({ birthday, linkedDate }: { birthday?: React.ReactNode; linkedDate?: string }) {
   const router = useRouter(),
     searchParams = useSearchParams();
   const [language, setLanguage] = useState<WaiverLanguage>(() =>
@@ -153,14 +153,13 @@ export function WaiverFormClient() {
     requestKey = useRef<{ fingerprint: string; key: string } | null>(null);
   const [visitType, setVisitType] = useState<"open-play" | "party" | "decide_later" | "">("");
   const [selectedPartyId, setSelectedPartyId] = useState("");
-  const [atFacility, setAtFacility] = useState(false);
   const [selectedPartyDate, setSelectedPartyDate] = useState(todayYmdAmericaNewYork);
   const [parties, setParties] = useState<BirthdayPartyOption[]>([]);
   const [partyError, setPartyError] = useState<string | null>(null);
   const [partiesLoading, setPartiesLoading] = useState(false);
   const linkedPartyId = searchParams.get("source") === "facility-party" ? searchParams.get("booking") : null;
   const partyBookingId = linkedPartyId || (selectedPartyId === "decide_later" ? "" : selectedPartyId);
-  const facilityPartyDate = linkedPartyId ? searchParams.get("date") : selectedPartyDate;
+  const facilityPartyDate = linkedPartyId ? linkedDate || null : selectedPartyDate;
   const isFacilityPartyWaiver =
     Boolean(partyBookingId);
   useEffect(() => {
@@ -211,7 +210,7 @@ export function WaiverFormClient() {
   const preferences = {
     visitType: linkedPartyId ? "party" as const : visitType || "decide_later" as const,
     partyBookingId: linkedPartyId || (visitType === "party" ? selectedPartyId || null : null),
-    partyDate: linkedPartyId ? searchParams.get("date") : visitType === "party" && selectedPartyId !== "decide_later" ? selectedPartyDate : null,
+    partyDate: linkedPartyId ? linkedDate || null : visitType === "party" && selectedPartyId !== "decide_later" ? selectedPartyDate : null,
   };
   const draft = buildPublicSubmitBody({ ...state, preferences }, "information-preview"),
     adults = draft.participants.filter((p) => p.role !== "child");
@@ -365,8 +364,6 @@ export function WaiverFormClient() {
       completionParams.set("source", "facility-party");
       completionParams.set("booking", partyBookingId);
       if (facilityPartyDate) completionParams.set("date", facilityPartyDate);
-      if (searchParams.get("arrival") === "1" || (!linkedPartyId && atFacility && facilityPartyDate === todayYmdAmericaNewYork()))
-        completionParams.set("arrival", "1");
     }
     completionParams.set("lang", language);
     const query = completionParams.toString();
@@ -393,6 +390,7 @@ export function WaiverFormClient() {
             </button>
           ))}
         </div>
+        {birthday}
         <p className="text-sm font-black uppercase tracking-wider text-orange-800">
           Jumping Jax waiver · Step {step === "information" ? "1" : "2"} of 2
         </p>
@@ -410,10 +408,9 @@ export function WaiverFormClient() {
             ? "Start with the adult signing. Add other adults, then the children. Each adult signs for themselves; a parent or legal guardian signs for their own children."
             : "Each adult must read this waiver and personally type their first and last name in their own section."}
         </p>
-        {isFacilityPartyWaiver && (
+        {!linkedPartyId && isFacilityPartyWaiver && (
           <p className="mt-4 rounded-xl bg-orange-50 p-3 font-bold">
-            Birthday party waiver
-            {facilityPartyDate ? ` · ${facilityPartyDate}` : ""}
+            {parties.find(p => p.id === selectedPartyId)?.label} · {selectedPartyDate}
           </p>
         )}
         <form onSubmit={onSubmit} noValidate className="mt-6 space-y-6">
@@ -443,7 +440,7 @@ export function WaiverFormClient() {
                       {(["open-play", "party", "decide_later"] as const).map((value) => (
                         <label key={value} className="flex min-h-14 items-center gap-3 rounded-xl border-2 p-3 font-bold">
                           <input type="radio" name="visitType" checked={visitType === value}
-                            onChange={() => { setVisitType(value); setSelectedPartyId(""); setPartiesLoading(value === "party"); setPartyError(null); setAtFacility(false); }} />
+                            onChange={() => { setVisitType(value); setSelectedPartyId(""); setParties([]); if (!selectedPartyDate) setSelectedPartyDate(todayYmdAmericaNewYork()); setPartiesLoading(value === "party"); setPartyError(null); }} />
                           {value === "party" ? "Birthday party" : value === "decide_later" ? "Decide later" : "Open play"}
                         </label>
                       ))}
@@ -453,29 +450,27 @@ export function WaiverFormClient() {
                     <div className="mt-4 space-y-4">
                       <label className="block font-bold">Party date
                         <input type="date" className={fieldClass} value={selectedPartyDate}
-                          onChange={(e) => { setSelectedPartyDate(e.target.value); setSelectedPartyId(""); setParties([]); setPartiesLoading(true); setPartyError(null); setAtFacility(false); }} />
+                          onChange={(e) => { setSelectedPartyDate(e.target.value); setSelectedPartyId(""); setParties([]); setPartiesLoading(!!e.target.value); setPartyError(null); }} />
                       </label>
-                      <button type="button" className={secondary}
-                        onClick={() => { setSelectedPartyDate(""); setSelectedPartyId("decide_later"); setParties([]); setPartiesLoading(false); setPartyError(null); setAtFacility(false); }}>
-                        Decide later — party date and selection
-                      </button>
-                      <label className="block font-bold">Whose birthday party are you attending?
-                        <select className={fieldClass} value={selectedPartyId} required
-                          onChange={(e) => setSelectedPartyId(e.target.value)}>
-                          <option value="">Choose a birthday party</option>
-                          <option value="decide_later">Decide later — choose my party at check-in</option>
-                          {parties.map((party) => <option key={party.id} value={party.id}>{party.label}</option>)}
-                        </select>
-                      </label>
-                      {selectedPartyId && selectedPartyId !== "decide_later" && selectedPartyDate === todayYmdAmericaNewYork() && (
-                        <label className="flex min-h-12 items-center gap-3 font-bold">
-                          <input type="checkbox" checked={atFacility} onChange={(e) => setAtFacility(e.target.checked)} />
-                          We are at Jumping Jax now — check us into this party after signing.
+                      <fieldset className="space-y-3">
+                        <legend className="text-xl font-black">Whose birthday are you attending?</legend>
+                        {parties.map((party) => (
+                          <label key={party.id} className={`flex min-h-16 cursor-pointer items-center gap-3 rounded-2xl border-2 p-4 ${selectedPartyId === party.id ? "border-cyan-700 bg-cyan-50" : "border-orange-200 bg-orange-50"}`}>
+                            <input type="radio" name="birthday" value={party.id} checked={selectedPartyId === party.id} onChange={() => setSelectedPartyId(party.id)} className="size-5 shrink-0" />
+                            <span className="min-w-0 break-words">
+                              <strong className="block text-xl">{party.childName}</strong>
+                              <span className="font-semibold">{party.label.slice(party.childName.length).replace(/^ — /, "")}</span>
+                            </span>
+                          </label>
+                        ))}
+                        <label className="flex min-h-12 cursor-pointer items-center gap-3 font-bold">
+                          <input type="radio" name="birthday" checked={selectedPartyId === "decide_later"} onChange={() => setSelectedPartyId("decide_later")} />
+                          Decide later — choose my party at the front desk
                         </label>
-                      )}
+                      </fieldset>
                       {partiesLoading && <p role="status">Loading birthday parties…</p>}
                       {partyError && <p role="alert">{partyError} Change the date to retry, or ask the front desk for the party link.</p>}
-                      {!partiesLoading && !partyError && parties.length === 0 && <p>No birthday parties found for this date. Check the date or ask the front desk for the party link.</p>}
+                      {selectedPartyDate && !partiesLoading && !partyError && parties.length === 0 && <p>No birthday parties found for this date. Check the date or ask the front desk for the party link.</p>}
                     </div>
                   )}
                 </section>

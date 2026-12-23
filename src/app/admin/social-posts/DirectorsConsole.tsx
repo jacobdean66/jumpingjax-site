@@ -1609,7 +1609,7 @@ export default function DirectorsConsole({
               value={
                 preview
                   ? `${preview.generationSettings.durationSeconds} seconds`
-                  : "5 seconds"
+                  : "10 seconds"
               }
             />
             <ReadOnlyRow

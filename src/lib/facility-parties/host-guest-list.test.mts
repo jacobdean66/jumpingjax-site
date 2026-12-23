@@ -29,6 +29,7 @@ test("host email link opens pending and confirmed lists without an RSVP and stay
     assert.equal(req.method, "GET");
     queries++;
     if (url.pathname === "/rest/v1/facility_bookings") return Response.json({ id, readable_date:"2027-01-09", readable_time:"10:00 AM", child_name:"", party_label:"Facility party", status });
+    if(url.pathname.endsWith("/facility_party_responses"))return Response.json([]);
     assert.equal(url.pathname, "/rest/v1/facility_party_guests");
     return Response.json(guests);
   });

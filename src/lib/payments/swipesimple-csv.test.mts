@@ -58,3 +58,8 @@ test("deduplicates identical rows and rejects conflicting repeated IDs", () => {
   assert.match(parsed.errors[0], /conflicts with an earlier row/);
 });
 
+
+test("preserves purpose and notes alongside receipt references", () => {
+  const csv = "Transaction Number,Total,Status,Type,Date,Time,Reference,Notes,Payment Purpose\nABC,50,Approved,Sale,09/28/2026,2:30 PM,123,Party,Balance";
+  assert.equal(parseSwipeSimpleCsv(csv,NOW).rows[0].reference,"123 | Party | Purpose: Balance");
+});

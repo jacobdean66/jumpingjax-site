@@ -7,6 +7,7 @@ import {
 export const SOCIAL_VIDEO_PROVIDER = "ai-video-app";
 
 export type VideoEngineStartInput = {
+  qualityMode?: "draft" | "high";
   prompt: string;
   sourceImageUrl: string | null;
 };
@@ -67,8 +68,8 @@ export async function startVideoGeneration(
       prompt,
       imageUrl: sourceImageUrl,
       referenceSummary: "Social post draft generated from the Jumping Jax admin.",
-      duration: 5,
-      qualityMode: "draft",
+      duration: 10,
+      qualityMode: input.qualityMode ?? "draft",
     }),
   });
   const data = (await response.json()) as GenerateStartResponse;

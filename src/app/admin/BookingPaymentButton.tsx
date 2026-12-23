@@ -6,7 +6,7 @@ import { CreditCard, Mail, X } from "lucide-react";
 import {
   FACILITY_DEPOSIT_CENTS,
   formatCents,
-  processingFeeCents,
+  processingFeeCents, swipePurpose,
   type BookingPaymentKind,
   type BookingPaymentMethod,
 } from "@/lib/payments/booking-payments";
@@ -58,7 +58,8 @@ export function BookingPaymentButton({
   const [payerName, setPayerName] = useState("");
   const [requestId, setRequestId] = useState("");
   const [paidAt, setPaidAt] = useState("");
-  const [purpose, setPurpose] = useState(kind === "facility" ? (depositRecorded ? "balance" : "deposit") : "payment");
+  const [selection, setPurpose] = useState(kind === "facility" && depositRecorded ? "balance" : "");
+  const purpose = selection || (method === "card" ? swipePurpose(Math.round(Number(amount) * 100)) : kind === "facility" ? "deposit" : "payment");
   const alreadyRecorded = kind === "facility" && depositRecorded && purpose === "deposit";
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -91,7 +92,7 @@ export function BookingPaymentButton({
             payerName,
             requestId,
             paidAt: paidAt ? new Date(paidAt).toISOString() : undefined,
-            paymentPurpose: purpose,
+            paymentPurpose: method === "card" && !selection ? undefined : purpose,
           }),
         },
       );
@@ -176,12 +177,13 @@ export function BookingPaymentButton({
             </div>
             <label className="mt-4 grid gap-1 text-sm font-black text-slate-800">
               Payment purpose
-              <select value={purpose} onChange={e => {
+              <select value={selection} onChange={e => {
                 const nextPurpose = e.target.value;
                 setPurpose(nextPurpose);
                 if (kind === "facility" && nextPurpose === "deposit") setAmount(centsToInput(FACILITY_DEPOSIT_CENTS));
                 if (nextPurpose === "balance" && balanceCents !== null) setAmount(centsToInput(balanceCents));
               }} className="min-h-11 rounded-md border border-slate-300 px-3">
+                <option value="">Automatic ({purpose})</option>
                 <option value="deposit">Deposit</option><option value="payment">Payment</option><option value="balance">Balance</option>
               </select>
             </label>

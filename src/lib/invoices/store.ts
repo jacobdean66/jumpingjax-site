@@ -2,6 +2,7 @@ import "server-only";
 import { applyFacilityInvoiceTotal } from "./facility-total";
 import { reconcileRentalLines } from "./rental-lines";
 import { rentalDatePlusDays, rentalExtraTotal, type RentalDayCharge } from "@/lib/rentals/rental-period";
+import { rentalPaymentHistoryClear } from "../payments/rental-approval";
 import { loadBookingPaymentMap } from "@/lib/payments/store";
 import { sumBookingPaymentCents } from "@/lib/payments/booking-payments";
 
@@ -28,13 +29,13 @@ function todayYmd(): string {
 }
 
 function rentalLines(input: {
-  items: { rental_item: string; rental_name: string | null }[];
+  items: { rental_item: string; rental_name: string | null; quantity?: number; unit_price?: number | null }[];
   duration: string;
   foamDuration: string;
   spanDays: number;
   storedSubtotal: number;
 }): InvoiceLineItem[] {
-  if (input.items.length === 1 && input.storedSubtotal > 0) {
+  if (input.items.length === 1 && (input.items[0]?.quantity ?? 1) === 1 && input.storedSubtotal > 0) {
     const item = input.items[0]!;
     return [{
       id: `rental-${item.rental_item}`,
@@ -47,8 +48,8 @@ function rentalLines(input: {
   const lines = input.items.map((item, index) => ({
     id: `rental-${index + 1}-${item.rental_item}`,
     description: clean(item.rental_name) || item.rental_item,
-    quantity: 1,
-    unitPrice:
+    quantity: item.quantity ?? 1,
+    unitPrice: item.unit_price ??
       estimateRentalLineSubtotal(
         {
           rental_item: item.rental_item,
@@ -84,7 +85,7 @@ function storedAddonLines(value: unknown): InvoiceLineItem[] {
   });
 }
 
-async function buildRentalInvoice(bookingId: string): Promise<BookingInvoice | null> {
+async function buildRentalInvoice(bookingId: string, approval = false): Promise<(BookingInvoice & { rentalPaymentClear?: boolean }) | null> {
   const supabase = createServiceRoleClient();
   const { data, error } = await supabase
     .from("bookings")
@@ -96,14 +97,22 @@ async function buildRentalInvoice(bookingId: string): Promise<BookingInvoice | n
 
   const { data: itemRows, error: itemError } = await supabase
     .from("booking_rental_items")
-    .select("rental_item,rental_name")
+    .select("rental_item,rental_name,quantity,unit_price")
     .eq("booking_id", bookingId);
   if (itemError) throw new Error(itemError.message);
-  const items = ((itemRows ?? []) as { rental_item: string; rental_name: string | null }[]);
+  const items = ((itemRows ?? []) as { rental_item: string; rental_name: string | null; quantity?: number; unit_price?: number | null }[]);
   const effectiveItems = items.some(item => item.rental_item === data.rental_item)
     ? items
     : [{ rental_item: String(data.rental_item), rental_name: data.rental_name as string | null }, ...items];
   const dayCharges = (data.rental_day_charges ?? []) as RentalDayCharge[];
+  const baseSubtotal = money(data.subtotal) - rentalExtraTotal(dayCharges);
+  // Keep the offer separate from unit rates. Never distribute a promotional
+  // discount over accessories that were not eligible for it.
+  const quotedSubtotal = items.length && items.length === effectiveItems.length &&
+    items.every(line => line.unit_price != null && Number.isFinite(line.unit_price))
+    ? money(items.reduce((sum,line) => sum + Number(line.unit_price) * (line.quantity ?? 1),0))
+    : baseSubtotal;
+  const discount = Math.max(0, money(quotedSubtotal - baseSubtotal));
   const eventDate = String(data.event_date).slice(0, 10);
   const eventTime = clean(data.event_start_time);
   const deliveryWindow = clean(data.requested_delivery_window) || clean(data.delivery_time);
@@ -117,7 +126,9 @@ async function buildRentalInvoice(bookingId: string): Promise<BookingInvoice | n
     clean(data.setup_access) ? `Access: ${clean(data.setup_access)}` : "",
   ].filter(Boolean).join("\n");
 
+  const history = (await loadBookingPaymentMap("rental", [bookingId], approval)).get(bookingId) ?? [];
   return {
+    ...(approval ? { rentalPaymentClear: rentalPaymentHistoryClear(history) } : {}),
     kind: "rental",
     bookingId,
     invoiceNumber: `JJ-R-${bookingId}`,
@@ -135,13 +146,13 @@ async function buildRentalInvoice(bookingId: string): Promise<BookingInvoice | n
       duration: clean(data.duration) || "One Day",
       foamDuration: clean(data.foam_duration),
       spanDays: data.rental_day_charges === null ? Math.max(1, money(data.span_days) || 1) : 1,
-      storedSubtotal: money(data.subtotal) - rentalExtraTotal(dayCharges),
+      storedSubtotal: money(baseSubtotal + discount),
     }), ...dayCharges.map(day => ({ id: `rental-extra-day-${day.day}`,
       description: `Day ${day.day} (${rentalDatePlusDays(eventDate, day.day - 1)}) — ${day.choice}`, quantity: 1, unitPrice: day.amount }))],
-    deliveryFee: money(data.delivery_fee) + money(data.mileage_fee),
-    discount: 0,
+    deliveryFee: data.total != null && data.subtotal != null ? Math.max(0, money(Number(data.total) - Number(data.subtotal))) : money(data.delivery_fee),
+    discount,
     tax: 0,
-    paymentsReceived: sumBookingPaymentCents((await loadBookingPaymentMap("rental", [bookingId])).get(bookingId) ?? []) / 100,
+    paymentsReceived: sumBookingPaymentCents(history) / 100,
     notes: clean(data.setup_notes),
   };
 }
@@ -206,6 +217,7 @@ async function buildFacilityInvoice(bookingId: string): Promise<(BookingInvoice 
 export async function loadBookingInvoice(
   kind: InvoiceKind,
   bookingId: string,
+  approval = false,
 ): Promise<BookingInvoice | null> {
   const supabase = createServiceRoleClient();
   const { data, error } = await supabase
@@ -214,14 +226,14 @@ export async function loadBookingInvoice(
     .eq("booking_kind", kind)
     .eq("booking_id", bookingId)
     .maybeSingle();
-  if (error && error.code !== "42P01") throw new Error(error.message);
+  if (error && (approval || error.code !== "42P01")) throw new Error(error.message);
   if (kind === "standalone") {
     if (!data?.payload) return null;
     const fallback = data.payload as BookingInvoice;
     return normalizeInvoice(data.payload, fallback);
   }
   const generated = kind === "rental"
-    ? await buildRentalInvoice(bookingId)
+    ? await buildRentalInvoice(bookingId, approval)
     : await buildFacilityInvoice(bookingId);
   if (!generated) return null;
   let invoice = normalizeInvoice(data?.payload, generated);
@@ -235,7 +247,15 @@ export async function loadBookingInvoice(
     invoice.eventDate = generated.eventDate;
     invoice.eventDetails = [reserved, ...invoice.eventDetails.split("\n").filter(line => !line.startsWith("Reserved:"))].join("\n");
   }
-  return { ...invoice, paymentsReceived: generated.paymentsReceived };
+  const result = { ...invoice, paymentsReceived: generated.paymentsReceived };
+  if (approval) {
+    // Never trust a cached invoice for this decision or serialize the authorization.
+    Object.defineProperty(result, "rentalPaymentClear", {
+      value: kind === "rental" && "rentalPaymentClear" in generated && generated.rentalPaymentClear === true,
+      enumerable: false,
+    });
+  }
+  return result;
 }
 
 export type StandaloneInvoiceSummary = {

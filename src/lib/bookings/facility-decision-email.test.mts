@@ -111,3 +111,17 @@ test("a transient durable email failure recovers with the same provider key, the
     if (oldKey === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = oldKey;
   }
 });
+
+test("only host confirmations contain the private dashboard, never guest artwork or rejections",t=>{
+ const old=process.env.INVITATION_THEME_TOKEN_SECRET;
+ process.env.INVITATION_THEME_TOKEN_SECRET="host-test-only";
+ t.after(()=>{if(old===undefined)delete process.env.INVITATION_THEME_TOKEN_SECRET;else process.env.INVITATION_THEME_TOKEN_SECRET=old});
+ for(const party_theme of ["Sonic","Unconfirmed custom"]){
+ const {html,text}=buildFacilityDecisionEmail({...booking,party_theme},"confirm",siteUrl);
+ assert.match(html,/guest-list\?booking=.+&amp;token=/);
+ assert.match(text,/guest-list\?booking=.+&token=/);
+ assert.doesNotMatch(html,/Forward this email/i);
+ assert.doesNotMatch((html.match(/<img[^>]+>/g)??[]).join(""),/guest-list\?|token=/);
+ }
+ assert.doesNotMatch(buildFacilityDecisionEmail(booking,"reject",siteUrl).html,/token=/);
+});

@@ -1,4 +1,4 @@
-import { rentalReservedDates } from "@/lib/rentals/rental-period";
+import { MAX_RENTAL_DAYS, rentalDatePlusDays, rentalReservedDates } from "@/lib/rentals/rental-period";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { RENTAL_OPERATIONAL_STATUSES } from "@/lib/bookings/rental-lifecycle";
 import {
@@ -466,6 +466,8 @@ export async function loadScheduleEvents(input: {
       .select(
         "id, status, customer_name, customer_email, customer_phone, rental_item, rental_name, event_address, event_date, span_days, event_start_time, requested_delivery_window, delivery_time, setup_location, setup_surface, setup_access, setup_notes, payment_method, total",
       )
+      // Include the last day of a maximum-length rental that began before the view.
+      .gte("event_date", rentalDatePlusDays(input.from, 1 - MAX_RENTAL_DAYS))
       .lte("event_date", input.to)
       .in("status", [...RENTAL_OPERATIONAL_STATUSES, "cancelled", "canceled"])
       .order("event_date", { ascending: true })
@@ -483,7 +485,9 @@ export async function loadScheduleEvents(input: {
   if (rentals.error) throw new Error(rentals.error.message);
   if (facility.error) throw new Error(facility.error.message);
 
-  const rentalRows = (rentals.data ?? []) as RentalRow[];
+  const rentalRows = ((rentals.data ?? []) as RentalRow[]).filter(row =>
+    rentalDatePlusDays(String(row.event_date).slice(0,10), Math.max(1,row.span_days || 1)-1) >= input.from
+  );
   const rentalIds = rentalRows.map((row) => row.id);
   const itemsByBookingId = new Map<string, RentalItemRow[]>();
 

@@ -7,7 +7,7 @@ import {
   FACILITY_DEPOSIT_CENTS,
   dollarsToCents,
   formatCents,
-  processingFeeCents,
+  processingFeeCents, swipePurpose,
   remainingBookingBalanceCents,
   sumBookingPaymentCents,
   type BookingPaymentKind,
@@ -77,7 +77,8 @@ export async function POST(
   const requestId = typeof body?.requestId === "string" ? body.requestId : "";
   const payerName = typeof body?.payerName === "string" ? body.payerName.trim().slice(0,160) : "";
   const paidAt = typeof body?.paidAt === "string" ? body.paidAt : "";
-  const purpose = typeof body?.paymentPurpose === "string" ? body.paymentPurpose : "";
+  const automatic = paymentMethod === "card" && (body?.paymentPurpose == null || body.paymentPurpose === "");
+  let purpose = automatic ? swipePurpose(amountCents) : typeof body?.paymentPurpose === "string" ? body.paymentPurpose : "";
   if (!/^[a-f0-9-]{36}$/i.test(requestId) || !payerName || !Number.isFinite(Date.parse(paidAt)) || Date.parse(paidAt) > Date.now() + 300000 || !["deposit","payment","balance"].includes(purpose) || (paymentMethod === "card" && !reference)) {
     return NextResponse.json({ok:false,message:"Enter the payer, actual payment date, purpose, and approved card receipt number. Refresh the page if needed."},{status:400});
   }
@@ -124,7 +125,17 @@ export async function POST(
   const customerEmail =
     (kind === "facility" ? booking.email : booking.customer_email)?.trim() ||
     null;
-  const feeCents = processingFeeCents(amountCents, paymentMethod);
+  let feeCents = processingFeeCents(amountCents, paymentMethod);
+  if (paymentMethod === "card" && amountCents === FACILITY_DEPOSIT_CENTS) {
+    const { data: receipt, error } = await supabase.from("swipesimple_transaction_imports")
+      .select("amount_cents,reference,review_note").eq("transaction_number", reference).maybeSingle();
+    const { data: mobile, error: mobileError } = await supabase.from("mobile_payment_receipts")
+      .select("amount_cents,processing_fee_cents,payment_purpose").eq("processor_reference", reference).maybeSingle();
+    if (error || mobileError) return NextResponse.json({ ok: false, message: "Could not verify the receipt. Retry before saving." }, { status: 503 });
+    if (receipt?.amount_cents === amountCents) feeCents = 0;
+    if (mobile?.amount_cents === amountCents) feeCents = mobile.processing_fee_cents;
+    if (automatic) purpose = mobile?.payment_purpose ?? swipePurpose(amountCents, [receipt?.review_note, receipt?.reference].join(" | "));
+  }
   const {data: entry, error: insertError} = await supabase.rpc("record_booking_payment_v2", {p_payment: {
     booking_kind:kind, booking_id:id, payment_method:paymentMethod, amount_cents:amountCents,
     processing_fee_cents:feeCents, processor_reference:reference, recorded_by:auth.identity.name,
@@ -170,6 +181,7 @@ export async function POST(
 
   if (sendReceipt && customerEmail) await supabase.from("booking_payment_entries").update({receipt_requested_at:new Date().toISOString()}).eq("id",entry.id);
   let receiptSent = false;
+  let receiptPending = false;
   if (sendReceipt && customerEmail && validEmail(customerEmail)) {
     const paymentLabel =
       kind === "facility" ? `facility party ${purpose}` : "rental payment";
@@ -192,7 +204,14 @@ export async function POST(
       text: `Hello ${booking.customer_name?.trim() || "there"},\n\nWe recorded your ${paymentLabel} for booking #${id}.\n\nPayment applied to your booking: ${formatCents(amountCents)}${chargeLine}${balanceLine}\nPayment method: ${paymentMethod}${reference ? `\nReference: ${reference}` : ""}\n\nThank you,\nJumping Jax`,
     });
     receiptSent = !receipt.error;
-    if (!receiptSent) await supabase.from("booking_payment_entries").update({receipt_error_class:receipt.error?.code || "email_failed"}).eq("id",entry.id);
+    receiptPending = receipt.error?.code === "receipt_in_progress_or_held" ||
+      receipt.error?.code === "receipt_reconciliation_required" ||
+      receipt.error?.code === "email_status_write_failed";
+    if (!receiptSent && receipt.error?.code !== "receipt_in_progress_or_held") {
+      await supabase.from("booking_payment_entries")
+        .update({ receipt_error_class: receipt.error?.code || "email_failed" })
+        .eq("id", entry.id).is("receipt_email_sent_at", null);
+    }
     if (receiptSent) {
       await supabase
         .from("booking_payment_entries")
@@ -206,11 +225,14 @@ export async function POST(
   return NextResponse.json({
     ok: true,
     receiptSent,
+    receiptPending,
     paidCents,
     remainingCents,
     message: receiptSent
       ? "Payment recorded and receipt emailed."
-      : sendReceipt
+      : receiptPending
+        ? "Payment recorded. Check receipt status before resending."
+        : sendReceipt
         ? "Payment recorded. The receipt could not be emailed."
         : "Payment recorded.",
   });
