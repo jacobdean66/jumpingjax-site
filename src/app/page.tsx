@@ -20,6 +20,7 @@ import {
   createJsonLdScript,
 } from "@/lib/metadata";
 import { location } from "@/data/site";
+import { holidayDisplayRows, holidayHoursActive, holidayOpeningHours, regularPublicHours } from "@/lib/holiday-hours";
 
 const FEATURED_IMAGE_SIZES =
   "(max-width: 768px) 94vw, (max-width: 1200px) 33vw, 400px";
@@ -36,6 +37,13 @@ export default async function Home() {
   } catch {
     settings = DEFAULT_SITE_SETTINGS;
   }
+  const now = new Date();
+  const holiday = holidayHoursActive(now);
+  const regularHours = regularPublicHours(settings.businessHours, now);
+  const organizationSchema = {
+    ...generateOrganizationSchema({ ...settings, businessHours: regularHours }),
+    ...(holiday ? { specialOpeningHoursSpecification: holidayOpeningHours } : {}),
+  };
   const featured = homeFeaturedRentals();
   const backyard = await Promise.all([loadBackyardCampaign(), loadBackyardSettings()])
     .then(([campaign, settings]) => ({ campaign, settings }))
@@ -49,7 +57,7 @@ export default async function Home() {
 
   return (
     <main className="overflow-x-hidden bg-[#fff8e8] text-slate-950">
-      <script type="application/ld+json" dangerouslySetInnerHTML={createJsonLdScript(generateOrganizationSchema(settings))} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={createJsonLdScript(organizationSchema)} />
       {/* HERO — Next/Image for bandwidth-aware delivery + stable layout box */}
       <section className="relative flex min-h-[100svh] items-center justify-center px-4 py-20 sm:py-24">
         <div className="absolute inset-0">
@@ -118,6 +126,16 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      {holiday && (
+        <aside aria-label="Holiday Open Play hours" className="bg-red-700 px-4 py-5 text-center text-white">
+          <p className="text-lg font-black">Holiday Open Play Hours • December 21 – January 4</p>
+          <p className="mt-1 font-semibold">Closed Christmas Eve and Christmas Day.</p>
+          <Link href="#open-play" className="mt-2 inline-flex min-h-11 items-center rounded-full bg-white px-5 font-bold text-red-800 underline">
+            See the full holiday schedule
+          </Link>
+        </aside>
+      )}
 
       {/* CURRENT ADS & GIVEAWAYS */}
       <section className="relative overflow-hidden bg-purple-100 px-4 py-14 sm:px-6 sm:py-18">
@@ -189,19 +207,23 @@ export default async function Home() {
           </div>
 
           <div className="rounded-3xl border-2 border-white bg-white/80 p-5 shadow-[0_14px_36px_rgba(6,182,212,0.16)] sm:p-6">
-            <div className="relative mb-6 aspect-[383/361] w-full overflow-hidden rounded-2xl border-2 border-cyan-100 bg-white shadow-[0_10px_24px_rgba(6,182,212,0.14)]">
-              <Image
-                src="/marketing/intercession-weeks-2026.jpg"
-                alt="Jumping Jax intercession weeks hours and free treat schedule for September 28 through October 9, 2026"
-                fill
-                sizes="(max-width: 1024px) 92vw, 28rem"
-                className="object-cover"
-              />
-            </div>
-            <h3 className="text-2xl font-black">Open Play Hours</h3>
+            {holiday && (
+              <div className="mb-6 overflow-hidden rounded-2xl border-2 border-cyan-100 bg-white shadow-[0_10px_24px_rgba(6,182,212,0.14)]">
+                <Image
+                  src="/marketing/holiday-hours-2026-2027.jpg"
+                  alt="Jumping Jax Holiday Hours flyer, December 21, 2026 through January 4, 2027. Full accessible schedule below."
+                  width={504}
+                  height={628}
+                  sizes="(max-width: 1024px) 92vw, 28rem"
+                  className="h-auto w-full object-contain"
+                />
+              </div>
+            )}
+            <h3 className="text-2xl font-black">{holiday ? "Holiday Open Play Hours" : "Open Play Hours"}</h3>
+            {holiday && <p className="mt-2 text-sm font-bold text-red-800">December 21, 2026 – January 4, 2027</p>}
             <div className="mt-5 grid gap-3 text-base font-semibold text-slate-800">
-              {settings.businessHours.map((row) => (
-                <p key={row.day}>
+              {(holiday ? holidayDisplayRows : regularHours).map((row) => (
+                <p key={row.day} className={row.closed && holiday ? "font-black text-red-700" : undefined}>
                   {row.day}: {row.hours}
                 </p>
               ))}
