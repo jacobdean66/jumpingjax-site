@@ -1,3 +1,6 @@
+import Image from "next/image";
+import { activeHomepagePhoto } from "@/lib/homepage-photo";
+import { loadHomepagePhoto } from "@/lib/admin/homepage-photo-store";
 import { loadSiteSettings } from "@/lib/admin/site-settings";
 import {
   formatUsd,
@@ -55,7 +58,8 @@ export default async function AdminSiteSettingsPage({ searchParams }: Props) {
     return <AdminAuthError reason={auth.reason} />;
   }
 
-  const settings = await loadSiteSettings();
+  const [settings, photoSetting] = await Promise.all([loadSiteSettings(), loadHomepagePhoto()]);
+  const homepagePhoto = activeHomepagePhoto(photoSetting);
   const priceRows = [
     {
       label: "10 kid public party",
@@ -276,7 +280,7 @@ export default async function AdminSiteSettingsPage({ searchParams }: Props) {
         </div>
       </details>
 
-      <details className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <details open={resolved?.message?.startsWith("Homepage photo") || resolved?.error?.includes("photo") || undefined} className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 text-lg font-black text-slate-950 [&::-webkit-details-marker]:hidden">Business Hours<span aria-hidden="true" className="text-sky-700">＋</span></summary>
         <div className="border-t border-slate-200 p-4 sm:p-5">
 <form
@@ -323,6 +327,38 @@ export default async function AdminSiteSettingsPage({ searchParams }: Props) {
         </div>
         <FormFooter label="Save hours" />
       </form>
+        <section id="homepage-photo" className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-2xl font-black">Homepage photo or flyer</h2>
+          <p className="mt-2 text-sm font-semibold text-slate-600">Upload a public image to display above Open Play hours. It will replace the previous image without changing hours or bookings.</p>
+          {photoSetting.kind === "unavailable" && <p role="alert" className="mt-3 text-sm font-bold text-red-700">Photo storage could not be checked. Try refreshing before making changes.</p>}
+          {homepagePhoto ? (
+            <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3">
+              <p className="mb-2 text-sm font-bold text-emerald-800">Currently showing on the homepage{homepagePhoto.expiresOn ? ` through ${homepagePhoto.expiresOn}` : ""}.</p>
+              <Image src={homepagePhoto.src} alt={homepagePhoto.alt} width={homepagePhoto.width} height={homepagePhoto.height} unoptimized={homepagePhoto.src.startsWith("/api/")} className="max-h-80 w-auto max-w-full rounded-lg object-contain" />
+            </div>
+          ) : <p className="mt-4 text-sm font-bold text-slate-500">No photo currently showing.</p>}
+          {!auth.identity.readOnly && <form action="/api/admin/site-settings/homepage-photo" method="post" encType="multipart/form-data" className="mt-5 grid gap-4">
+            <input type="hidden" name="action" value="upload" />
+            <label className="block text-sm font-black text-slate-900">Choose a photo
+              <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" required className={inputClassName} />
+              <span className="mt-1 block text-xs font-semibold text-slate-500">JPG, PNG or WebP, up to 3 MB. Use a public flyer, not a private customer image.</span>
+            </label>
+            <label className="block text-sm font-black text-slate-900">Image description (optional)
+              <input type="text" name="alt" maxLength={180} placeholder="Holiday Open Play hours flyer" className={inputClassName} />
+            </label>
+            <label className="block text-sm font-black text-slate-900">Show through (optional)
+              <input type="date" name="expiresOn" className={inputClassName} />
+              <span className="mt-1 block text-xs font-semibold text-slate-500">Leave blank to keep showing until you replace or remove it.</span>
+            </label>
+            <FormFooter label="Upload & publish photo" />
+          </form>}
+          {!auth.identity.readOnly && homepagePhoto && (
+            <form action="/api/admin/site-settings/homepage-photo" method="post" className="mt-4">
+              <input type="hidden" name="action" value="remove" />
+              <button type="submit" className="rounded-full border border-red-300 px-5 py-3 text-sm font-black text-red-800 hover:bg-red-50">Remove homepage photo</button>
+            </form>
+          )}
+        </section>
         </div>
       </details>
 

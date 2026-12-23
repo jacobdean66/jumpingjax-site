@@ -20,6 +20,8 @@ import {
   createJsonLdScript,
 } from "@/lib/metadata";
 import { location } from "@/data/site";
+import { activeHomepagePhoto } from "@/lib/homepage-photo";
+import { loadHomepagePhoto } from "@/lib/admin/homepage-photo-store";
 import { holidayDisplayRows, holidayHoursActive, holidayOpeningHours, regularPublicHours } from "@/lib/holiday-hours";
 
 const FEATURED_IMAGE_SIZES =
@@ -39,6 +41,7 @@ export default async function Home() {
   }
   const now = new Date();
   const holiday = holidayHoursActive(now);
+  const homepagePhoto = activeHomepagePhoto(await loadHomepagePhoto(), now);
   const regularHours = regularPublicHours(settings.businessHours, now);
   const organizationSchema = {
     ...generateOrganizationSchema({ ...settings, businessHours: regularHours }),
@@ -207,13 +210,14 @@ export default async function Home() {
           </div>
 
           <div className="rounded-3xl border-2 border-white bg-white/80 p-5 shadow-[0_14px_36px_rgba(6,182,212,0.16)] sm:p-6">
-            {holiday && (
+            {homepagePhoto && (
               <div className="mb-6 overflow-hidden rounded-2xl border-2 border-cyan-100 bg-white shadow-[0_10px_24px_rgba(6,182,212,0.14)]">
                 <Image
-                  src="/marketing/holiday-hours-2026-2027.jpg"
-                  alt="Jumping Jax Holiday Hours flyer, December 21, 2026 through January 4, 2027. Full accessible schedule below."
-                  width={504}
-                  height={628}
+                  src={homepagePhoto.src}
+                  alt={homepagePhoto.alt}
+                  width={homepagePhoto.width}
+                  height={homepagePhoto.height}
+                  unoptimized={homepagePhoto.src.startsWith("/api/")}
                   sizes="(max-width: 1024px) 92vw, 28rem"
                   className="h-auto w-full object-contain"
                 />
