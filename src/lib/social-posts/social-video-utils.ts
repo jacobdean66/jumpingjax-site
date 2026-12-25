@@ -6,6 +6,17 @@ export function aiVideoAppUrl(): string {
   ).replace(/\/+$/, "");
 }
 
+// The only addresses that may ever receive the worker credential: the hosted
+// worker and the private worker on the self-hosted server's internal network.
+const TRUSTED_VIDEO_WORKER_URLS: readonly string[] = [
+  DEFAULT_AI_VIDEO_APP_URL,
+  "http://jjx-video-edge:3000",
+];
+
+export function isTrustedVideoWorkerUrl(baseUrl: string): boolean {
+  return TRUSTED_VIDEO_WORKER_URLS.includes(baseUrl);
+}
+
 export function socialPostEffectiveSourceImageUrl(input: {
   approved_image_url?: string | null;
   source_image_url?: string | null;

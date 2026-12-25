@@ -1,6 +1,7 @@
 import {
   aiVideoAppUrl,
   isPublicHttpUrl,
+  isTrustedVideoWorkerUrl,
   socialVideoSourceImageUrl,
 } from "./social-video-utils";
 
@@ -10,8 +11,8 @@ export const SOCIAL_VIDEO_PROVIDER = "ai-video-app";
 // credential to a custom provider URL or to a redirect.
 function workerHeaders(baseUrl: string): Record<string,string> {
   const credential=process.env.JJX_MARKETING_BRIDGE;
-  if (baseUrl !== "https://ai-video-app-orcin.vercel.app") return {};
-  if (!credential && process.env.VERCEL_ENV === "production") throw Error("Video worker authentication is unavailable.");
+  if (!isTrustedVideoWorkerUrl(baseUrl)) return {};
+  if (!credential && (process.env.VERCEL_ENV === "production" || process.env.JJX_SELF_HOSTED_ENV === "production")) throw Error("Video worker authentication is unavailable.");
   return credential ? {authorization:"Bearer "+credential} : {};
 }
 

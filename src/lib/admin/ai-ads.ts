@@ -1,5 +1,6 @@
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { bucket } from "@/lib/social-posts/marketing-library";
+import { aiVideoAppUrl, isTrustedVideoWorkerUrl } from "@/lib/social-posts/social-video-utils";
 
 const formats: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -58,8 +59,10 @@ export async function recoverAd(
 ) {
   const key = process.env.JJX_MARKETING_BRIDGE;
   if (!key) throw Error();
+  const base = aiVideoAppUrl();
+  if (!isTrustedVideoWorkerUrl(base)) throw Error();
   const r = await fetch(
-    "https://ai-video-app-orcin.vercel.app/api/archive?source=" +
+    base + "/api/archive?source=" +
       source +
       "&offset=" +
       offset,
