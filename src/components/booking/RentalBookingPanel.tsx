@@ -1,4 +1,5 @@
 "use client";
+import { PartyEmailSignup } from "./PartyEmailSignup";
 import { RentalSetupPhoto } from "./RentalSetupPhoto";
 import { RentalAgreementCheckout, type CheckoutAgreement } from "./RentalAgreementCheckout";
 
@@ -950,6 +951,7 @@ export function RentalBookingPanel({
             </div>
           </div>
         </div>
+        <PartyEmailSignup />
       </section>
     );
   }

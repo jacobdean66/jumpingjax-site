@@ -1,4 +1,5 @@
 "use client";
+import { PartyEmailSignup } from "@/components/booking/PartyEmailSignup";
 import { BirthdayBalloonOption } from "./BirthdayBalloonOption";
 import { RentalPromotionEntry,useGoogleOffer } from "@/components/booking/RentalPromotion";
 import { facilityGoogleDiscount } from "@/lib/analytics/customer-offer";
@@ -668,6 +669,7 @@ export function FacilityPartyBookingForm({
             Contact Jumping Jax
           </Link>
         </div>}
+        <PartyEmailSignup />
       </div>
     );
   }
