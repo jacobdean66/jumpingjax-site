@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { verifyAdminOwnerAccess } from "@/lib/admin/session";
+import { privateJson, safeOwnerAuthError, validateOwnerPost } from "@/lib/security/request-guard";
 import { cleanCampaignText, updateAirHockeyCampaign, type CampaignEventStatus } from "@/lib/admin/air-hockey-campaign";
 
 const statuses: CampaignEventStatus[] = ["draft", "published", "paused", "closed"];
@@ -7,6 +9,12 @@ const cleanTime = (value: unknown) => { const text = cleanCampaignText(value); r
 const cleanCapacity = (value: unknown) => { const text = cleanCampaignText(value); if (!text) return null; const parsed = Number(text); return Number.isFinite(parsed) && parsed >= 0 ? Math.trunc(parsed) : null; };
 
 export async function POST(request: Request) {
+  // This writes with the service role, so the owner check here is the only access control.
+  const auth = await verifyAdminOwnerAccess();
+  if (!auth.ok) return safeOwnerAuthError(auth.reason);
+  if (auth.identity.readOnly) return privateJson({ error: "Owner required." }, 403);
+  const blocked = validateOwnerPost(request);
+  if (blocked) return blocked;
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid request body." }, { status: 400 }); }
   const data = body as Record<string, unknown>;
