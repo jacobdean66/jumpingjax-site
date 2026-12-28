@@ -44,7 +44,7 @@ Reuses the existing Meta OAuth + vault stack (no new secrets):
 ## Architecture
 
 - Server module: `src/lib/meta-ads`
-- Marketing API version: `v25.0` (separate from organic Graph OAuth `v21.0`)
+- Marketing API version: `v25.0` (set separately from organic Graph OAuth, also `v25.0`)
 - Token loading: latest connected analytics session (`publication_target_id = ad-analytics` with intent scopes including `ads_read`) → encrypted vault decrypt
 - Live reads with no paid-ad persistence tables; owner-only `POST /api/admin/ad-analytics` accepts `pause_ad` for an individual ad.
 - Account discovery: `GET /me/adaccounts` (dynamic; not hard-coded to the giveaway account)
