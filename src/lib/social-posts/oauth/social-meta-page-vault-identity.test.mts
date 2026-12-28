@@ -21,7 +21,7 @@ import {
   serializeOAuthEnvelope,
 } from "./social-oauth-credential-envelope";
 import { loadMetaPageAccessTokenForPublicationTarget } from "./social-oauth-token-loader";
-import { isActiveMetaPageAccessVaultRecordForIdentity } from "./social-oauth-vault-integration";
+import { persistMetaPageAccessTokenToVault, isActiveMetaPageAccessVaultRecordForIdentity } from "./social-oauth-vault-integration";
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
@@ -189,32 +189,29 @@ test("distinct Page IDs with identical last-4 digits get non-colliding vault ide
   );
 });
 
-test("loading Page A cannot return Page B token when last-4 would collide", async () => {
-  const storage = createInMemoryStorage({
-    ...EMPTY_SOCIAL_CREDENTIAL_PERSISTENCE_MODEL,
-    vault_records: [
-      pageVaultRecord({
-        pageId: PAGE_A,
-        accessToken: "token-for-page-A-SECRET",
-        vaultRecordId: "vault:page-a",
-        credentialRefId: "cred-ref:page-a",
-      }),
-      pageVaultRecord({
-        pageId: PAGE_B,
-        accessToken: "token-for-page-B-SECRET",
-        vaultRecordId: "vault:page-b",
-        credentialRefId: "cred-ref:page-b",
-      }),
-    ],
+const SESSION = "session-a";
+async function storePage(pageId: string, accessToken: string, sessionId = SESSION) {
+  const result = await persistMetaPageAccessTokenToVault({
+    publicationTargetId: TARGET, sessionId, pageId, accessToken,
+    pageName: "Synthetic", adminActorId: "owner", config: TEST_CONFIG,
   });
+  assert.equal(result.ok, true, result.ok ? "" : result.code);
+}
+
+test("loading Page A cannot return Page B token when last-4 would collide", async () => {
+  const storage = createInMemoryStorage();
   configureSocialCredentialStoreTestDependencies(storage);
+  await storePage(PAGE_A, "token-for-page-A-SECRET");
+  await storePage(PAGE_B, "token-for-page-B-SECRET");
 
   const loadA = await loadMetaPageAccessTokenForPublicationTarget({
+    sessionId: SESSION,
     publicationTargetId: TARGET,
     pageId: PAGE_A,
     config: TEST_CONFIG,
   });
   const loadB = await loadMetaPageAccessTokenForPublicationTarget({
+    sessionId: SESSION,
     publicationTargetId: TARGET,
     pageId: PAGE_B,
     config: TEST_CONFIG,
@@ -233,23 +230,11 @@ test("loading Page A cannot return Page B token when last-4 would collide", asyn
 });
 
 test("superseding Page A does not supersede Page B with shared last-4", async () => {
-  const recordA = pageVaultRecord({
-    pageId: PAGE_A,
-    accessToken: "token-A-v1",
-    vaultRecordId: "vault:page-a",
-    credentialRefId: "cred-ref:page-a",
-  });
-  const recordB = pageVaultRecord({
-    pageId: PAGE_B,
-    accessToken: "token-B-v1",
-    vaultRecordId: "vault:page-b",
-    credentialRefId: "cred-ref:page-b",
-  });
-  const storage = createInMemoryStorage({
-    ...EMPTY_SOCIAL_CREDENTIAL_PERSISTENCE_MODEL,
-    vault_records: [recordA, recordB],
-  });
+  const storage = createInMemoryStorage();
   configureSocialCredentialStoreTestDependencies(storage);
+  await storePage(PAGE_A, "token-A-v1");
+  await storePage(PAGE_B, "token-B-v1");
+  const [recordA, recordB] = storage.listVaultRecords();
 
   const identityA = {
     publicationTargetId: TARGET,
@@ -275,31 +260,15 @@ test("superseding Page A does not supersede Page B with shared last-4", async ()
     true,
   );
 
-  // Apply the same supersede filter persist uses for Page A only.
-  const nowIso = "2026-08-09T00:00:00.000Z";
-  for (const prior of storage.listVaultRecords()) {
-    if (!isActiveMetaPageAccessVaultRecordForIdentity(prior, identityA)) continue;
-    await storage.updateVaultRecordDirect({
-      ...prior,
-      lifecycle_phase: "superseded",
-      superseded_at: nowIso,
-    });
-  }
-  await storage.insertVaultRecord(
-    pageVaultRecord({
-      pageId: PAGE_A,
-      accessToken: "token-A-v2",
-      vaultRecordId: "vault:page-a-v2",
-      credentialRefId: "cred-ref:page-a-v2",
-    }),
-  );
-
+  await storePage(PAGE_A, "token-A-v2");
   const loadA = await loadMetaPageAccessTokenForPublicationTarget({
+    sessionId: SESSION,
     publicationTargetId: TARGET,
     pageId: PAGE_A,
     config: TEST_CONFIG,
   });
   const loadB = await loadMetaPageAccessTokenForPublicationTarget({
+    sessionId: SESSION,
     publicationTargetId: TARGET,
     pageId: PAGE_B,
     config: TEST_CONFIG,
@@ -339,4 +308,62 @@ test("superseding Page A does not supersede Page B with shared last-4", async ()
 });
 
 configureSocialCredentialStoreTestDependencies(null);
-console.log("social-meta-page-vault-identity tests passed");
+
+const loadPage = (sessionId = SESSION) => loadMetaPageAccessTokenForPublicationTarget({
+  sessionId, publicationTargetId: TARGET, pageId: PAGE_A, config: TEST_CONFIG,
+});
+
+test("reconnecting the same Page requires a new Page credential", async t => {
+  const storage = createInMemoryStorage();
+  configureSocialCredentialStoreTestDependencies(storage);
+  t.after(() => configureSocialCredentialStoreTestDependencies(null));
+  await storePage(PAGE_A, "first");
+  assert.equal((await loadPage("new")).ok, false);
+  await storePage(PAGE_A, "second", "new");
+  assert.equal((await loadPage()).ok, false);
+  const loaded = await loadPage("new");
+  assert.ok(loaded.ok);
+  assert.equal(loaded.accessToken, "second");
+});
+
+for (const issue of ["no lifecycle", "missing audit", "revoked", "expired", "duplicate", "legacy", "swapped"]) {
+  test("Page access is unavailable for " + issue, async t => {
+    const storage = createInMemoryStorage();
+    configureSocialCredentialStoreTestDependencies(storage);
+    t.after(() => configureSocialCredentialStoreTestDependencies(null));
+    await storePage(PAGE_A, "synthetic");
+    await storePage(PAGE_B, "other");
+    const snapshot = clone(await storage.loadSnapshot());
+    const row = snapshot.vault_records[0];
+    const state = snapshot.lifecycle_states.find(s => s.credential_ref_id === row.credential_ref_id)!;
+    if (issue === "no lifecycle") Object.assign(snapshot, { lifecycle_states: [] });
+    if (issue === "missing audit") Object.assign(snapshot, { audit_events: [] });
+    if (issue === "revoked") Object.assign(state, { revoked_at: new Date().toISOString() });
+    if (issue === "expired") Object.assign(state, { expires_at: "2020-01-01T00:00:00.000Z" });
+    if (issue === "duplicate") Object.assign(snapshot, { vault_records: [...snapshot.vault_records,
+      { ...row, vault_record_id: "vault:other", credential_ref_id: "cred-ref:other" }] });
+    if (issue === "swapped") Object.assign(row, { encrypted_payload_ref: snapshot.vault_records[1].encrypted_payload_ref });
+    if (issue === "legacy") Object.assign(row, { encrypted_payload_ref: pageVaultRecord({
+      pageId: PAGE_A, accessToken: "legacy", vaultRecordId: "vault:a", credentialRefId: "cred-ref:a",
+    }).encrypted_payload_ref });
+    configureSocialCredentialStoreTestDependencies(createInMemoryStorage(snapshot));
+    assert.equal((await loadPage()).ok, false);
+  });
+}
+
+test("failed replacement never inserts another credential", async t => {
+  const storage = createInMemoryStorage();
+  configureSocialCredentialStoreTestDependencies(storage);
+  t.after(() => configureSocialCredentialStoreTestDependencies(null));
+  await storePage(PAGE_A, "first");
+  configureSocialCredentialStoreTestDependencies({
+    ...storage, async updateVaultRecord() { throw new Error("synthetic storage failure"); },
+  });
+  const result = await persistMetaPageAccessTokenToVault({
+    publicationTargetId: TARGET, sessionId: "new", pageId: PAGE_A, accessToken: "second",
+    pageName: "Synthetic", adminActorId: "owner", config: TEST_CONFIG,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(storage.listVaultRecords().length, 1);
+  assert.equal((await loadPage("new")).ok, false);
+});

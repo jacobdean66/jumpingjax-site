@@ -103,6 +103,7 @@ function configuredDeps(overrides: Record<string, unknown> = {}) {
       ok: true as const,
       pageId: "page-1",
       bindingId: "binding-1",
+      sessionId: "session-1",
       assetKind: "facebook_page" as const,
     }),
     loadSocialPost: async () => BASE_POST,
@@ -119,7 +120,8 @@ function configuredDeps(overrides: Record<string, unknown> = {}) {
       specificationId: null,
     }),
     ledger,
-    loadPageAccessToken: async () => {
+    loadPageAccessToken: async ({ sessionId }: { sessionId: string }) => {
+      assert.equal(sessionId, "session-1");
       tokenLoads += 1;
       return {
         ok: true as const,
@@ -288,6 +290,7 @@ test("mismatched Page is denied with zero Meta adapter calls", async () => {
       ok: true as const,
       pageId: "page-BOUND",
       bindingId: "binding-1",
+      sessionId: "session-1",
       assetKind: "facebook_page" as const,
     }),
   });
@@ -303,6 +306,49 @@ test("mismatched Page is denied with zero Meta adapter calls", async () => {
   assert.equal(getMetaCalls(), 0);
   assert.equal(getTokenLoads(), 0);
 });
+
+for (const change of ["session", "binding", "lookup failure"] as const) {
+  test(`Page ${change} after token loading stops before Meta`, async () => {
+    const calls: string[] = [];
+    const initial = {
+      ok: true as const,
+      pageId: "page-1",
+      bindingId: "binding-1",
+      sessionId: "session-1",
+      assetKind: "facebook_page" as const,
+    };
+    const { getMetaCalls, getStatusSyncs } = configuredDeps({
+      resolveBoundPage: async () => {
+        calls.push("resolve");
+        if (calls.length === 1) return initial;
+        if (change === "session") return { ...initial, sessionId: "session-2" };
+        if (change === "binding") return { ...initial, bindingId: "binding-2" };
+        return { ok: false, code: "meta_page_unbound", message: "Page unavailable." };
+      },
+      loadPageAccessToken: async (input: { sessionId: string }) => {
+        calls.push("load:" + input.sessionId);
+        return {
+          ok: true as const,
+          accessToken: "synthetic-page-token",
+          credentialRefId: "cred-ref:page",
+          pageId: initial.pageId,
+        };
+      },
+    });
+    const result = await publishOrganicMetaPagePost({
+      socialPostId: POST_ID,
+      publicationTargetId: TARGET_ID,
+      pageId: initial.pageId,
+      authorizationId: BASE_AUTH.authorizationId,
+      adminActorId: "owner",
+    });
+    assert.deepEqual(calls, ["resolve", "load:session-1", "resolve"]);
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.phase, "pre_meta");
+    assert.equal(getMetaCalls(), 0);
+    assert.equal(getStatusSyncs(), 0);
+  });
+}
 
 test("deterministic compliance block => zero Meta calls", async () => {
   const { getMetaCalls, getTokenLoads } = configuredDeps({
@@ -466,6 +512,7 @@ test("cross-instance duplicate uses shared durable ledger memory", async () => {
       ok: true as const,
       pageId: "page-1",
       bindingId: "binding-1",
+      sessionId: "session-1",
       assetKind: "facebook_page" as const,
     }),
     loadSocialPost: async () => BASE_POST,

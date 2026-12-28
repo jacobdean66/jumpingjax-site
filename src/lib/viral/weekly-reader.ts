@@ -44,10 +44,11 @@ export async function meta(signal: AbortSignal) {
         await resolveActiveBoundMetaPageForPublicationTarget(
           publicationTargetId,
         );
-      if (page.ok && /^\d+$/.test(page.pageId)) {
+      if (page.ok && page.sessionId === data.oauth_session_id && /^\d+$/.test(page.pageId)) {
         const pageToken = await loadMetaPageAccessTokenForPublicationTarget({
           publicationTargetId,
           pageId: page.pageId,
+          sessionId: page.sessionId,
         });
         if (pageToken.ok) fb = pageToken.accessToken;
         if (!id || !ig) {

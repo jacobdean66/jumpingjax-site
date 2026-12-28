@@ -163,6 +163,7 @@ import {
 } from "@/lib/social-posts/social-publication-execution-eligibility-preflight-replay";
 import { SOCIAL_PUBLICATION_EXECUTION_ELIGIBILITY_PREFLIGHT_VERSION } from "@/lib/social-posts/social-publication-execution-eligibility-preflight";
 import { replaySocialOAuthConnections } from "@/lib/social-posts/oauth/social-oauth-connection-replay";
+import { matchesMetaTarget } from "@/lib/social-posts/oauth/social-instagram-target";
 import { replaySocialMetaAssetBindings } from "@/lib/social-posts/oauth/social-meta-asset-replay";
 import { replaySocialOAuthTokenLifecycle } from "@/lib/social-posts/oauth/social-oauth-token-lifecycle-replay";
 import { replaySocialOAuthBindingHealth } from "@/lib/social-posts/oauth/social-oauth-binding-health-replay";
@@ -2892,27 +2893,46 @@ export default async function AdminPublicationExecutionPage({
   const oauthConnectConfigured = isSocialOAuthConnectConfigured(oauthRuntimeConfig);
   const enabledTargetsResult = await listEnabledPublicationTargets();
   const enabledPublicationTargets = enabledTargetsResult.ok
-    ? enabledTargetsResult.value.filter((target) => target.platform === "facebook")
+    ? enabledTargetsResult.value.filter((target) => target.ownerManaged && (target.platform === "facebook" || target.platform === "instagram"))
     : [];
   const metaTargetId =
     filters.publicationTargetId.trim() ||
+    enabledPublicationTargets.find(target => target.platform === "facebook")?.targetId ||
     enabledPublicationTargets[0]?.targetId ||
     "";
+  const selectedMetaTarget = enabledPublicationTargets.find(target => target.targetId === metaTargetId);
+  const isInstagram = selectedMetaTarget?.platform === "instagram";
   const activePageAccessTokenCount = metaTargetId
     ? await countActiveMetaPageAccessVaultRecords(metaTargetId)
     : 0;
-  const metaConnectionStatus =
-    oauthConnectionReplay.connectionStatuses.find(
-      (status) => status.publicationTargetId === metaTargetId,
-    ) ?? null;
-  const metaBindingStatus =
-    metaAssetReplay.bindingStatuses.find(
-      (status) => status.publicationTargetId === metaTargetId,
-    ) ?? null;
-  const metaTargetDiscoveredAssets = metaConnectionStatus?.sessionId
+  const metaStatuses = oauthConnectionReplay.connectionStatuses.filter(
+    (status) => status.publicationTargetId === metaTargetId,
+  );
+  const metaConnectionStatus = metaStatuses.find((status) => status.connected) ?? metaStatuses[0] ?? null;
+  const metaBindingStatus = metaConnectionStatus?.connected
+    ? metaAssetReplay.bindingStatuses.find(
+        (status) => status.publicationTargetId === metaTargetId && status.oauthSessionId === metaConnectionStatus.sessionId,
+      ) ?? null
+    : null;
+  const currentMetaSession = metaBindingStatus?.oauthSessionId ?? null;
+  const metaSessionUncertain = Boolean(metaConnectionStatus?.connected && !currentMetaSession) ||
+    oauthConnectionReplay.diagnostics.some(
+      (row) => row.code === "meta_session_ambiguous" && row.path === `oauth.sessions.${metaTargetId}`,
+    );
+  const sessionAssets = currentMetaSession
     ? metaAssetReplay.discoveredAssets.filter(
-        (asset) => asset.oauth_session_id === metaConnectionStatus.sessionId,
+        (asset) => asset.provider === "meta" && asset.oauth_session_id === currentMetaSession,
       )
+    : [];
+  const metaTargetDiscoveredAssets = selectedMetaTarget
+    ? sessionAssets.filter(asset => matchesMetaTarget(selectedMetaTarget, asset))
+        .filter((asset, index, rows) => rows.findIndex(row => row.external_asset_id === asset.external_asset_id) === index)
+    : [];
+  const linkedInstagram = selectedMetaTarget?.platform === "facebook" && metaBindingStatus?.bound &&
+    sessionAssets.some(asset => asset.discovered_asset_id === metaBindingStatus.discoveredAssetId && matchesMetaTarget(selectedMetaTarget, asset))
+    ? sessionAssets.filter(asset => asset.asset_kind === "instagram_business_account" &&
+        asset.parent_external_asset_id === selectedMetaTarget.externalId)
+      .filter((asset, index, rows) => rows.findIndex(row => row.external_asset_id === asset.external_asset_id) === index)
     : [];
   const metaRefreshEligible = manualRefreshReplay.manualRefreshTargetStatuses.some(
     (status) =>
@@ -2984,7 +3004,7 @@ export default async function AdminPublicationExecutionPage({
               </p>
               <h2 className="mt-1 text-2xl font-black text-slate-950">Connect · Discover · Bind</h2>
               <p className="mt-1 max-w-2xl text-sm font-semibold text-slate-600">
-                Owner actions only. Does not publish to Facebook.
+                Only owners can connect accounts. These actions do not publish posts.
               </p>
             </div>
             <span className="inline-flex w-fit rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-black uppercase tracking-wide text-emerald-800">
@@ -3024,7 +3044,7 @@ export default async function AdminPublicationExecutionPage({
 
           {!enabledTargetsResult.ok ? (
             <div role="alert" className="mt-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-950">
-              Facebook publication targets could not be loaded ({enabledTargetsResult.error.code}).
+              Meta publication targets could not be loaded ({enabledTargetsResult.error.code}).
               {enabledTargetsResult.error.validationErrors?.length
                 ? ` Repair target fields: ${[...new Set(enabledTargetsResult.error.validationErrors.map((error) => error.path))].join(", ")}.`
                 : " Check publication target storage access."}
@@ -3053,14 +3073,14 @@ export default async function AdminPublicationExecutionPage({
               <input type="hidden" name="approvalId" value={filters.approvalId} />
             ) : null}
             <label className="min-w-[16rem] flex-1">
-              <span className="text-sm font-black text-slate-700">Facebook page target</span>
+              <span className="text-sm font-black text-slate-700">Facebook Page or Instagram account</span>
               <select
                 name="publicationTargetId"
                 defaultValue={metaTargetId}
                 className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 px-3 text-sm font-semibold"
               >
                 {enabledPublicationTargets.length === 0 && !metaTargetId ? (
-                  <option value="">{enabledTargetsResult.ok ? "No enabled Facebook targets" : "Facebook targets unavailable"}</option>
+                  <option value="">{enabledTargetsResult.ok ? "No enabled Meta targets" : "Meta targets unavailable"}</option>
                 ) : null}
                 {metaTargetId &&
                 !enabledPublicationTargets.some((target) => target.targetId === metaTargetId) ? (
@@ -3070,7 +3090,7 @@ export default async function AdminPublicationExecutionPage({
                 ) : null}
                 {enabledPublicationTargets.map((target) => (
                   <option key={target.targetId} value={target.targetId}>
-                    {target.displayName} ({target.targetId.slice(0, 8)}…)
+                    {target.platform === "instagram" ? "Instagram" : "Facebook"} · {target.displayName} ({target.targetId.slice(0, 8)}…)
                   </option>
                 ))}
               </select>
@@ -3091,7 +3111,7 @@ export default async function AdminPublicationExecutionPage({
             <Field
               label="Session"
               value={
-                metaConnectionStatus
+                metaSessionUncertain ? "Review login" : metaConnectionStatus
                   ? metaConnectionStatus.lifecycleState
                   : metaTargetId
                     ? "not connected"
@@ -3099,15 +3119,22 @@ export default async function AdminPublicationExecutionPage({
               }
             />
             <Field
-              label="Bound"
+              label="Bound to this login"
               value={
                 metaBindingStatus ? String(metaBindingStatus.bound) : metaTargetId ? "false" : "—"
               }
             />
-            <Field label="Page tokens vaulted" value={activePageAccessTokenCount} />
+            <Field label="Stored Page tokens across logins" value={activePageAccessTokenCount} />
           </div>
 
-          {auth.role === "owner" && metaTargetId ? (
+          {auth.role === "owner" && currentMetaSession && !metaBindingStatus?.bound && (
+            <p className="mt-4 text-sm font-semibold text-slate-600">
+              {metaTargetDiscoveredAssets.length
+                ? "Check the account and bind the matching destination for this login."
+                : "Choose Discover assets to find this account for the current login."}
+            </p>
+          )}
+          {auth.role === "owner" && selectedMetaTarget ? (
             <div className="mt-5 flex flex-wrap gap-3">
               <form action="/api/admin/social-oauth/connect" method="post">
                 <input type="hidden" name="token" value={token} />
@@ -3126,7 +3153,7 @@ export default async function AdminPublicationExecutionPage({
                 <button
                   type="submit"
                   className="inline-flex min-h-12 items-center justify-center rounded-full bg-emerald-700 px-6 py-2.5 text-sm font-black text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
-                  disabled={!oauthConnectConfigured || !metaConnectionStatus?.connected}
+                  disabled={!oauthConnectConfigured || !currentMetaSession}
                 >
                   Discover assets
                 </button>
@@ -3145,7 +3172,7 @@ export default async function AdminPublicationExecutionPage({
             </div>
           ) : auth.role === "owner" ? (
             <p className="mt-4 text-sm font-semibold text-slate-600">
-              No Facebook publication target available. Create/enable one before connecting.
+              Select an enabled Facebook Page or Instagram account before connecting.
             </p>
           ) : null}
 
@@ -3168,18 +3195,32 @@ export default async function AdminPublicationExecutionPage({
                     type="submit"
                     className="inline-flex min-h-11 items-center justify-center rounded-full border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-black text-emerald-900 hover:bg-emerald-100"
                   >
-                    Bind {asset.display_name_redacted || asset.asset_kind}
+                    Bind {isInstagram ? "Instagram" : "Facebook"} · {asset.display_name_redacted || asset.asset_kind}
                   </button>
                 </form>
               ))}
             </div>
-          ) : auth.role === "owner" && metaTargetId && metaConnectionStatus?.connected ? (
+          ) : auth.role === "owner" && metaTargetId && currentMetaSession ? (
             <p className="mt-4 text-sm font-semibold text-slate-600">
-              Connected. Run Discover, then Bind the Jumping Jax Facebook Page.
+              No matching account found. Check account access and run Discover assets again.
             </p>
           ) : null}
+          {auth.role === "owner" && linkedInstagram.map(asset => (
+            <form key={asset.discovered_asset_id} method="post" action="/api/admin/social-oauth/instagram-target"
+              className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <input type="hidden" name="publication_target_id" value={metaTargetId} />
+              <input type="hidden" name="discovered_asset_id" value={asset.discovered_asset_id} />
+              <p className="text-sm font-bold text-slate-900">Linked Instagram · {asset.display_name_redacted}</p>
+              <p className="mt-1 text-sm text-slate-600">Instagram needs its own connection. Your Facebook Page stays bound.</p>
+              <button type="submit" className="mt-3 min-h-11 rounded-full bg-slate-900 px-4 text-sm font-bold text-white">
+                Set up Instagram
+              </button>
+            </form>
+          ))}
+          {isInstagram && <p className="mt-4 text-sm font-semibold">Instagram setup only. Publishing is disabled.</p>}
         </section>
 
+        {selectedMetaTarget?.platform === "facebook" && (
         <section className="mt-4 rounded-2xl border border-amber-300 bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div>
@@ -3336,7 +3377,7 @@ export default async function AdminPublicationExecutionPage({
               {resolved.meta_schedule_id ? ` — schedule: ${resolved.meta_schedule_id}` : ""}
             </div>
           ) : null}
-        </section>
+        </section>)}
 
         <details className="mt-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
           <summary className="cursor-pointer text-sm font-black text-slate-800">
@@ -4088,12 +4129,12 @@ export default async function AdminPublicationExecutionPage({
                 ) : (
                   <p className="mt-4 text-sm font-semibold text-slate-600">
                     {auth.role === "owner"
-                      ? "No Facebook publication target available for connect."
+                      ? "No Meta publication target available for connect."
                       : "Owner role required for Meta connect."}
                   </p>
                 )}
 
-                {auth.role === "owner" &&
+                {auth.role === "owner" && selectedMetaTarget?.platform === "facebook" &&
                 filters.publicationTargetId &&
                 filters.socialPostId &&
                 metaOrganicPublishReadiness.pageId ? (
@@ -4136,7 +4177,7 @@ export default async function AdminPublicationExecutionPage({
                       enough.
                     </p>
                   </form>
-                ) : auth.role === "owner" ? (
+                ) : auth.role === "owner" && !isInstagram ? (
                   <p className="mt-4 text-sm font-semibold text-slate-600">
                     Set social post + publication target filters (and complete Connect/Discover/Bind
                     + durable authorization) to enable Publish to Facebook.
@@ -4258,7 +4299,7 @@ export default async function AdminPublicationExecutionPage({
                 ) : (
                   <p className="mt-4 text-sm font-semibold text-slate-600">
                     {auth.role === "owner"
-                      ? "No Facebook publication target available for discover."
+                      ? "No Meta publication target available for discover."
                       : "Owner role required for Meta discover."}
                   </p>
                 )}
@@ -4299,9 +4340,9 @@ export default async function AdminPublicationExecutionPage({
                             <td className="px-3 py-2 font-mono text-xs">{item.externalAssetIdRedacted ?? "—"}</td>
                             <td className="px-3 py-2">
                               {auth.role === "owner" &&
-                              metaTargetId === item.publicationTargetId ? (
+                              metaTargetId === item.publicationTargetId && currentMetaSession === item.oauthSessionId ? (
                                 <div className="space-y-2">
-                                  {metaAssetReplay.discoveredAssets
+                                  {metaTargetDiscoveredAssets
                                     .filter(
                                       (asset) =>
                                         asset.oauth_session_id === item.oauthSessionId,
@@ -4583,7 +4624,7 @@ export default async function AdminPublicationExecutionPage({
                 ) : (
                   <p className="mt-4 text-sm font-semibold text-slate-600">
                     {auth.role === "owner"
-                      ? "No Facebook publication target available for refresh."
+                      ? "No Meta publication target available for refresh."
                       : "Owner role required for Meta refresh."}
                   </p>
                 )}
@@ -4730,7 +4771,7 @@ export default async function AdminPublicationExecutionPage({
                   />
                 </div>
 
-                {auth.role === "owner" &&
+                {auth.role === "owner" && selectedMetaTarget?.platform === "facebook" &&
                 filters.executionIntentId &&
                 filters.publicationTargetId &&
                 filters.ownerApprovalId ? (

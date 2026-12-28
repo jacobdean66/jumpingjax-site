@@ -5,7 +5,7 @@ import {
   createMetaAssetDiscoveryRunId,
   fetchMetaAuthorizedAssets,
 } from "./social-meta-asset-discovery-client";
-import { loadMetaAccessTokenForPublicationTarget } from "./social-oauth-token-loader";
+import { loadConnectedMetaOAuthSession, loadMetaAccessTokenForPublicationTarget } from "./social-oauth-token-loader";
 import { persistMetaPageAccessTokenToVault } from "./social-oauth-vault-integration";
 import {
   isSocialOAuthConnectConfigured,
@@ -124,6 +124,41 @@ export async function discoverMetaAssetsForPublicationTarget(input: {
     };
   }
 
+  const failed = async (code: string) => {
+    await recordDiscoveryRun({
+      discoveryRunId, oauthSessionId: tokenResult.sessionId,
+      publicationTargetId: input.publicationTargetId, adminActorId: input.adminActorId,
+      outcome: "storage_error", pageCount: 0, instagramCount: 0, errorCode: code,
+    });
+    return { ok: false as const, code, message: "Page access could not be verified. Check the login and discover assets again." };
+  };
+  const stillConnected = async () => {
+    const result = await loadConnectedMetaOAuthSession(input.publicationTargetId);
+    return result.ok && result.session.session_id === tokenResult.sessionId;
+  };
+  if (!await stillConnected()) return failed("discovery_session_changed");
+  const pages = discovery.assets.filter(asset => asset.assetKind === "facebook_page");
+  const secrets = new Set(discovery.pageAccessSecrets.map(secret => secret.pageId));
+  if (secrets.size !== discovery.pageAccessSecrets.length || pages.length !== secrets.size ||
+      new Set(pages.map(asset => asset.externalAssetId)).size !== pages.length ||
+      pages.some(asset => !secrets.has(asset.externalAssetId))) return failed("page_access_incomplete");
+
+  let pageAccessTokensVaulted = 0;
+  for (const secret of discovery.pageAccessSecrets) {
+    const vaulted = await persistMetaPageAccessTokenToVault({
+      publicationTargetId: input.publicationTargetId,
+      sessionId: tokenResult.sessionId,
+      pageId: secret.pageId,
+      pageName: secret.pageName,
+      accessToken: secret.accessToken,
+      adminActorId: input.adminActorId,
+      config,
+    });
+    if (!vaulted.ok) return failed("page_token_storage_failed");
+    pageAccessTokensVaulted += 1;
+  }
+
+  if (!await stillConnected()) return failed("discovery_session_changed");
   const persist = await persistDiscoveredAssets({
     discoveryRunId,
     oauthSessionId: tokenResult.sessionId,
@@ -136,21 +171,6 @@ export async function discoverMetaAssetsForPublicationTarget(input: {
 
   if (!persist.ok) {
     return persist;
-  }
-
-  let pageAccessTokensVaulted = 0;
-  for (const secret of discovery.pageAccessSecrets) {
-    const vaulted = await persistMetaPageAccessTokenToVault({
-      publicationTargetId: input.publicationTargetId,
-      pageId: secret.pageId,
-      pageName: secret.pageName,
-      accessToken: secret.accessToken,
-      adminActorId: input.adminActorId,
-      config,
-    });
-    if (vaulted.ok) {
-      pageAccessTokensVaulted += 1;
-    }
   }
 
   return {

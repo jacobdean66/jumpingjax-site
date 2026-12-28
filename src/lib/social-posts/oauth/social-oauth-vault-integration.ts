@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { createServiceRoleClient } from "../../supabase/admin";
 import { createSocialCredentialBridge } from "../credentials/social-credential-bridge";
 import type {
   SocialCredentialAuditEventRecord,
@@ -230,6 +231,7 @@ export function isActiveMetaPageAccessVaultRecordForIdentity(
  */
 export async function persistMetaPageAccessTokenToVault(input: {
   publicationTargetId: string;
+  sessionId: string;
   pageId: string;
   pageName: string;
   accessToken: string;
@@ -247,7 +249,7 @@ export async function persistMetaPageAccessTokenToVault(input: {
 
   const pageId = input.pageId.trim();
   const accessToken = input.accessToken.trim();
-  if (!pageId || !accessToken) {
+  if (!pageId || !accessToken || !input.sessionId?.trim()) {
     return {
       ok: false,
       code: "page_token_missing",
@@ -300,7 +302,10 @@ export async function persistMetaPageAccessTokenToVault(input: {
   };
 
   const accessEnvelope = serializeOAuthEnvelope(
-    encryptOAuthSecret(accessToken, input.config.vaultMasterKey),
+    encryptOAuthSecret(JSON.stringify({
+      version: 2, accessToken, pageId, sessionId: input.sessionId,
+      publicationTargetId: input.publicationTargetId, credentialRefId: accessCredentialRefId,
+    }), input.config.vaultMasterKey),
   );
 
   const accessVaultRecord: SocialCredentialVaultRecordRow = {
@@ -364,6 +369,32 @@ export async function persistMetaPageAccessTokenToVault(input: {
     publishes_nothing: true,
   };
 
+  // Production replaces the credential in one database transaction. Injected
+  // test storage has no transactions and keeps the sequential path below.
+  if (!isSocialCredentialStoreTestDependenciesConfigured()) {
+    const { data, error } = await createServiceRoleClient().rpc("rotate_social_meta_page_credential", {
+      p_oauth_session_id: input.sessionId,
+      p_account: providerAccount,
+      p_vault: accessVaultRecord,
+      p_lifecycle: lifecycleState,
+      p_audit: auditEvent,
+    });
+    const reply = data as { ok?: unknown; code?: unknown; supersededCount?: unknown } | null;
+    if (error || reply?.ok !== true) {
+      return {
+        ok: false,
+        code: !error && typeof reply?.code === "string" ? reply.code : "page_token_replace_failed",
+        message: "The Page credential was not replaced. The previous one was kept.",
+      };
+    }
+    return {
+      ok: true,
+      credentialRefId: accessCredentialRefId,
+      pageId,
+      supersededCount: Number(reply.supersededCount) || 0,
+    };
+  }
+
   const accountResult = await bridge.createProviderAccount({ providerAccount });
   if (!accountResult.ok && accountResult.error.code !== "identity_collision") {
     return {
@@ -376,7 +407,10 @@ export async function persistMetaPageAccessTokenToVault(input: {
   // Supersede prior active page_access_ref rows for this exact page identity only.
   const listResult = await bridge.listVaultRecordMetadata();
   let supersededCount = 0;
-  if (listResult.ok) {
+  if (!listResult.ok) {
+    return { ok: false, code: "page_token_lookup_failed", message: "Unable to verify prior Page credentials." };
+  }
+  {
     const pageIdentity = {
       publicationTargetId: input.publicationTargetId,
       providerAccountId,
@@ -394,9 +428,10 @@ export async function persistMetaPageAccessTokenToVault(input: {
       const updateResult = await bridge.updateVaultRecordMetadata({
         vaultRecord: superseded,
       });
-      if (updateResult.ok) {
-        supersededCount += 1;
+      if (!updateResult.ok) {
+        return { ok: false, code: "page_token_replace_failed", message: "Unable to retire a prior Page credential." };
       }
+      supersededCount += 1;
     }
   }
 

@@ -1,10 +1,6 @@
-import { randomUUID } from "node:crypto";
-
+import { matchesMetaTarget } from "./social-instagram-target";
 import { createServiceRoleClient, isSupabaseServiceConfigured } from "../../supabase/admin";
-import {
-  getPublicationTargetById,
-  updatePublicationTarget,
-} from "../social-publication-target-store";
+import { getPublicationTargetById } from "../social-publication-target-store";
 import {
   publicationTargetTypeMatchesAssetKind,
   validateDiscoveredProviderAsset,
@@ -127,6 +123,16 @@ export async function bindDiscoveredMetaAssetToPublicationTarget(input: {
     };
   }
 
+  if (!matchesMetaTarget(target, discovered)) {
+    return { ok: false, code: "asset_identity_mismatch", message: "Choose the matching account for this destination." };
+  }
+  if (target.platform === "instagram") {
+    const page = await resolveActiveBoundMetaPageForPublicationTarget(String(target.metadata.parentPageTargetId));
+    if (!page.ok || page.pageId !== discovered.parent_external_asset_id) {
+      return { ok: false, code: "parent_page_unverified", message: "Verify the linked Facebook Page first." };
+    }
+  }
+
   const assetCandidate: DiscoveredProviderAsset = {
     discoveredAssetId: input.discoveredAssetId,
     provider: "meta",
@@ -153,126 +159,34 @@ export async function bindDiscoveredMetaAssetToPublicationTarget(input: {
     };
   }
 
-  const bindingId = createMetaBindingId();
-  const now = new Date().toISOString();
-
-  const { data: activeBindings, error: activeBindingsError } = await client
-    .from("social_meta_publication_target_bindings")
-    .select("binding_id")
-    .eq("publication_target_id", input.publicationTargetId)
-    .eq("binding_state", "active");
-
-  if (activeBindingsError) {
+  // One database transaction rechecks the login, discovery and destination,
+  // then replaces the binding. A failure leaves the previous binding active.
+  const { data: reply, error: bindError } = await client.rpc("bind_social_meta_asset", {
+    p_binding_id: createMetaBindingId(),
+    p_publication_target_id: input.publicationTargetId,
+    p_discovered_asset_id: input.discoveredAssetId,
+    p_oauth_session_id: sessionResult.session.session_id,
+    p_admin_actor_id: input.adminActorId,
+  });
+  const result = reply as { ok?: unknown; code?: unknown; bindingId?: unknown } | null;
+  if (bindError || !result) {
     return {
       ok: false,
-      code: "binding_lookup_failed",
-      message: activeBindingsError.message,
+      code: "binding_failed",
+      message: "The account could not be bound. Any previous binding was kept. Refresh and check before retrying.",
     };
   }
-
-  if ((activeBindings ?? []).length > 0) {
-    const { error: supersedeError } = await client
-      .from("social_meta_publication_target_bindings")
-      .update({
-        binding_state: "superseded",
-        superseded_at: now,
-      })
-      .eq("publication_target_id", input.publicationTargetId)
-      .eq("binding_state", "active");
-
-    if (supersedeError) {
-      return {
-        ok: false,
-        code: "binding_supersede_failed",
-        message: supersedeError.message,
-      };
-    }
-
-    for (const priorBinding of activeBindings ?? []) {
-      await appendBindingAuditEvent({
-        bindingId: priorBinding.binding_id,
-        publicationTargetId: input.publicationTargetId,
-        action: "supersede",
-        outcome: "success",
-        sanitizedDetail: "meta_asset_binding_superseded",
-        adminActorId: input.adminActorId,
-      });
-    }
-  }
-
-  const { error: bindingError } = await client.from("social_meta_publication_target_bindings").insert({
-    binding_id: bindingId,
-    publication_target_id: input.publicationTargetId,
-    oauth_session_id: discovered.oauth_session_id,
-    discovered_asset_id: input.discoveredAssetId,
-    asset_kind: assetKind,
-    external_asset_id_redacted: discovered.external_asset_id_redacted,
-    binding_state: "active",
-    superseded_at: null,
-    admin_actor_id: input.adminActorId,
-  });
-
-  if (bindingError) {
-    await appendBindingAuditEvent({
-      bindingId,
-      publicationTargetId: input.publicationTargetId,
-      action: activeBindings?.length ? "rebind" : "create",
-      outcome: "storage_error",
-      sanitizedDetail: "meta_asset_binding_insert_failed",
-      adminActorId: input.adminActorId,
-    });
+  if (result.ok !== true || typeof result.bindingId !== "string" || !result.bindingId) {
     return {
       ok: false,
-      code: "binding_create_failed",
-      message: bindingError.message,
+      code: typeof result.code === "string" ? result.code : "binding_failed",
+      message: "The connection changed while binding. Discover assets again, then bind.",
     };
   }
-
-  const updateResult = await updatePublicationTarget({
-    ...target,
-    externalId: discovered.external_asset_id,
-    displayName: discovered.display_name,
-    updatedAt: now,
-    metadata: {
-      ...target.metadata,
-      metaAssetBinding: {
-        bindingId,
-        discoveredAssetId: input.discoveredAssetId,
-        oauthSessionId: discovered.oauth_session_id,
-        assetKind,
-        boundAt: now,
-      },
-    },
-  });
-
-  if (!updateResult.ok) {
-    await appendBindingAuditEvent({
-      bindingId,
-      publicationTargetId: input.publicationTargetId,
-      action: activeBindings?.length ? "rebind" : "create",
-      outcome: "validation_failed",
-      sanitizedDetail: "publication_target_update_failed",
-      adminActorId: input.adminActorId,
-    });
-    return {
-      ok: false,
-      code: "publication_target_update_failed",
-      message: updateResult.error.message,
-    };
-  }
-
-  await appendBindingAuditEvent({
-    bindingId,
-    publicationTargetId: input.publicationTargetId,
-    action: activeBindings?.length ? "rebind" : "create",
-    outcome: "success",
-    sanitizedDetail: "meta_asset_binding_success",
-    adminActorId: input.adminActorId,
-  });
 
   return {
     ok: true,
-    bindingId,
+    bindingId: result.bindingId,
     publicationTargetId: input.publicationTargetId,
     discoveredAssetId: input.discoveredAssetId,
     externalAssetId: discovered.external_asset_id,
@@ -280,43 +194,18 @@ export async function bindDiscoveredMetaAssetToPublicationTarget(input: {
   };
 }
 
-async function appendBindingAuditEvent(input: {
-  bindingId: string;
-  publicationTargetId: string;
-  action: SocialMetaBindingAuditEventRow["action"];
-  outcome: SocialMetaBindingAuditEventRow["outcome"];
-  sanitizedDetail: string;
-  adminActorId: string;
-}): Promise<void> {
-  if (!isSupabaseServiceConfigured()) return;
-
-  const client = createServiceRoleClient();
-  await client.from("social_meta_binding_audit_events").insert({
-    audit_event_id: `meta-binding-audit:${randomUUID()}`,
-    binding_id: input.bindingId,
-    publication_target_id: input.publicationTargetId,
-    action: input.action,
-    outcome: input.outcome,
-    sanitized_detail: input.sanitizedDetail,
-    admin_actor_id: input.adminActorId,
-  });
-}
-
 export type ActiveBoundMetaPageResolveResult = Readonly<
   | {
       ok: true;
       pageId: string;
+      sessionId: string;
       bindingId: string;
       assetKind: DiscoveredProviderAsset["assetKind"];
     }
   | { ok: false; code: string; message: string }
 >;
 
-/**
- * Resolve the currently active Meta Page bound to a publication target.
- * Uses active binding row + publication target externalId (full Page ID stored
- * on the target at bind time; binding table keeps only redacted id).
- */
+/** Resolve only the exact Page discovered for the current Meta session. */
 export async function resolveActiveBoundMetaPageForPublicationTarget(
   publicationTargetId: string,
 ): Promise<ActiveBoundMetaPageResolveResult> {
@@ -329,56 +218,88 @@ export async function resolveActiveBoundMetaPageForPublicationTarget(
     };
   }
 
-  const snapshot = await loadSocialMetaBindingPersistenceSnapshot();
-  const activeBinding = snapshot.bindings.find(
-    (binding) =>
-      binding.publication_target_id === targetId &&
-      binding.binding_state === "active",
-  );
+  const unverified = {
+    ok: false,
+    code: "meta_page_unbound",
+    message: "Verify the current Meta connection and bind its Page before publishing.",
+  } as const;
 
-  if (!activeBinding) {
-    return {
-      ok: false,
-      code: "meta_page_unbound",
-      message:
-        "No active Meta publication-target binding exists. Bind a Page before publishing.",
-    };
+  try {
+    if (!isSupabaseServiceConfigured()) return unverified;
+    const client = createServiceRoleClient();
+    // The global diagnostic snapshot is capped. Query this target directly and
+    // require exactly one active row, including when a service row cap applies.
+    async function readActiveBinding() {
+      const result = await client
+        .from("social_meta_publication_target_bindings")
+        .select("binding_id,publication_target_id,binding_state,superseded_at,asset_kind,oauth_session_id,discovered_asset_id", { count: "exact" })
+        .eq("publication_target_id", targetId)
+        .eq("binding_state", "active")
+        .limit(2);
+
+      if (result.error || result.count !== 1 || result.data?.length !== 1) return null;
+      const row = result.data[0];
+      if (row.publication_target_id !== targetId || row.binding_state !== "active" ||
+          row.superseded_at !== null || !row.binding_id?.trim() ||
+          !row.oauth_session_id?.trim() || !row.discovered_asset_id?.trim()) return null;
+      return row;
+    }
+
+    const binding = await readActiveBinding();
+    if (!binding) return unverified;
+    if (binding.asset_kind !== "facebook_page") {
+      return {
+        ok: false,
+        code: "meta_bound_asset_not_page",
+        message: "Active Meta binding is not a Facebook Page. Organic Page publish denied.",
+      };
+    }
+
+    const discovered = await client
+      .from("social_meta_discovered_assets")
+      .select("discovered_asset_id,provider,oauth_session_id,asset_kind,external_asset_id", { count: "exact" })
+      .eq("discovered_asset_id", binding.discovered_asset_id)
+      .limit(2);
+    if (discovered.error || discovered.count !== 1 || discovered.data?.length !== 1) return unverified;
+    const asset = discovered.data[0];
+    if (asset.discovered_asset_id !== binding.discovered_asset_id ||
+        asset.provider !== "meta" || asset.asset_kind !== "facebook_page" ||
+        asset.oauth_session_id !== binding.oauth_session_id) return unverified;
+
+    // A rebind or reconnect during discovery invalidates this lookup. Later
+    // discovery of the same Page in this session does not replace the reference.
+    const [current, connected, targetResult] = await Promise.all([
+      readActiveBinding(),
+      loadConnectedMetaOAuthSession(targetId),
+      getPublicationTargetById(targetId),
+    ]);
+    if (!current || current.binding_id !== binding.binding_id ||
+        current.asset_kind !== binding.asset_kind ||
+        current.oauth_session_id !== binding.oauth_session_id ||
+        current.discovered_asset_id !== binding.discovered_asset_id) return unverified;
+    if (!connected.ok || connected.session.session_id !== binding.oauth_session_id ||
+        connected.session.publication_target_id !== targetId ||
+        connected.session.provider !== "meta" || connected.session.lifecycle_state !== "connected") {
+      return unverified;
+    }
+    if (!targetResult.ok) {
+      return {
+        ok: false,
+        code: "publication_target_not_found",
+        message: "Publication target could not be resolved for bound Meta Page check.",
+      };
+    }
+
+    const target = targetResult.value;
+    const pageId = target.externalId;
+    if (target.targetId !== targetId || target.enabled !== true || target.platform !== "facebook" ||
+        target.targetType !== "facebook_page" || typeof pageId !== "string" ||
+        !/^[1-9]\d{0,29}$/.test(pageId) || asset.external_asset_id !== pageId) return unverified;
+
+    return { ok: true, pageId, sessionId: binding.oauth_session_id, bindingId: binding.binding_id, assetKind: "facebook_page" };
+  } catch {
+    return unverified;
   }
-
-  if (activeBinding.asset_kind !== "facebook_page") {
-    return {
-      ok: false,
-      code: "meta_bound_asset_not_page",
-      message:
-        "Active Meta binding is not a Facebook Page. Organic Page publish denied.",
-    };
-  }
-
-  const targetResult = await getPublicationTargetById(targetId);
-  if (!targetResult.ok) {
-    return {
-      ok: false,
-      code: "publication_target_not_found",
-      message: "Publication target could not be resolved for bound Meta Page check.",
-    };
-  }
-
-  const pageId = targetResult.value.externalId?.trim() ?? "";
-  if (!pageId) {
-    return {
-      ok: false,
-      code: "meta_page_unbound",
-      message:
-        "Publication target has an active binding but no bound Meta Page external id.",
-    };
-  }
-
-  return {
-    ok: true,
-    pageId,
-    bindingId: activeBinding.binding_id,
-    assetKind: activeBinding.asset_kind,
-  };
 }
 
 export async function loadSocialMetaBindingPersistenceSnapshot(): Promise<

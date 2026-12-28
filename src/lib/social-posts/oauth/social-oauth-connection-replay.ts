@@ -1,3 +1,4 @@
+import { selectMetaSessions } from "./social-meta-session-selection";
 import { SOCIAL_META_OAUTH_VERSION } from "./social-oauth-config";
 import {
   loadSocialOAuthPersistenceSnapshot,
@@ -74,7 +75,22 @@ export async function replaySocialOAuthConnections(): Promise<SocialOAuthConnect
     }
   }
 
-  const connectionStatuses = snapshot.sessions.map((session) => {
+  const { selected, ambiguous } = selectMetaSessions(snapshot.sessions, snapshot.sessionsTruncated);
+  for (const target of ambiguous) {
+    diagnostics.push({
+      code: "meta_session_ambiguous",
+      severity: "warning",
+      path: `oauth.sessions.${target}`,
+      message: "The current Meta login cannot be verified. Review the saved connections.",
+    });
+  }
+  // Keep the original history in recentSessions, but never mark an older
+  // connected login as a usable fallback when the latest login is ambiguous.
+  const current = snapshot.sessions.filter((session) =>
+    session.provider === "meta" && (session.lifecycle_state !== "connected" ||
+      selected.get(session.publication_target_id) === session),
+  );
+  const connectionStatuses = current.map((session) => {
     const lastCallback = callbackByIntent.get(session.intent_id);
     return {
       provider: session.provider,

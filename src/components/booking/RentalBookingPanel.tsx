@@ -1,5 +1,8 @@
 "use client";
 import { PartyEmailSignup } from "./PartyEmailSignup";
+import { useLayoutEffect } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { browserLink, socialPayload, type SocialLink } from "@/lib/analytics/direct-social";
 import { RentalSetupPhoto } from "./RentalSetupPhoto";
 import { RentalAgreementCheckout, type CheckoutAgreement } from "./RentalAgreementCheckout";
 
@@ -745,6 +748,39 @@ export function RentalBookingPanel({
           total: totalAmount ?? 0,
   };
   const bookingFingerprint = JSON.stringify(bookingPayload);
+  const socialRoute = usePathname();
+  const socialQuery = useSearchParams();
+  // Clear consent before the next interaction whenever this booking changes.
+  // Never attach the fingerprint, URL or contact data to the campaign choice.
+  const [socialChoice, setSocialChoice] = useState<SocialLink | null>(null);
+  const [socialSource, setSocialSource] = useState<SocialLink["source"] | null>(null);
+  const activeChoice = useRef<SocialLink | null>(null);
+  useLayoutEffect(() => {
+    const reset = () => {
+      activeChoice.current = null;
+      setSocialChoice(null);
+      setSocialSource(browserLink(isolatedDraft)?.source ?? null);
+    };
+    reset();
+    // Invalidate immediately even when history moves away and back before a
+    // React render. The router dependencies cover older browsers on navigation.
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    navigation?.addEventListener("currententrychange", reset);
+    window.addEventListener("popstate", reset);
+    window.addEventListener("pagehide", reset);
+    window.addEventListener("pageshow", reset);
+    return () => {
+      navigation?.removeEventListener("currententrychange", reset);
+      window.removeEventListener("popstate", reset);
+      window.removeEventListener("pagehide", reset);
+      window.removeEventListener("pageshow", reset);
+    };
+  }, [bookingFingerprint, isolatedDraft, slug, activeSuccessId, signLater, setupPhoto, socialRoute, socialQuery]);
+  const consentedSocialLink = () => {
+    const choice = activeChoice.current;
+    if (!choice || choice !== socialChoice || activeSuccessId || isSubmitting) return {};
+    return socialPayload(choice, browserLink(isolatedDraft), true);
+  };
   const agreementReady = signLater ? promotionDiscount === 0 : (agreement?.requestFingerprint === bookingFingerprint && agreement.acknowledged);
   const submitBlocked = Boolean(reserveReason) || !agreementReady || isSubmitting;
 
@@ -809,7 +845,7 @@ export function RentalBookingPanel({
     submitIdempotencyKey.current ??= crypto.randomUUID();
 
     try {
-      const payload = JSON.stringify({ ...bookingPayload, idempotency_key: submitIdempotencyKey.current, agreement_sign_later: signLater, agreement_signer_name: agreement?.signerName, agreement_acknowledged: agreement?.acknowledged, agreement_preview_token: agreement?.previewToken });
+      const payload = JSON.stringify({ ...bookingPayload, ...consentedSocialLink(), idempotency_key: submitIdempotencyKey.current, agreement_sign_later: signLater, agreement_signer_name: agreement?.signerName, agreement_acknowledged: agreement?.acknowledged, agreement_preview_token: agreement?.previewToken });
       const form = setupPhoto ? new FormData() : null;
       if (form && setupPhoto) {
         form.set("booking", payload);
@@ -1308,6 +1344,18 @@ export function RentalBookingPanel({
                   </label>
                 </div>
                 <div className={step === 4 ? "block" : "hidden"}>
+            {socialSource && !isolatedDraft && (
+              <label className="mt-6 flex items-start gap-3 text-sm text-white">
+                <input type="checkbox" className="mt-1" disabled={isSubmitting} checked={Boolean(socialChoice)} onChange={(event) => {
+                  const current = browserLink(isolatedDraft);
+                  const choice = event.target.checked && current && current.source === socialSource
+                    ? current : null;
+                  activeChoice.current = choice;
+                  setSocialChoice(choice);
+                }} />
+                <span>Optional. Let Jumping Jax save the {socialSource === "facebook" ? "Facebook" : "Instagram"} post code with this rental to count bookings from that post. This does not sign you up for messages or affect your booking.</span>
+              </label>
+            )}
             <div className="mt-6 rounded-2xl border border-cyan-400/40 bg-cyan-400/5 p-4 text-sm text-white sm:p-6">
               <p className="font-black">Who will sign the rental agreement?</p>
               <label className="mt-3 flex items-start gap-3"><input type="radio" name="agreementSigning" checked={!signLater} onChange={() => setSignLater(false)} className="mt-1" /> <span>The customer is here and will sign now</span></label>

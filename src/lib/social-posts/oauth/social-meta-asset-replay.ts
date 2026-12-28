@@ -1,3 +1,4 @@
+import { selectMetaSessions } from "./social-meta-session-selection";
 import { SOCIAL_META_ASSET_DISCOVERY_VERSION } from "./social-oauth-asset-domain";
 import {
   loadSocialMetaAssetPersistenceSnapshot,
@@ -87,8 +88,8 @@ export async function replaySocialMetaAssetBindings(): Promise<SocialMetaAssetRe
     });
   }
 
-  const connectedSessions = oauthSnapshot.sessions
-    .filter((session) => session.lifecycle_state === "connected")
+  const { selected } = selectMetaSessions(oauthSnapshot.sessions, oauthSnapshot.sessionsTruncated);
+  const connectedSessions = Array.from(selected.values())
     .map((session) => ({
       sessionId: session.session_id,
       publicationTargetId: session.publication_target_id,
@@ -99,12 +100,14 @@ export async function replaySocialMetaAssetBindings(): Promise<SocialMetaAssetRe
   const activeBindings = bindingSnapshot.bindings.filter(
     (binding) => binding.binding_state === "active",
   );
-  const activeBindingByTarget = new Map(
-    activeBindings.map((binding) => [binding.publication_target_id, binding]),
-  );
-
   const bindingStatuses = connectedSessions.map((session) => {
-    const binding = activeBindingByTarget.get(session.publicationTargetId) ?? null;
+    const active = activeBindings.filter((row) => row.publication_target_id === session.publicationTargetId);
+    const candidate = active.length === 1 ? active[0] : null;
+    const binding = candidate && candidate.oauth_session_id === session.sessionId &&
+      assetSnapshot.discoveredAssets.some((asset) =>
+        asset.provider === "meta" && asset.oauth_session_id === session.sessionId &&
+        asset.discovered_asset_id === candidate.discovered_asset_id && asset.asset_kind === candidate.asset_kind,
+      ) ? candidate : null;
     return {
       publicationTargetId: session.publicationTargetId,
       bindingId: binding?.binding_id ?? null,
@@ -125,7 +128,7 @@ export async function replaySocialMetaAssetBindings(): Promise<SocialMetaAssetRe
         code: "meta_asset_not_bound",
         severity: "warning",
         path: `d16.w2.bindings.${status.publicationTargetId}`,
-        message: `Connected Meta OAuth session exists but no active asset binding for ${status.publicationTargetId}.`,
+        message: `No verified asset binding in the current Meta session for ${status.publicationTargetId}.`,
       });
     } else {
       diagnostics.push({

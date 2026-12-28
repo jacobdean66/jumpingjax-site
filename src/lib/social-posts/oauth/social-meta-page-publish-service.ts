@@ -400,6 +400,7 @@ export async function publishOrganicMetaPagePost(input: {
   }
 
   const tokenResult = await deps.loadPageAccessToken({
+    sessionId: boundPage.sessionId,
     publicationTargetId,
     pageId,
     config,
@@ -417,6 +418,16 @@ export async function publishOrganicMetaPagePost(input: {
       message: tokenResult.message,
       phase: "pre_meta",
     };
+  }
+
+  const finalBinding = await deps.resolveBoundPage(publicationTargetId);
+  if (!finalBinding.ok || finalBinding.bindingId !== boundPage.bindingId ||
+      finalBinding.sessionId !== boundPage.sessionId || finalBinding.pageId !== pageId ||
+      tokenResult.pageId !== pageId || !boundPage.sessionId?.trim()) {
+    const code = "meta_binding_changed";
+    const message = "The Page or login changed during authorization. Verify the destination again.";
+    await deps.ledger.fail({ authorizationId, claimId: claim.claimId, errorCode: code, message });
+    return { ok: false, code, message, phase: "pre_meta" };
   }
 
   const marked = await deps.ledger.markMetaInvoked({

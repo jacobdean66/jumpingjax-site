@@ -546,6 +546,7 @@ export async function loadSocialOAuthPersistenceSnapshot(): Promise<
     intents: readonly SocialOAuthAuthorizationIntentRow[];
     callbackEvents: readonly SocialOAuthCallbackEventRow[];
     sessions: readonly SocialOAuthSessionRow[];
+    sessionsTruncated?: boolean;
   }>
 > {
   if (!isSocialOAuthStoreConfigured()) {
@@ -566,7 +567,7 @@ export async function loadSocialOAuthPersistenceSnapshot(): Promise<
       .limit(100),
     client
       .from("social_oauth_sessions")
-      .select("*")
+      .select("*", { count: "exact" })
       .order("updated_at", { ascending: false })
       .limit(100),
   ]);
@@ -574,7 +575,8 @@ export async function loadSocialOAuthPersistenceSnapshot(): Promise<
   return {
     intents: (intents.data ?? []) as SocialOAuthAuthorizationIntentRow[],
     callbackEvents: (callbackEvents.data ?? []) as SocialOAuthCallbackEventRow[],
-    sessions: (sessions.data ?? []) as SocialOAuthSessionRow[],
+    sessions: (sessions.error ? [] : sessions.data ?? []) as SocialOAuthSessionRow[],
+    sessionsTruncated: sessions.count === null || sessions.count !== sessions.data?.length,
   };
 }
 
