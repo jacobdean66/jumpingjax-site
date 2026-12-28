@@ -1,3 +1,4 @@
+import { validatedLink } from "@/lib/analytics/direct-social";
 import { prepareRentalBooking } from "@/lib/rental-agreements/prepare-booking";
 import { loadAgreementTemplate, loadAgreementHistory, customerAgreementPath } from "@/lib/rental-agreements/store";
 import { buildRentalAgreementSnapshot } from "@/lib/rental-agreements/snapshot";
@@ -77,7 +78,8 @@ export async function POST(req: Request) {
     }
   }
 
-  const result = await insertPendingBooking(bookingInput);
+  const socialLink = validatedLink(body.social_link, req.headers, process.env.JJX_DIRECT_SOCIAL === "1");
+  const result = await insertPendingBooking(socialLink ? { ...bookingInput, socialLink } : bookingInput);
 
   if (!result.ok) {
     const error = result.message ?? result.code ?? result;

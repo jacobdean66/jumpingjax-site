@@ -4,6 +4,7 @@ import {
 } from "@/lib/bookings/unavailableDates";
 import { parseYMD } from "@/lib/mockBooking";
 import { createServiceRoleClient, isSupabaseServiceConfigured } from "./admin";
+import type { DirectSocialLink } from "@/lib/analytics/direct-social";
 import type { RentalAgreementSnapshot } from "@/lib/rental-agreements/types";
 
 export function rentalDateRangesOverlap(
@@ -30,6 +31,7 @@ function formatRentalUnavailableMessage(unavailableNames: string[]): string {
 }
 
 export type CreateBookingInput = {
+  socialLink?: DirectSocialLink;
   promotion?: { code: string; discount: number };
   agreement?: { id: string; tokenHash: string; snapshot: RentalAgreementSnapshot; templateVersion: number; signerName: string; ipHmac: string | null; userAgent: string | null };
   idempotencyKey: string;
@@ -101,6 +103,7 @@ export async function insertPendingBooking(
     const spanDays = input.spanDays >= 1 ? input.spanDays : 1;
 
     const bookingData: {
+      social_link?: DirectSocialLink;
       rental_item: string;
       customer_name: string;
       customer_email: string;
@@ -126,6 +129,7 @@ export async function insertPendingBooking(
       subtotal?: number;
       total?: number;
     } = {
+      ...(input.socialLink ? { social_link: input.socialLink } : {}),
       rental_item: rental_item,
       rental_name: rentalName,
       customer_name: input.customerName,
