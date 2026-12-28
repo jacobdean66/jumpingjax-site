@@ -47,6 +47,7 @@ import {
   frameTime,
 } from "@/lib/social-posts/marketing";
 import { SOCIAL_CAMPAIGNS as campaigns } from "@/lib/social-posts/social-campaigns";
+import Passport from "./Passport";
 import { api, readDesk, saveFile } from "./api";
 import { download } from "../studio/project";
 import "./marketing.css";
@@ -1276,6 +1277,15 @@ export default function Marketing({
                   onChange={(e) => copy(e.target.value)}
                 />
               </div>
+              <Passport
+                item={item}
+                title={title}
+                direction={prompt}
+                campaign={campaigns.find((c) => c.id === campaign)?.label}
+                caption={caption}
+                post={desk.posts.find((p) => p.id === item.post)}
+                feedback={desk.feedback[item.id]}
+              />
               <p>
                 This creates a public media URL and an unpublished draft. Check
                 permissions, safety, and equipment accuracy first.
