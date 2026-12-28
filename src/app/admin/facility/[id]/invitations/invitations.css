@@ -1,3 +1,8 @@
+@media screen and (min-width: 1024px) {
+  .invite-home:has(.artwork-chooser) {
+    max-width: 72rem;
+  }
+}
 @media screen {
   .admin-shell:has(.invite-home) {
     background: #f5f7fb;
@@ -62,13 +67,13 @@
     color: white;
     border: 0;
   }
-  .invite-workspace #create-invitation > section {
+  .invite-workspace #create-invitation .artwork-chooser > div > section {
     background: white;
     border: 0;
     padding: 0;
   }
   .invite-workspace
-    #create-invitation
+    #create-invitation .artwork-chooser > div
     > section
     :is(
       .text-white:not(button, a),
@@ -79,34 +84,34 @@
     ) {
     color: #334155;
   }
-  .invite-workspace #create-invitation > section .text-rose-200 {
+  .invite-workspace #create-invitation .artwork-chooser > div > section .text-rose-200 {
     color: #9f1239;
   }
-  .invite-workspace #create-invitation > section .border-dashed {
+  .invite-workspace #create-invitation .artwork-chooser > div > section .border-dashed {
     background: #f8fafc;
     border-color: #94a3b8;
     text-align: center;
   }
-  .invite-workspace #create-invitation > section :is(input, textarea, button) {
+  .invite-workspace #create-invitation .artwork-chooser > div > section :is(input, textarea, button) {
     border-color: #cbd5e1;
     min-height: 44px;
   }
-  .invite-workspace #create-invitation > section :is(input, textarea) {
+  .invite-workspace #create-invitation .artwork-chooser > div > section :is(input, textarea) {
     border-width: 1px;
   }
-  .invite-workspace #create-invitation > section button.text-white,
-  .invite-workspace #create-invitation > section .bg-cyan-300 {
+  .invite-workspace #create-invitation .artwork-chooser > div > section button.text-white,
+  .invite-workspace #create-invitation .artwork-chooser > div > section .bg-cyan-300 {
     background: #075985;
     color: white;
   }
-  .invite-workspace #create-invitation > section > button {
+  .invite-workspace #create-invitation .artwork-chooser > div > section > button {
     width: 100%;
   }
-  .invite-workspace #create-invitation > section .overflow-hidden {
+  .invite-workspace #create-invitation .artwork-chooser > div > section .overflow-hidden {
     border-color: #e2e8f0;
   }
   .invite-workspace
-    #create-invitation
+    #create-invitation .artwork-chooser > div
     > section
     .border-dashed
     > button:first-of-type {
@@ -115,7 +120,7 @@
     border: 1px solid #94a3b8;
   }
   .invite-workspace
-    #create-invitation
+    #create-invitation .artwork-chooser > div
     > section
     .border-dashed
     > input[hidden] {
@@ -131,7 +136,7 @@
     font-size: 1rem;
     min-height: 48px;
   }
-  .invite-workspace #create-invitation > section :is(p, button) {
+  .invite-workspace #create-invitation .artwork-chooser > div > section :is(p, button) {
     font-size: 1rem;
   }
   .invite-workspace .jjx-studio header {

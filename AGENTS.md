@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Jumping Jax website deployments
+
+Use Deployment Studio for Jumping Jax website releases. Do not use Vercel for this site, even if the repository contains Vercel configuration. When a release is requested, use the existing GitHub main → Deployment Studio workflow. Verify the release in Deployment Studio and on the live site before reporting it live. A preview or GitHub commit alone does not confirm production.

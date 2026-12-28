@@ -1,5 +1,6 @@
 "use client";
 
+import { ArtworkDrafts } from "@/components/facility-parties/ArtworkDrafts";
 import { MemoriesSwitch } from "@/components/facility-parties/PartyMemories";
 import { useState,useRef } from "react";
 import { ImageIcon, Sparkles, ChevronDown } from "lucide-react";
@@ -37,6 +38,8 @@ export function AdminInvitationEditor(props: {
   revision: string;
   initiallyOpen?: boolean;
   startSearch?: boolean;
+  newVersion?: boolean;
+  artworkOnly?: boolean;
   customerPhone: string;
   dateLabel: string;
   timeLabel: string;
@@ -44,7 +47,8 @@ export function AdminInvitationEditor(props: {
 }) {
   const router = useRouter();
   const upload = useInvitationPicture();
-  const [query, setQuery] = useState(props.themeText);
+  const [fresh, setFresh] = useState(Boolean(props.newVersion));
+  const [query, setQuery] = useState(fresh ? "" : props.themeText);
   const [design, setDesign] = useState<ThemeDesign | null>(null);
   const [optionIndex, setOptionIndex] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -55,8 +59,9 @@ export function AdminInvitationEditor(props: {
   const display = { ...props, ...props.snapshot.details };
   const needsPicture = invitationNeedsArtworkConfirmation(props.snapshot);
   const [changingPicture, setSearching] = useState(Boolean(props.startSearch));
+  const keepStandard = props.artworkOnly && !props.snapshot.studio;
   const searching = needsPicture || changingPicture;
-  const savedPicture = props.snapshot.confirmedTheme?.imagePath;
+  const savedPicture = fresh ? undefined : props.snapshot.confirmedTheme?.imagePath;
   const [reference, setReference] = useState<{path:string;label:string}>();
   const [restored,restore]=useState<SavedDesign>();
   const currentArt = reference?.path ?? design?.theme.imagePath ?? savedPicture;
@@ -149,12 +154,13 @@ export function AdminInvitationEditor(props: {
     void library(props.bookingId,{action:"store",kind:"theme",picture:next}).catch(()=>setError("Library backup failed. Save in the designer."));
     setReference({path:next.theme.imagePath,label:next.theme.label});
     setDesign(next);
-    setOptionIndex(0);
+    setOptionIndex(keepStandard ? props.snapshot.optionIndex : 0);
     setSaved(false);
     setError("");
   }
 
   function finish() {
+    setFresh(false);
     setReference(undefined);
     setDesign(null);
     upload.clear();
@@ -202,8 +208,10 @@ export function AdminInvitationEditor(props: {
         />
       </details>
       <Studio
-        key={props.revision}
+        autoOpen={!keepStandard}
+        key={props.revision + (fresh ? "-new" : "")}
         {...display}
+        snapshot={fresh ? { ...props.snapshot, studio: undefined, confirmedTheme: undefined, approvedPrint: undefined, sourceText: "" } : props.snapshot}
         selection={design}
         optionIndex={optionIndex}
         onSaved={finish}
@@ -233,6 +241,7 @@ export function AdminInvitationEditor(props: {
               type="button"
               className="min-h-12 rounded-xl bg-sky-900 px-4 font-bold text-white"
               onClick={() => {
+                if (searching && fresh) { setFresh(false); setQuery(props.themeText); }
                 setSearching(!searching);
                 setError("");
                 setSaved(false);
@@ -242,13 +251,29 @@ export function AdminInvitationEditor(props: {
             </button>
           )}
         </div>
+        {searching && !design && <>
+          <p className="mt-2 text-sm text-slate-700">
+            {fresh ? "New version starts with a fresh layout and the same party details." : "Choose new artwork for this party. Your wording stays in place."}
+            {" "}The saved invitation changes only when you save.
+          </p>
+        </>}
         {saved && (
           <p role="status" className="my-2 text-sm font-bold text-emerald-800">
             Invitation saved.
           </p>
         )}
         {searching && !design && (
-          <>
+          <div className="artwork-chooser mt-3 grid items-start gap-4 lg:grid-cols-2 lg:gap-7">
+            <aside className="min-w-0 lg:order-last">
+              <ArtworkDrafts onUse={confirmPicture} />
+              <div className="hidden lg:block">
+                <h3 className="mb-3 font-bold">{fresh || needsPicture ? "Party details" : "Current invitation"}</h3>
+                {fresh || needsPicture
+                  ? <p>{[display.childName, display.dateLabel, display.timeLabel].filter(Boolean).join(" · ")}</p>
+                  : <PartyInvitationCard {...display} previewScale />}
+              </div>
+            </aside>
+            <div className="min-w-0">
             <label
               className="mt-3 block text-sm font-bold text-slate-700"
               htmlFor="admin-invitation-theme"
@@ -293,7 +318,8 @@ export function AdminInvitationEditor(props: {
                   : "Use saved picture as inspiration"}
               </button>
             )}
-          </>
+            </div>
+          </div>
         )}
         {(design || (!searching && savedPicture)) && (
           <div className="my-3 flex items-center gap-3 rounded-xl bg-slate-50 p-3">
@@ -325,11 +351,10 @@ export function AdminInvitationEditor(props: {
             </div>
           </div>
         )}
-        {currentArt && <InvitationScenes restored={restored} childAge={display.childAge} bookingId={props.bookingId} source={{path:currentArt,label:reference?.label ?? design?.theme.label ?? props.snapshot.confirmedTheme?.label ?? query,design:design?.theme.imagePath===currentArt?design:undefined}} onUse={confirmPicture}/>}
-        {design && !props.snapshot.studio && (
-          <details className="mt-3">
+        {design && (fresh || !props.snapshot.studio) && (
+          <details className="mt-3" open={keepStandard}>
             <summary className="cursor-pointer py-3 text-sm font-bold text-sky-800">
-              Use a standard layout
+              {keepStandard ? "Preview and save artwork" : "Use a standard layout"}
             </summary>
             <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
               {["Spotlight", "Portrait", "Banner"].map((name, i) => (
@@ -357,10 +382,11 @@ export function AdminInvitationEditor(props: {
               disabled={busy}
               className="mt-4 rounded-xl bg-sky-800 px-5 py-3 font-bold text-white"
             >
-              {busy ? "Saving…" : "Save standard layout"}
+              {busy ? "Saving…" : keepStandard ? "Save artwork" : "Save standard layout"}
             </button>
           </details>
         )}
+        {currentArt && <InvitationScenes restored={restored} childAge={display.childAge} bookingId={props.bookingId} source={{path:currentArt,label:reference?.label ?? design?.theme.label ?? props.snapshot.confirmedTheme?.label ?? query,design:design?.theme.imagePath===currentArt?design:undefined}} onUse={confirmPicture}/>}
         {error && (
           <p role="alert" className="mt-3 font-bold text-red-700">
             {error}

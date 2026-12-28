@@ -218,8 +218,10 @@ export default async function FacilityInvitationsPage({
       <p className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-600"><CalendarDays size={16} aria-hidden/>{[display.dateLabel,display.timeLabel].filter(Boolean).join(" · ")}</p>
     </div>
     {needsNewPicture && <p role="alert" className="mb-4 border-l-2 border-amber-500 pl-3 text-sm text-slate-700">Choose a new picture to match the party theme.</p>}
-    <AdminInvitationEditor backPreview={backPreview} key={JSON.stringify([data.id,resolvedSearch?.theme])} bookingId={data.id} revision={revision}
-      initiallyOpen={resolvedSearch?.edit==="details"} startSearch={Boolean(resolvedSearch?.theme || needsNewPicture)}
+    <AdminInvitationEditor backPreview={backPreview} key={JSON.stringify([data.id,resolvedSearch?.edit,resolvedSearch?.theme])} bookingId={data.id} revision={revision}
+      artworkOnly={resolvedSearch?.edit === "artwork"}
+      newVersion={resolvedSearch?.edit === "new"}
+      initiallyOpen={resolvedSearch?.edit==="details"} startSearch={Boolean(resolvedSearch?.theme || needsNewPicture || resolvedSearch?.edit === "artwork" || resolvedSearch?.edit === "new")}
       initialRequest={correction.success ? correction.data.message : ""} themeText={(typeof resolvedSearch?.theme === "string" && resolvedSearch.theme.trim().slice(0,160)) || clean(data.party_theme)}
       {...original} snapshot={storedSnapshot} waiverUrl={waiverUrl} />
   </div>;

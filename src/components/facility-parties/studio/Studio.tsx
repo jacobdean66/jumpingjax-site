@@ -34,6 +34,7 @@ type Props = PartyInvitationCardProps & {
   revision: string;
   backPreview?: BackPreview;
   selection?: ThemeDesign | null;
+  autoOpen?: boolean;
   optionIndex?: number;
   onRemix?:(item:SavedDesign)=>void;
   onSaved?: () => void;
@@ -300,8 +301,8 @@ export default function Studio(props: Props) {
     }
   }
   useEffect(() => {
-    if (selection && !modal.current?.open) modal.current?.showModal();
-  }, [selection]);
+    if (selection && props.autoOpen !== false && !modal.current?.open) modal.current?.showModal();
+  }, [selection, props.autoOpen]);
 
   const pointers = useRef(new Map<number, Point>());
   const gesture = useRef<{

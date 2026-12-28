@@ -1,3 +1,5 @@
+import { ArtworkLinks } from "@/components/facility-parties/ArtworkLinks";
+import { ArtworkDrafts } from "@/components/facility-parties/ArtworkDrafts";
 import { QuickInvitation } from "./QuickInvitation";
 import Link from "next/link";
 import type { loadPartyTaskBookings } from "@/lib/admin/operations";
@@ -33,6 +35,7 @@ export function InvitationPicker({ bookings, error, q, view, correction, page }:
 
   return <>
     {correction && <p className="mb-3 rounded-xl bg-indigo-50 p-3 text-sm wrap-anywhere"><strong>Invitation Agent correction:</strong> {correction}<br />Choose the party below. Your request will carry over to its invitation.</p>}
+    {!correction && <ArtworkDrafts />}
     <label htmlFor="party-search" className="mb-2 block text-lg font-bold">Find a party</label>
     <form className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_auto_auto]">
       {correction && <input type="hidden" name="correction" value={correction} />}
@@ -52,7 +55,7 @@ export function InvitationPicker({ bookings, error, q, view, correction, page }:
             <span>{start + 1}–{start + visible.length} of {bookings.length}</span>
             <a href={current < pages ? pageHref(current + 1) : undefined} aria-disabled={current === pages} className="inline-flex min-h-11 items-center px-2 text-sky-800 aria-disabled:text-slate-500">Next →</a>
           </nav>}
-          {!correction && <p className="mb-3 text-slate-700">Choose <strong>Edit invitation</strong> to start a new design, change a picture or ask the Invitation Agent for help.</p>}
+          {!correction && <p className="mb-3 text-slate-700">Change artwork to keep the layout, or choose New version for a fresh layout with the same party details.</p>}
           <div className="grid gap-4 md:grid-cols-2">
             {visible.map(booking => {
               const deposit = facilityDepositStatus(booking.paymentEntries, booking.depositPaidOverride);
@@ -74,6 +77,7 @@ export function InvitationPicker({ bookings, error, q, view, correction, page }:
                     className="inline-flex min-h-12 items-center justify-center rounded-xl bg-sky-900 px-4 text-lg text-white hover:bg-sky-950">
                     {correction ? "Correct invitation" : "Edit invitation"}
                   </Link>
+                  {active && !correction && <ArtworkLinks id={booking.id} />}
                   {active && !correction && <Link href={`${invite}?edit=details#invitation-details`} prefetch={false}
                     className="inline-flex min-h-12 items-center justify-center rounded-xl border border-sky-700 bg-white px-2 text-center text-sky-900">
                     Edit name, date or wording

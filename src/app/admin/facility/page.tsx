@@ -1,3 +1,4 @@
+import { ArtworkLinks } from "@/components/facility-parties/ArtworkLinks";
 import { DepositText } from "./DepositText";
 import { DepositEditor } from "./DepositEditor";
 import { GoogleOfferCard } from "@/components/GoogleOfferCard";
@@ -190,6 +191,7 @@ function FacilityCard({ booking }: { booking: AdminFacilityBooking }) {
           {canMutate && (
             <>
               <FacilityEditButton booking={booking} />
+              <ArtworkLinks id={booking.id} />
               <InvitationAgentLink
                 href={`/admin/facility/${encodeURIComponent(booking.id)}/invitations`}
                 invitationAction="open"

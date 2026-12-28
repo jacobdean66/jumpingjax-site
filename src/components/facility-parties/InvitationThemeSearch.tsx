@@ -13,8 +13,8 @@ import { readThemeResponse } from "@/lib/facility-parties/invitations/theme-resp
 const button = "rounded-xl bg-cyan-300 px-4 py-3 text-sm font-black text-slate-950 disabled:cursor-not-allowed disabled:opacity-50";
 
 /** Parent keys this by query, so editing the theme invalidates every in-flight result. */
-export function InvitationThemeSearch({ query, design, onConfirmed, onClear, uploadInput, bookingId, reference, forScene }: {
-  bookingId?: string; reference?: string; forScene?: boolean;
+export function InvitationThemeSearch({ standalone, query, design, onConfirmed, onClear, uploadInput, bookingId, reference, forScene }: {
+  standalone?: boolean; bookingId?: string; reference?: string; forScene?: boolean;
   uploadInput?: ReturnType<typeof useInvitationPicture>;
   query: string;
   design: ThemeDesign | null;
@@ -41,7 +41,7 @@ export function InvitationThemeSearch({ query, design, onConfirmed, onClear, upl
   const picture = uploadInput?.picture;
   const focusSource = selected?.imagePath ?? reference;
   const visual = Boolean(bookingId && focusSource);
-  const creative = Boolean(bookingId && !forScene && !picture && !selected && query.trim());
+  const creative = Boolean((bookingId || standalone) && !forScene && !picture && !selected && query.trim());
   const idea = [...refinements, detail.trim()].filter(Boolean).join(". ") || query.trim();
   const picker = useRef<HTMLInputElement>(null);
 

@@ -1,3 +1,4 @@
+import { ArtworkLinks } from "@/components/facility-parties/ArtworkLinks";
 import { albumPrintSetting } from "@/lib/facility-parties/memories/print-setting";
 import { envelopeParty } from "@/lib/facility-parties/invitations/envelope";
 import {sheetSize} from "@/lib/facility-parties/invitations/print-size";
@@ -44,7 +45,8 @@ export default async function AdminFacilityInvitationPage({
 
   const view = await loadFacilityInvitationView(id);
   if (!view) notFound();
-  const editDetails = (
+  const editDetails = (<>
+    <ArtworkLinks id={view.bookingId} />
     <Link
       href={`/admin/facility/${encodeURIComponent(view.bookingId)}/invitations?edit=details#invitation-details`}
       prefetch={false}
@@ -52,7 +54,7 @@ export default async function AdminFacilityInvitationPage({
     >
       Edit invitation details
     </Link>
-  );
+  </>);
   if (invitationNeedsArtworkConfirmation(view.snapshot)) return (
     <AdminShell>
       <AdminHeader eyebrow="Facility Admin" title="Invitation picture needs confirmation" />
