@@ -1,4 +1,4 @@
-import { castSelection, castNames, selectionDirection, themeCasts, wantsCast } from "./cast";
+import { castSelection, castNames, distinctCharacters, selectionDirection, themeCasts, wantsCast } from "./cast";
 import { createHash } from "node:crypto";
 import {sceneSchema, sceneReference, direction} from "./scene";
 import sharp from "sharp";
@@ -77,8 +77,14 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
     if (result.status !== "succeeded" || !result.generatedImageUrl) {
       return { status: 422, body: { error: "The image service couldn’t make that design. Try a different description or choose your own artwork." } };
     }
-    const host = new URL(result.generatedImageUrl).hostname;
-    if (host !== "replicate.delivery" && !host.endsWith(".replicate.delivery")) throw new Error("invalid_image_host");
+    // Replicate also returns signed URLs on its dedicated R2 bucket. Other tenants are untrusted.
+    const url = new URL(result.generatedImageUrl);
+    const host = url.hostname;
+    const gateway = "ai-gateway-outputs.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com";
+    if (url.protocol !== "https:" || url.port || url.username || url.password ||
+        (host !== gateway && host !== "replicate.delivery" && !host.endsWith(".replicate.delivery"))) {
+      throw new Error("invalid_image_host");
+    }
     const bytes = await download(result.generatedImageUrl);
     // Text-only designs take their accents from the finished illustration.
     return stage(job.theme, job.style ?? await inspirationStyle(bytes, job.theme, ""), bytes);
@@ -112,12 +118,14 @@ export async function inspiredArtwork(input: z.infer<typeof inspirationRequest>,
   if (lock.kind === "replay") return { status: lock.status, body: lock.body };
   if (lock.kind === "in_progress") return { status: 409, body: { error: "That design is already being created." } };
 
+  const subjects = distinctCharacters(castNames(cast));
   // Start exactly once. Polling is signed, staff-specific and cannot submit a second generation.
   const result = await getDefaultImageProvider().startGeneration({
     mode: reference ? "edit" : "generate", aspectRatio: scene?.wideCard?"3:2":"1:1",
     sourceImageUrl: reference ? "data:image/jpeg;base64," + reference.toString("base64") : null,
     prompt: scene ? [direction(scene), selectionDirection(cast), "Art direction: "+input.description].join("\n") : [
-      "Create a new, child-friendly birthday illustration for the following theme.",
+      ...(cast.length ? ["Show exactly " + subjects.length + " characters, each once: " + JSON.stringify(subjects) + ". No other figures."] : []),
+      "Picture only, no words or lettering. Create a playful child-friendly party illustration.",
       "Party theme: " + input.theme,
       selectionDirection(cast),
       "Art direction: " + input.description,

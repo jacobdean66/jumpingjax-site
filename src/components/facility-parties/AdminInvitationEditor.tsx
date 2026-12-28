@@ -253,8 +253,8 @@ export function AdminInvitationEditor(props: {
         </div>
         {searching && !design && <>
           <p className="mt-2 text-sm text-slate-700">
-            {fresh ? "New version starts with a fresh layout and the same party details." : "Choose new artwork for this party. Your wording stays in place."}
-            {" "}The saved invitation changes only when you save.
+            {fresh ? "New version starts with a fresh layout and the same party details." : "Your wording stays in place."}
+            {" "}You can preview the picture before saving.
           </p>
         </>}
         {saved && (
@@ -279,6 +279,7 @@ export function AdminInvitationEditor(props: {
               htmlFor="admin-invitation-theme"
             >
               Party theme
+              <span className="mt-1 block font-normal">For specific characters, include the movie or show title.</span>
             </label>
             <input
               id="admin-invitation-theme"

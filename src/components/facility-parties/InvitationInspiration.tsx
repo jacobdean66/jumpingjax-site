@@ -16,12 +16,19 @@ export async function postArtwork(path: string, body: unknown, signal: AbortSign
   const response = await fetch(path, {
     method: "POST", headers: { "content-type": "application/json" }, signal, body: JSON.stringify(body),
   });
-  return readThemeResponse(response);
+  try {
+    return await readThemeResponse(response);
+  } catch (error) {
+    if (error instanceof Error) Object.assign(error, { status: response.status });
+    throw error;
+  }
 }
 
 /** Remount on a new theme or picture. A late response can never confirm an older design. */
 export type CastHandle = { find: () => Promise<void> };
-export function InvitationInspiration({ input, theme, onConfirmed, prompt, disabled, onBusy, castRef, source, onPreview, castOnly }: {
+export function InvitationInspiration({ guided, onBack, input, theme, onConfirmed, prompt, disabled, onBusy, castRef, source, onPreview, castOnly }: {
+  guided?: "characters" | "describe";
+  onBack?: () => void;
   castRef?: Ref<CastHandle>;
   source?: string;
   castOnly?: boolean;
@@ -33,6 +40,9 @@ export function InvitationInspiration({ input, theme, onConfirmed, prompt, disab
   theme: string;
   onConfirmed?: (design: ThemeDesign) => void;
 }) {
+  const [step, setStep] = useState<"names" | "scene" | "preview">(guided === "characters" ? "names" : "scene");
+  const [sceneText, setSceneText] = useState("");
+  const [ticket, setTicket] = useState("");
   const [missing, setMissing] = useState<string[]>();
   const [cast, setCast] = useState<CastList | null>(null);
   const [others, setOthers] = useState<(CastList & {theme: string})[]>([]);
@@ -55,14 +65,18 @@ export function InvitationInspiration({ input, theme, onConfirmed, prompt, disab
     onBusy(true);
     return () => onBusy(false);
   }, [busy, onBusy]);
-  const description = (input?.description ?? prompt ?? "").trim() || (cast ? "Group portrait for a birthday invitation" : "");
+  const description = guided
+    ? sceneText.trim() || (cast ? "Group portrait for a birthday invitation" : theme.trim())
+    : (input?.description ?? prompt ?? "").trim() || (cast ? "Group portrait for a birthday invitation" : "");
   const [lastDescription, setLastDescription] = useState(description);
   if (description !== lastDescription) {
     setLastDescription(description);
+    setTicket("");
     setCandidate(null);
   }
   function changeCast(next: CastList | null) {
     setCast(next);
+    setTicket("");
     if (!next) {
       setOthers([]);
       setNewTheme("");
@@ -78,7 +92,7 @@ export function InvitationInspiration({ input, theme, onConfirmed, prompt, disab
   const ready = Boolean(theme.trim() && description && description.length <= 800 && (!cast || (multi ? themeCasts.safeParse(selected).success : cast.selected.length)) && !busy && !disabled);
 
   async function run(action: NonNullable<typeof busy>, file?: File, additional = false, selectAll = true) {
-    if (action === "generate" && !cast && wantsCast(description)) action = "cast";
+    if (!guided && action === "generate" && !cast && wantsCast(description)) action = "cast";
     if (pending.current || disabled || !theme.trim() || (action !== "cast" && (!ready || (input && !input.picture)))) return;
     if (file && (file.size > 4 * 1024 * 1024 || !["image/png","image/jpeg","image/webp"].includes(file.type))) {
       setError("Choose a JPG, PNG or WebP up to 4 MB.");
@@ -139,11 +153,15 @@ export function InvitationInspiration({ input, theme, onConfirmed, prompt, disab
       let artwork;
       try { artwork = artworkUrl ? await pictureReference(artworkUrl, 1400) : undefined; }
       finally { if (artworkUrl) URL.revokeObjectURL(artworkUrl); }
-      let result: Preview = await postArtwork(endpoint, {
+      let result: Preview = action === "generate" && ticket
+        ? { ticket }
+        : await postArtwork(endpoint, {
         action, theme: theme.trim(), description, reference,
         ...(action === "generate" ? { requestId: crypto.randomUUID(), cast: selectedNames } : { artwork }),
       }, signal);
       while ("ticket" in result) {
+        signal.throwIfAborted();
+        setTicket(result.ticket);
         await new Promise(resolve => setTimeout(resolve, 2000));
         signal.throwIfAborted();
         result = await postArtwork(endpoint, { action: "status", ticket: result.ticket }, signal);
@@ -151,9 +169,13 @@ export function InvitationInspiration({ input, theme, onConfirmed, prompt, disab
       if (!signal.aborted) {
         setMissing(undefined);
         if (result.candidate.selectionToken !== candidate?.selectionToken) setLoaded(false);
+        setTicket("");
         setCandidate(result.candidate);
+        setStep("preview");
       }
     } catch (cause) {
+      if (pending.current === controller && action === "generate" && cause instanceof Error && "status" in cause &&
+          (cause.status === 400 || cause.status === 422)) setTicket("");
       if (pending.current === controller && !controller.signal.aborted) setError(signal.aborted ? "The preview timed out. Your design instructions are still here." :
         cause instanceof Error ? cause.message : "Couldn’t create a preview. Please try again.");
     } finally {
@@ -163,23 +185,54 @@ export function InvitationInspiration({ input, theme, onConfirmed, prompt, disab
 
   const picker = useRef<HTMLDivElement>(null);
   useImperativeHandle(castRef, () => ({find: async () => {
-    if (!cast) await run("cast");
-    picker.current?.scrollIntoView({block: "nearest"});
+    if (!cast) await run("cast", undefined, false, !guided);
+    if (!guided) picker.current?.scrollIntoView({block: "nearest"});
   }}));
 
-  return <div ref={picker} className="mt-4 border-t border-white/20 pt-4">
-    {!cast && <button className="mb-2 min-h-11 rounded-xl bg-indigo-700 px-3 py-2 font-bold text-white" type="button"
+  const showNames = !guided || step === "names";
+  const showPreview = !guided || step === "preview";
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (guided) heading.current?.focus({ preventScroll: true });
+    if (guided) heading.current?.scrollIntoView({block: "nearest"});
+  }, [guided, step]);
+
+  function back() {
+    setError("");
+    if (step === "preview") setStep("scene");
+    else if (step === "scene" && guided === "characters") setStep("names");
+    else onBack?.();
+  }
+  return <div ref={picker} className={guided ? "rounded-2xl bg-white p-3 text-base text-slate-950" : "mt-4 border-t border-white/20 pt-4"}>
+    {guided && <>
+      <div className="flex items-center justify-between gap-2">
+        <button type="button" className="min-h-12 font-bold text-sky-800" disabled={!!busy} onClick={back}>← Back</button>
+        <span className="font-semibold text-slate-600">Step {step === "names" ? 1 : step === "scene" ? (guided === "characters" ? 2 : 1) : (guided === "characters" ? 3 : 2)} of {guided === "characters" ? 3 : 2}</span>
+      </div>
+      <h3 ref={heading} tabIndex={-1} className="scroll-mt-24 text-xl font-black outline-none">{step === "names" ? "Who should be in the picture?" : step === "scene" ? "What should the picture look like?" : "Do you like this picture?"}</h3>
+      {step === "scene" && <div className="mt-3">
+        <p className="rounded-xl bg-sky-50 p-3 text-sky-950"><strong>{theme}</strong>{cast && <><br/>{castNames(selection ?? []).join(", ")}</>}</p>
+        <label className="mt-4 block font-bold">Describe the scene (optional)
+          <textarea className="mt-2 block w-full rounded-xl border border-slate-300 bg-white p-3 text-base font-normal text-slate-950" rows={3}
+            value={sceneText} maxLength={800} disabled={!!busy} onChange={event => { setSceneText(event.target.value); setError(""); }}
+            placeholder="For example, swimming together near a pink coral castle" />
+        </label>
+        <p className="my-3">You can skip this. Please leave out personal details.</p>
+      </div>}
+    </>}
+    {showNames && <>
+    {!cast && !busy && <button className="mb-2 min-h-11 rounded-xl bg-indigo-700 px-3 py-2 font-bold text-white" type="button"
       disabled={!!busy || disabled || !theme.trim()} onClick={() => void run("cast", undefined, false, wantsCast(description))}>Find characters in {theme}</button>}
-    {!cast && error && theme.trim() && <button type="button" className="block min-h-11 font-bold underline"
+    {!cast && !busy && (error || guided) && theme.trim() && <button type="button" className="block min-h-11 font-bold underline"
       disabled={!!busy || disabled} onClick={() => { setError(""); changeCast({ names: [], sources: [], selected: [] }); }}>
       Enter character names yourself
     </button>}
     {cast && <div>
       <InvitationCast theme={theme} cast={cast} change={changeCast} disabled={!!busy || !!disabled}
-        closeLabel={multi ? "Close all casts" : "Close cast"} />
+        closeLabel={guided ? "" : multi ? "Close all casts" : "Close cast"} />
       {others.map((group, i) => <InvitationCast key={group.theme} theme={group.theme} cast={group}
         change={next => editOther(i, next)} disabled={!!busy || !!disabled} closeLabel="Remove theme" />)}
-      {groups.length < 3 && <fieldset className="mb-3 min-w-0" disabled={!!busy || !!disabled}>
+      {groups.length < 3 && <details><summary className="cursor-pointer py-3 font-bold">Include another theme</summary><fieldset className="mb-3 min-w-0" disabled={!!busy || !!disabled}>
         <label className="block font-bold">Add another theme
           <input value={newTheme} maxLength={160} placeholder="Enter a show, game or movie"
             className="mt-1 block w-full rounded-lg border bg-white p-2 text-base font-normal text-slate-950"
@@ -191,14 +244,25 @@ export function InvitationInspiration({ input, theme, onConfirmed, prompt, disab
           disabled={!newTheme.trim() || duplicate} onClick={() => void run("cast", undefined, true, false)}>
           Add theme and find characters
         </button>
-      </fieldset>}
-      <div className="mb-3 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-950">
+      </fieldset></details>}
+      {(!guided || multi) && <div className="mb-3 rounded-xl bg-indigo-50 p-3 text-sm text-indigo-950">
         <strong>Selected characters · {total}</strong>
         {selected.map(group => <p key={group.theme}><b>{group.theme}</b> · {group.names.join(", ") || "Pick at least one character"}</p>)}
         {total > 150 && <p role="alert">Select up to 150 characters across all themes.</p>}
-      </div>
+      </div>}
     </div>}
-    {input ? <><label className="block text-sm font-bold">Describe your design
+    {guided && cast && <button type="button" className={button + " sticky bottom-2 w-full shadow-md"} disabled={!ready} onClick={() => setStep("scene")}>
+      {total ? "Next · Describe the picture" : "Choose at least one name"}
+    </button>}
+    </>}
+    {guided ? step === "scene" && !busy && <>
+      {candidate && <button type="button" className={button + " mb-3 w-full"} onClick={() => setStep("preview")}>View last picture</button>}
+      <button type="button" className={candidate ? "min-h-12 w-full font-bold text-sky-800" : button + " w-full"} disabled={!ready} onClick={() => void run("generate")}>
+        {ticket ? "Check my preview again" : candidate ? "Make another picture" : "Show me a preview"}
+      </button>
+      {ticket && <button type="button" className="mt-2 min-h-12 font-bold text-sky-800" onClick={() => {setTicket(""); setError("");}}>Start over with the same choices</button>}
+      <p className="mt-2 text-center">Nothing is saved to a party yet.</p>
+    </> : input ? <><label className="block text-sm font-bold">Describe your design
       <textarea className="mt-2 block w-full rounded-xl bg-white p-3 font-normal text-slate-950" rows={3}
         maxLength={800} disabled={!!busy} value={input.description} onPaste={input.paste}
         onChange={event => { input.setDescription(event.target.value); setCandidate(null); setError(""); }}
@@ -220,26 +284,27 @@ export function InvitationInspiration({ input, theme, onConfirmed, prompt, disab
       <p className="mt-2 text-xs">Creates one new preview from “{groups.map(group => group.theme).join(" + ") || theme}” and your description. Leave out personal details.</p>
       {description.length > 800 && <p role="alert">Shorten your combined details to 800 characters or fewer.</p>}
     </>}
-    {busy && <p role="status" className="mt-3 text-sm font-bold">{busy === "checkCast" ? "Checking each character…" : busy === "cast" ? "Looking up characters…" : busy === "generate" ? "Creating your artwork…" : busy === "style" ? "Preparing your colors and artwork…" : "Confirming your artwork…"}
+    {busy && <p role="status" className="mt-3 text-base font-bold">{busy === "checkCast" ? "Checking each character…" : busy === "cast" ? "Looking up characters…" : busy === "generate" ? "Creating your artwork…" : busy === "style" ? "Preparing your colors and artwork…" : "Confirming your artwork…"}
       <button type="button" className="ml-3 underline" onClick={() => { pending.current?.abort(); pending.current = null; setBusy(null); }}>Cancel</button>
     </p>}
-    {error && <p role="alert" className="mt-3 text-rose-200">{error}</p>}
-    {candidate && <div className="mt-4 rounded-xl bg-white p-3 text-slate-950">
-      <p className="font-bold">Artwork preview · {candidate.label}</p>
+    {error && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-rose-900">{ticket && guided && step === "scene" ? "The picture didn’t load. Check the same preview again without creating a new one." : error}</p>}
+    {showPreview && candidate && <div className="mt-4 rounded-xl bg-white p-3 text-slate-950">
+      {!guided && <p className="font-bold">Artwork preview · {candidate.label}</p>}
       <img key={candidate.selectionToken} src={candidate.imagePath} alt="Proposed invitation artwork" className="my-3 max-h-80 w-full object-contain"
         onLoad={() => setLoaded(true)} onError={() => { setLoaded(false); setError("The preview could not load."); }} />
-      {cast && <p className="mb-2">Check the picture for {castNames(selection ?? []).join(", ")} before approving.</p>}
-      {cast && <div className="mb-3">
+      {cast && <p className="mb-2 rounded-xl bg-sky-50 p-3"><strong>You chose {total}</strong> · {castNames(selection ?? []).join(", ")}</p>}
+      {cast && <details className="mb-3"><summary className="cursor-pointer py-3 font-bold text-sky-800">Check for missing characters</summary>
         <button type="button" className="min-h-11 font-bold text-indigo-800" disabled={!ready || !loaded}
           onClick={() => void run("checkCast")}>Check characters with AI</button>
         {missing && <p role="status">{missing.length ? "Couldn’t verify " + missing.join(", ") + ". Generate another version to prioritize these characters." : "AI recognized every selected character. Please double-check before saving."}</p>}
-      </div>}
-      {candidate.inspiration && <p className="mb-3 flex items-center gap-2 text-sm">
+      </details>}
+      {!guided && candidate.inspiration && <p className="mb-3 flex items-center gap-2 text-sm">
         <span className="size-5 rounded-full border" style={{ backgroundColor: candidate.inspiration.primary }} />
         <span className="size-5 rounded-full border" style={{ backgroundColor: candidate.inspiration.secondary }} />
         Invitation accents · {candidate.inspiration.pattern}
       </p>}
-      <button type="button" className={button} disabled={!ready || !loaded} onClick={() => void run("confirm")}>Use this design</button>
+      <button type="button" className={button} disabled={!ready || !loaded} onClick={() => void run("confirm")}>{guided ? "Try this on the invitation" : "Use this design"}</button>
+      {guided && <button type="button" disabled={!!busy} className="mt-2 block min-h-12 font-bold text-sky-800" onClick={back}>Change the picture</button>}
     </div>}
   </div>;
 }
