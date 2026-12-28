@@ -1,3 +1,4 @@
+import PageHistory from "./PageHistory";
 import SocialPostsPageHeader from "@/app/admin/social-posts/SocialPostsPageHeader";
 import { AdminAuthError } from "@/app/admin/auth-gate";
 import { verifyAdminAccess } from "@/lib/admin/session";
@@ -3102,6 +3103,9 @@ export default async function AdminPublicationExecutionPage({
               Use target
             </button>
           </form>
+          {auth.role === "owner" && selectedMetaTarget?.platform === "facebook" && currentMetaSession && !metaSessionUncertain ? (
+            <PageHistory key={metaTargetId + currentMetaSession} target={metaTargetId} name={selectedMetaTarget.displayName} />
+          ) : null}
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <Field
