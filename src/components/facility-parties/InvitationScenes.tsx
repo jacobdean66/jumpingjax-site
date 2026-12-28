@@ -140,7 +140,7 @@ export function InvitationScenes({
     setError("");
     try {
       const result = await postArtwork(endpoint, {action:"cast", theme},
-        AbortSignal.any([ctrl.signal, AbortSignal.timeout(40000)]));
+        AbortSignal.any([ctrl.signal, AbortSignal.timeout(100000)]));
       ctrl.signal.throwIfAborted();
       setCharacters(i, {names: result.names, sources: result.sources, selected: []});
     } catch {

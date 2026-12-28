@@ -1,6 +1,6 @@
 import "server-only";
-import OpenAI from "openai";
-import { resolveOpenAIClientOptions } from "@/lib/security/protected-openai-config";
+import type OpenAI from "openai";
+import { invitationChat } from "./invitation-chat";
 import { correctionPlanSchema, correctionRequestSchema } from "./correction";
 
 import { adviceSchema, type AssistantContext } from "./correction";
@@ -13,16 +13,10 @@ export async function proposeInvitationCorrection(
   image?: string,
 ) {
   correctionRequestSchema.parse({ message, image });
-  const options = resolveOpenAIClientOptions();
-  if (!options)
+  const complete = invitationChat(18000, fetchImpl);
+  if (!complete)
     throw new Error("The Invitation Agent is unavailable. Please try again.");
-  const client = new OpenAI({
-    ...options,
-    timeout: 18000,
-    maxRetries: 0,
-    ...(fetchImpl ? { fetch: fetchImpl } : {}),
-  });
-  const response = await client.chat.completions.create(
+  const response = await complete(
     {
       model: image
         ? invitationVisionModel()
@@ -94,14 +88,8 @@ export async function adviseOnInvitation(
   fetchImpl?: typeof fetch,
 ) {
   correctionRequestSchema.parse({ message, assistant: context, image });
-  const options = resolveOpenAIClientOptions();
-  if (!options) throw new Error("Invitation Agent unavailable");
-  const client = new OpenAI({
-    ...options,
-    timeout: 18000,
-    maxRetries: 0,
-    ...(fetchImpl ? { fetch: fetchImpl } : {}),
-  });
+  const complete = invitationChat(18000, fetchImpl);
+  if (!complete) throw new Error("Invitation Agent unavailable");
   const content: OpenAI.Chat.Completions.ChatCompletionContentPart[] = [
     { type: "text", text: JSON.stringify({ ...context, message }) },
   ];
@@ -110,7 +98,7 @@ export async function adviseOnInvitation(
       type: "image_url",
       image_url: { url: image, detail: "high" },
     });
-  const response = await client.chat.completions.create(
+  const response = await complete(
     {
       model: invitationVisionModel(),
       store: false,

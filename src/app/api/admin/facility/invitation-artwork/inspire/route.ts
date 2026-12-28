@@ -4,7 +4,7 @@ import { paidGenerationProtectionBlock } from "@/lib/social-posts/agents/agent-p
 import { socialPostAdminRateLimitResponse } from "@/lib/social-posts/social-post-admin-rate-limit";
 import { inspirationRequest, inspiredArtwork } from "@/lib/facility-parties/invitations/inspired-artwork";
 
-export const maxDuration = 40;
+export const maxDuration = 100;
 
 export async function POST(request: Request) {
   const auth = await verifyAdminAccess();

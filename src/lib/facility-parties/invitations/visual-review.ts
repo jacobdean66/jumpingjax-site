@@ -1,14 +1,12 @@
 import "server-only";
-import OpenAI from "openai";
-import { resolveOpenAIClientOptions } from "@/lib/security/protected-openai-config";
+import { invitationChat } from "./invitation-chat";
 import { invitationVisionModel } from "./vision-model";
 import { visionSchema } from "./quality";
 
 export async function review(image: Buffer, context: object) {
-  const options = resolveOpenAIClientOptions();
-  if (!options) return;
-  const client = new OpenAI({ ...options, timeout: 28000, maxRetries: 0 });
-  const response = await client.chat.completions.create({
+  const complete = invitationChat(28000);
+  if (!complete) return;
+  const response = await complete({
     model: invitationVisionModel(),
     store: false,
     reasoning_effort: "low",

@@ -12,7 +12,7 @@ import { loadInspectionInput } from "@/lib/facility-parties/invitations/load-inv
 import { invitationRevision } from "@/lib/facility-parties/invitations/admin-save";
 import { invitationThemeSearchLimit } from "@/lib/facility-parties/invitations/theme-search-limit";
 import { review } from "@/lib/facility-parties/invitations/visual-review";
-export const maxDuration = 60;
+export const maxDuration = 100;
 const schema = z.object({
   revision: z.string().length(64),
   o: observations,

@@ -68,7 +68,7 @@ export function InvitationThemeSearch({ standalone, query, design, onConfirmed, 
     setSlow(false);
     const review = setTimeout(() => { if (!controller.signal.aborted) setSlow(true); }, 10000);
     let timedOut = false;
-    const deadline = setTimeout(() => { timedOut = true; controller.abort(); }, 50000);
+    const deadline = setTimeout(() => { timedOut = true; controller.abort(); }, path === "search" ? 100000 : 50000);
     try {
       const response = await fetch(body instanceof FormData ? "/api/admin/facility/invitation-artwork" : `/api/facility/invitations/themes/${path}`, {
         method: "POST", signal: controller.signal,
@@ -152,7 +152,7 @@ export function InvitationThemeSearch({ standalone, query, design, onConfirmed, 
       </div> : null}
       {!picture && (!result || !result.candidates.length) && !selected ? <button type="button" className={`${button} mt-3`} disabled={creating || Boolean(busy) || query.trim().length < 2} onClick={() => void search()}>{result ? "Search again" : "Search theme pictures"}</button> : null}
       <div aria-live="polite">
-        {busy ? <p className="mt-3 text-sm font-bold text-cyan-100">{busy === "search" ? slow ? "This search is taking longer. The supervisor is checking saved artwork; the search will stop if it cannot finish." : "Finding matching themes and pictures…" : "Preparing your picture…"}</p> : null}
+        {busy ? <p className="mt-3 text-sm font-bold text-cyan-100">{busy === "search" ? slow ? "Checking saved artwork and matching pictures. The first search after a break may take a minute or two." : "Finding matching themes and pictures…" : "Preparing your picture…"}</p> : null}
         {busy ? <button type="button" className="mt-2 text-sm font-bold text-cyan-200 underline" onClick={() => { sequence.current += 1; pending.current?.abort(); setBusy(null); setSlow(false); }}>Cancel {busy === "search" ? "search" : "confirmation"}</button> : null}
         {error ? <p role="alert" className="mt-3 text-sm text-rose-200">{error}</p> : null}
         {!picture && result ? <p className="mt-4 font-bold text-white">{selected ? "Is this the right character or theme?" : result.candidates.length ? "Which picture matches the theme you want? Select a picture to check it, or add details below." : creative ? "No matching picture found. Try a different theme, add your own picture above or create one below." : result.question}</p> : null}

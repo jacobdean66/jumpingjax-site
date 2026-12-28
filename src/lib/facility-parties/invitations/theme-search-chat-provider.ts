@@ -1,8 +1,8 @@
 import { invitationVisionModel } from "./vision-model";
-import OpenAI from "openai";
+import type OpenAI from "openai";
 import sharp from "sharp";
 import { withThemeProviderRetry } from "./provider-retry";
-import { resolveProtectedOpenAIConfig } from "@/lib/security/protected-openai-config";
+import { invitationChat, qwenInvitationsEnabled } from "./invitation-chat";
 import { themeSearchRequestSchema, themeCandidateSchema, type ThemeSearchRequest } from "@/lib/facility-parties/invitations/theme-search";
 import { fetchPublicResource } from "./public-resource";
 import { searchThemesWithChat, ThemeChatCapabilityError } from "./theme-search-chat-core";
@@ -14,13 +14,12 @@ const VISION_INSTRUCTIONS = `Inspect the supplied pictures against the customer'
 /** Search and vision use the configured protected provider contract. */
 export async function searchInvitationThemesWithChat(rawInput: ThemeSearchRequest, signal?: AbortSignal) {
   const input = themeSearchRequestSchema.parse(rawInput);
-  const config = resolveProtectedOpenAIConfig();
-  if (!config) throw new ThemeChatCapabilityError("protected_gateway_not_configured");
-  const client = new OpenAI({ ...config, timeout: 30000, maxRetries: 0 });
+  const complete = invitationChat(30000, undefined, true);
+  if (!complete) throw new ThemeChatCapabilityError("protected_gateway_not_configured");
   const result = await searchThemesWithChat(input, {
     search: async (context, signal) => {
       try {
-        return await withThemeProviderRetry(() => client.chat.completions.create({
+        return await withThemeProviderRetry(() => complete({
           model: "gpt-5-search-api", web_search_options: {},
           messages: [{ role: "system", content: `${SEARCH_INSTRUCTIONS}\n${INVITATION_ARTWORK_RULE}` }, { role: "user", content: JSON.stringify(context) }],
           max_completion_tokens: 1600, store: false,
@@ -51,10 +50,11 @@ export async function searchInvitationThemesWithChat(rawInput: ThemeSearchReques
         content.push({ type: "image_url", image_url: { url: image.dataUrl, detail: "low" } });
       }
       try {
-        return await withThemeProviderRetry(() => client.chat.completions.create({
+        return await withThemeProviderRetry(() => complete({
           model: invitationVisionModel(),
           reasoning_effort: "low",
           messages: [{ role: "system", content: `${VISION_INSTRUCTIONS}\n${INVITATION_ARTWORK_RULE}\nJudge the actual image, including non-graphic game character artwork, rather than rejecting a requested game solely because of its franchise rating.` }, { role: "user", content }],
+          ...(qwenInvitationsEnabled() ? {response_format: {type:"json_object" as const}} : {}),
           max_completion_tokens: 4000, store: false,
         }, { signal, timeout: 35000 }), signal, "vision");
       } catch (error) { throw new ThemeChatCapabilityError("protected_vision_rejected", error); }

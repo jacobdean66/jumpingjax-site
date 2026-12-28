@@ -9,6 +9,17 @@ import { InvitationThemeSearch } from "./InvitationThemeSearch";
 import { PartyInvitationCard } from "./PartyInvitationCard";
 import { useInvitationPicture } from "./useInvitationPicture";
 
+// Only warm on entry. Leaving an idle editor open must never keep a GPU running.
+let lastWarm = 0;
+function warmOnEntry() {
+  const now = Date.now();
+  if (now - lastWarm < 60000) return;
+  lastWarm = now;
+  void fetch("/api/admin/facility/invitation-artwork/warm", {
+    method: "POST", headers: { "content-type": "application/json" }, body: "{}",
+  }).catch(() => {});
+}
+
 const key = "jjx.invitation.artwork.v1";
 const draft = z.object({
   theme: confirmedThemeSchema,
@@ -41,6 +52,10 @@ export function ArtworkDrafts({ onUse }: { onUse?: (picture: ThemeDesign) => voi
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const upload = useInvitationPicture();
+  const choosingForParty = Boolean(onUse);
+  useEffect(() => {
+    if (choosingForParty) warmOnEntry();
+  }, [choosingForParty]);
   useEffect(() => {
     function refresh() {
       try { setItems(readDrafts()); }
@@ -80,7 +95,7 @@ export function ArtworkDrafts({ onUse }: { onUse?: (picture: ThemeDesign) => voi
   }
 
   if (onUse && !items.length && !error) return null;
-  return <details className="my-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-slate-950" open={Boolean(onUse)}>
+  return <details className="my-4 rounded-2xl border border-indigo-200 bg-indigo-50 p-4 text-slate-950" open={choosingForParty} onToggle={event => { if (!choosingForParty && event.currentTarget.open) warmOnEntry(); }}>
     <summary className="cursor-pointer py-2 font-bold text-indigo-900">
       {onUse ? "Use saved artwork" : "Start from scratch without a party"}
       {items.length > 0 && ` · ${items.length} saved`}

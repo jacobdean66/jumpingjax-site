@@ -1,3 +1,4 @@
+import { qwenInvitationsEnabled } from "./invitation-chat";
 import { createHash } from "node:crypto";
 import OpenAI from "openai";
 import { z } from "zod";
@@ -63,7 +64,7 @@ export function parseThemeSearchResponse(response: { output: unknown[]; output_t
 export async function searchInvitationThemes(input: ThemeSearchRequest, signal?: AbortSignal) {
   // The hosted Sentinel gateway documents Chat Completions. Choose that
   // protected contract up front instead of retrying unsupported Responses calls.
-  if (resolveProtectedOpenAIConfig()?.route === "sentinel_proxy") {
+  if (qwenInvitationsEnabled() || resolveProtectedOpenAIConfig()?.route === "sentinel_proxy") {
     return searchInvitationThemesWithChat(input, signal);
   }
   const options = resolveOpenAIClientOptions();

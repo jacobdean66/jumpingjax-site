@@ -40,13 +40,13 @@ async function handle(request: Request, params: Promise<{ id: string }>, save: b
       recent.set(id, now);
       const { message, image, assistant } = correctionRequestSchema.parse(parsed.data);
       if (assistant) {
-        const advice = await adviseOnInvitation(message, assistant, image, AbortSignal.any([request.signal, AbortSignal.timeout(20000)])).catch(error=>{
+        const advice = await adviseOnInvitation(message, assistant, image, AbortSignal.any([request.signal, AbortSignal.timeout(process.env.INVITATION_CHAT_PROVIDER === "qwen-modal" ? 90000 : 20000)])).catch(error=>{
           if (!assistant.editCard || !image || !explicitBackdrop(message) || request.signal.aborted) throw error;
           return {reply:"Using your full-card instructions. Visual analysis was unavailable.",suggestions:[],changes:[]};
         });
         return privateJson({ok:true,advice:assistant.editCard?resolveCommand(message,advice):advice});
       }
-      const plan = await proposeInvitationCorrection(message, AbortSignal.any([request.signal, AbortSignal.timeout(20000)]), undefined, image);
+      const plan = await proposeInvitationCorrection(message, AbortSignal.any([request.signal, AbortSignal.timeout(process.env.INVITATION_CHAT_PROVIDER === "qwen-modal" ? 90000 : 20000)]), undefined, image);
       return privateJson({ ok: true, plan, baseRevision: invitationRevision(record.data.invitation) });
     }
     const input = correctionSaveSchema.parse(parsed.data);

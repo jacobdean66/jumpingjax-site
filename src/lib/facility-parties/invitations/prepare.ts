@@ -1,9 +1,8 @@
 import "server-only";
-import OpenAI from "openai";
 import sharp from "sharp";
 import { z } from "zod";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { resolveOpenAIClientOptions } from "@/lib/security/protected-openai-config";
+import { invitationChat } from "./invitation-chat";
 import { invitationVisionModel } from "./vision-model";
 import { inspiredArtwork, inspirationRequest } from "./inspired-artwork";
 import { confirmInvitationWorkflow } from "./workflow";
@@ -13,8 +12,8 @@ import { mayGenerate, quickPalette, usableTheme } from "./quick";
 import { verifyBookedInvitation } from "./booking-evidence";
 
 async function checkScene(theme: string, imagePath: string) {
-  const options = resolveOpenAIClientOptions();
-  if (!options) throw Error("No inspection provider");
+  const complete = invitationChat(28000);
+  if (!complete) throw Error("No inspection provider");
   const { data } = await createServiceRoleClient()
     .storage.from(invitationArtworkBucket())
     .download(imagePath.split("/").pop() + ".png");
@@ -23,8 +22,7 @@ async function checkScene(theme: string, imagePath: string) {
     .resize(920, 920, { fit: "inside" })
     .jpeg()
     .toBuffer();
-  const client = new OpenAI({ ...options, timeout: 28000, maxRetries: 0 });
-  const result = await client.chat.completions.create({
+  const result = await complete({
     model: invitationVisionModel(),
     store: false,
     reasoning_effort: "low",

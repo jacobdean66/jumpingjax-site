@@ -10,7 +10,7 @@ import { invitationThemeSearchLimit } from "@/lib/facility-parties/invitations/t
 import { ThemeChatCapabilityError } from "@/lib/facility-parties/invitations/theme-search-chat-core";
 import { safeProviderFailure } from "@/lib/facility-parties/invitations/provider-failure";
 
-export const maxDuration = 60;
+export const maxDuration = 110;
 export async function POST(request: Request) {
   if (Number(request.headers.get("content-length") || 0) > 16000) return Response.json({ error: "Search is too long." }, { status: 413 });
   const body = themeSearchRequestSchema.safeParse(await request.json().catch(() => null));
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
         await recordInvitationEvent("candidates_found", { operationId, stage: "search", candidateCount: candidates.length, searchPath: library.length ? "library" : "saved_catalog" });
         return performThemeSearch(body.data, { search: async () => ({ question: "The supervisor found saved artwork. Which picture matches your party?", candidates }) });
       },
-      { onReview: () => {
+      { deadlineMs: process.env.INVITATION_CHAT_PROVIDER === "qwen-modal" ? 95000 : undefined, onReview: () => {
         console.info("[invitation-theme-supervisor] recovery_started", { elapsedMs: 10000, additionalAiCalls: 0 });
         void recordInvitationEvent("search_recovery_started", { operationId, stage: "search", elapsedMs: 10000 });
       } },

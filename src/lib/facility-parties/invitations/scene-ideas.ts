@@ -1,6 +1,5 @@
 import "server-only";
-import OpenAI from "openai";
-import { resolveOpenAIClientOptions } from "@/lib/security/protected-openai-config";
+import { invitationChat } from "./invitation-chat";
 import { invitationVisionModel } from "./vision-model";
 import { freshIdeas } from "./scene";
 
@@ -10,10 +9,9 @@ export async function sceneIdeas(
   request: string,
   previous: string[],
 ) {
-  const options = resolveOpenAIClientOptions();
-  if (!options) throw Error("missing provider");
-  const client = new OpenAI({ ...options, timeout: 24000, maxRetries: 0 });
-  const response = await client.chat.completions.create({
+  const complete = invitationChat(24000);
+  if (!complete) throw Error("missing provider");
+  const response = await complete({
     model: invitationVisionModel(),
     store: false,
     reasoning_effort: "low",

@@ -27,7 +27,7 @@ test("correction API checks authentication, origin, party status and agent contr
     "@/lib/facility-parties/invitations/theme-token": { signConfirmedTheme: () => "server-signed-saved-theme" },
   };
   const loadedModule = { exports: {} as Record<string, (request: Request, context: { params: Promise<{ id: string }> }) => Promise<Response>> };
-  runInNewContext(output, { module: loadedModule, exports: loadedModule.exports, require: (name: string) => { if (!(name in imports)) throw new Error(name); return imports[name]; }, AbortSignal, URL, Request, Response });
+  runInNewContext(output, { module: loadedModule, exports: loadedModule.exports, require: (name: string) => { if (!(name in imports)) throw new Error(name); return imports[name]; }, process: { env: { INVITATION_CHAT_PROVIDER: "qwen-modal" } }, AbortSignal, URL, Request, Response });
   const route = loadedModule.exports, context = { params: Promise.resolve({ id }) };
   const request = (body: unknown, origin = "https://jumpingjaxllc.com", method = "POST") => new Request(`https://jumpingjaxllc.com/api/admin/facility/${id}/invitation/correction`, { method, headers: { "Content-Type": "application/json", Origin: origin }, body: JSON.stringify(body) });
   assert.equal((await route.POST(request({ message: "Fix the wording" }), context)).status, 401);

@@ -172,7 +172,7 @@ export function InvitationCommandBar({
         ? await postArtwork(
             "/api/facility/invitations/themes/confirm",
             { selectionToken: draft.candidate.selectionToken, confirmed: true },
-            AbortSignal.timeout(35000),
+            AbortSignal.timeout(100000),
           )
         : selection;
       if (approved && approved.theme.imagePath !== path)
