@@ -48,6 +48,7 @@ import {
 } from "@/lib/social-posts/marketing";
 import { SOCIAL_CAMPAIGNS as campaigns } from "@/lib/social-posts/social-campaigns";
 import Passport from "./Passport";
+import QuoteCheck from "./QuoteCheck";
 import { api, readDesk, saveFile } from "./api";
 import { download } from "../studio/project";
 import "./marketing.css";
@@ -1415,6 +1416,7 @@ export default function Marketing({
           )}
           {tab === "Performance" && (
             <>
+              <QuoteCheck />
               <h2>Creative results</h2>
               <small>
                 Owner-entered totals · {results.length} reviewed assets

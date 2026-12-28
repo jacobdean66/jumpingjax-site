@@ -382,3 +382,12 @@
     & .stamp { color: var(--sp-text-secondary); }
   }
 }
+
+.social-posts-theme .marketing details.passport {
+  display: block;
+  overflow-wrap: anywhere;
+  & summary { cursor: pointer; min-height: 44px; align-content: center; }
+  & fieldset, & label, & select, & input { min-width: 0; max-width: 100%; }
+  & label { grid-template-columns: minmax(0, 1fr); margin-bottom: 12px; }
+  & a[download] { display: block; padding-block: 12px; }
+}
