@@ -47,6 +47,7 @@ test("combine a pasted picture, theme and instructions, then require a signed pr
         if (input.input_image === undefined) {
           assert.match(input.prompt, /Bluey/);
           if (starts === 3) {
+            assert.match(input.prompt, /^Show exactly 4 characters, each once:/);
             assert.match(input.prompt, /"Bluey","Bingo","Bandit","Chilli"/);
             assert.match(input.prompt, /4 distinct characters exactly once/);
           }
@@ -99,7 +100,12 @@ test("combine a pasted picture, theme and instructions, then require a signed pr
   output = "https://example.com/untrusted.jpg";
   await assert.rejects(inspiredArtwork(status, staff), /invalid_image_host/);
   assert.equal(stored, undefined);
-  output = "https://images.replicate.delivery/signed/result.jpg";
+  const gateway = "ai-gateway-outputs.0d37909e38d3e99c29fa2cd343ac421a.r2.cloudflarestorage.com";
+  for (const bad of [gateway + ".example.org", "other.r2.cloudflarestorage.com", "other." + gateway]) {
+    output = "https://" + bad + "/result.jpg";
+    await assert.rejects(inspiredArtwork(status, staff), /invalid_image_host/);
+  }
+  output = "https://" + gateway + "/result.jpg?signature=test";
   const generated = await inspiredArtwork(status, staff, async url => {
     assert.equal(url, output);
     return makeImage("#FF0000");
@@ -137,6 +143,7 @@ test("combine a pasted picture, theme and instructions, then require a signed pr
   assert.equal(started.status, 202);
   assert.deepEqual(await inspiredArtwork(request, staff), started);
   assert.equal(starts, 2);
+  output = "https://images.replicate.delivery/signed/result.jpg";
   const nextTicket = (started.body as {ticket:string}).ticket;
   const preview = await inspiredArtwork({action:"status", ticket:nextTicket}, staff, async () => artwork);
   const choice = readThemeSelection((preview.body as {candidate:{selectionToken:string}}).candidate.selectionToken);
