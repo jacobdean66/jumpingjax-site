@@ -5,7 +5,8 @@ import {
   type SocialOAuthRuntimeConfig,
 } from "./social-oauth-config";
 
-export const SOCIAL_META_OAUTH_GRAPH_VERSION = "v21.0" as const;
+/** v21.0 is removed on 21 January 2027. Keep on the version already proven by the Ads reader. */
+export const SOCIAL_META_OAUTH_GRAPH_VERSION = "v25.0" as const;
 
 export type SocialMetaOAuthTokenResponse = Readonly<{
   access_token: string;

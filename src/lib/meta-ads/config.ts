@@ -1,4 +1,4 @@
-/** Marketing API version for paid-ad reads. Kept separate from OAuth Graph v21.0. */
+/** Marketing API version for paid-ad reads. Set separately from the OAuth Graph version. */
 export const META_MARKETING_API_VERSION = "v25.0" as const;
 
 export const META_ADS_HTTP_TIMEOUT_MS = 25_000;
