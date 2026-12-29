@@ -12,16 +12,16 @@ export default function PageHistory({ target, name }: { target: string; name: st
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
-  const [manual, setManual] = useState("");
+  const [showText, setShowText] = useState(false);
   async function copy() {
     if (!report?.report) return;
     const text = JSON.stringify(report.report);
     try {
       await navigator.clipboard.writeText(text);
-      setManual(""); setCopied("Report copied. Paste it into Command Center.");
+      setCopied("Report copied. Paste it into Command Center.");
     } catch {
       // Phones and embedded browsers can refuse clipboard access. Offer the text to copy by hand.
-      setManual(text); setCopied("Automatic copy is unavailable. Press and hold the text below, choose Select all, then Copy.");
+      setShowText(true); setCopied("Automatic copy is unavailable. Press and hold the text below, choose Select all, then Copy.");
     }
   }
   useEffect(() => () => active.current?.abort(), []);
@@ -29,7 +29,7 @@ export default function PageHistory({ target, name }: { target: string; name: st
     if (active.current) return;
     const request = new AbortController();
     active.current = request;
-    setBusy(true); setError(""); setReport(null); setCopied(""); setManual("");
+    setBusy(true); setError(""); setReport(null); setCopied(""); setShowText(false);
     try {
       let id: string | undefined;
       do {
@@ -59,7 +59,7 @@ export default function PageHistory({ target, name }: { target: string; name: st
     <p>Read available Page posts for tone and recurring subjects. This does not publish or read private messages.</p>
     <label className="mt-3 block font-semibold">Current services, locations and topics you approve
       <textarea className="mt-1 block w-full rounded-lg border p-3 font-normal" rows={3} maxLength={500}
-        disabled={busy} value={facts} onChange={e => { setFacts(e.target.value); setReport(null); setError(""); setCopied(""); setManual(""); }}
+        disabled={busy} value={facts} onChange={e => { setFacts(e.target.value); setReport(null); setError(""); setCopied(""); setShowText(false); }}
         placeholder="Use public facts only. Leave blank for a tone report." />
     </label>
     <button type="button" className="mt-3 min-h-12 rounded-full bg-slate-900 px-5 font-semibold text-white"
@@ -75,13 +75,23 @@ export default function PageHistory({ target, name }: { target: string; name: st
         {review.avoid.length > 0 && <p>Recently covered · {review.avoid.join(", ")}</p>}
         <p>Based on wording and recency. No engagement or sales ranking. Review before drafting.</p></>}
     </div>
-    {report?.report && <div className="mt-3 space-y-2">
+    {!busy && report?.done && report.report && <div className="mt-3 space-y-2">
         <p>Facebook Page number <strong className="break-all">{report.report.page.id}</strong>. Command Center asks you to confirm this number.</p>
         <button type="button" className="min-h-12 rounded-full border border-slate-300 bg-white px-5 font-semibold text-slate-900"
           onClick={() => void copy()}>Copy report for Command Center</button>
         <p role="status">{copied || "Numbers and dates only. No captions, ideas or credentials."}</p>
-        {manual && <label className="block font-semibold">Report text
-          <textarea readOnly rows={6} value={manual} onFocus={e => e.currentTarget.select()}
+        <div className="flex flex-wrap gap-3">
+          <a className="inline-flex min-h-12 items-center underline"
+            download={`page-style-${report.report.page.id}.json`}
+            href={"data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(report.report))}>
+            Download report file
+          </a>
+          <button type="button" className="min-h-12 underline" aria-expanded={showText}
+            onClick={() => setShowText(!showText)}>{showText ? "Hide report text" : "Show report text"}</button>
+        </div>
+        <p>In Command Center, open this business → Business DNA → Add or replace a Page report. Choose the file or paste the report text.</p>
+        {showText && <label className="block font-semibold">Report text
+          <textarea readOnly rows={6} value={JSON.stringify(report.report)} onFocus={e => e.currentTarget.select()}
             className="mt-1 block w-full rounded-lg border p-3 font-mono text-xs font-normal break-all" /></label>}
     </div>}
   </section>;
