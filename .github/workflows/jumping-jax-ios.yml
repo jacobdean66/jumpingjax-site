@@ -1,0 +1,31 @@
+name: Jumping Jax iOS
+on:
+  push:
+    branches: [ios/jumping-jax-operations]
+    paths:
+      - 'ios/Reception/**'
+      - '.github/workflows/jumping-jax-ios.yml'
+permissions:
+  contents: read
+concurrency:
+  group: jumping-jax-ios
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: ios/Reception
+      - name: Build, install and launch on iPhone and iPad simulators
+        run: bash ios/Reception/CheckBuild.command --launch
+      - name: Save signed-out screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jumping-jax-simulator
+          path: ios/Reception/screenshots/*.png
+          retention-days: 3
+          if-no-files-found: ignore

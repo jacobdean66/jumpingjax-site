@@ -1,0 +1,11 @@
+{
+  "name": "Jumping Jax",
+  "origin": "https://jumpingjaxllc.com",
+  "pages": [
+    {"title":"Home","icon":"house.fill","path":"/admin"},
+    {"title":"Reception","icon":"phone.fill","path":"/admin/receptionist"},
+    {"title":"Schedule","icon":"calendar","path":"/admin/schedule"},
+    {"title":"Parties","icon":"party.popper.fill","path":"/admin/facility"},
+    {"title":"Rentals","icon":"truck.box.fill","path":"/admin/rentals"}
+  ]
+}
