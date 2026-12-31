@@ -1,0 +1,17 @@
+name: Initialize Apple environment
+on:
+  push:
+    branches: [ios/jumping-jax-operations]
+    paths: ['.github/workflows/jumping-jax-environment.yml']
+permissions: {}
+jobs:
+  initialize:
+    if: github.repository == 'jacobdean66/jumpingjax-site'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    environment:
+      name: apple-production
+      deployment: false
+    steps:
+      - name: Confirm environment name without requesting any secrets
+        run: echo "Configure the approval and branch protection rules in GitHub Settings before adding credentials."
