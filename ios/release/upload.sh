@@ -24,7 +24,7 @@ if [[ "$invalid" != 0 ]]; then exit 1; fi
 echo 'Apple release identifiers matched. Checking signing file format.'
 temp="$(mktemp -d "$RUNNER_TEMP/apple.XXXXXXXX")"
 key="$temp/AuthKey_${ASC_KEY_ID}.p8"
-trap 'rm -f "$key" "$temp/providers.log" "$temp/export.plist"' EXIT
+trap 'rm -f "$key" "$temp/export.plist"' EXIT
 # Accept the original PEM or the whole file encoded by iOS Shortcuts.
 # Do not echo decoded values: GitHub only masks the stored representation.
 python3 - "$key" <<'PYTHON'
@@ -52,15 +52,11 @@ if ! openssl pkey -in "$key" -noout </dev/null >/dev/null 2>&1; then
   echo 'Check the multiline P8 environment secret. No upload attempted.'
   exit 1
 fi
-# Keep Apple provider information out of public Actions logs.
-if API_PRIVATE_KEYS_DIR="$temp" xcrun altool --list-providers \
-    --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" >"$temp/providers.log" 2>&1; then
-  echo 'Apple provider lookup succeeded. Checking Xcode signing and upload.'
-elif grep -Eiq 'unauthorized|authentication failed|unable to authenticate|auth error|invalid credentials|HTTP[^0-9]*401' "$temp/providers.log"; then
-  echo '::warning::Apple provider lookup returned an authentication error. Checking Xcode independently.'
-else
-  echo '::warning::Apple provider lookup was inconclusive. Continuing with Xcode.'
-fi
+case "${1:-}" in
+  check) node "$(dirname "$0")/check-app.cjs" "$key"; exit 0 ;;
+  export) ;;
+  *) exit 2 ;;
+esac
 opts="$temp/export.plist"
 plutil -create xml1 "$opts"
 plutil -insert method -string app-store-connect "$opts"
