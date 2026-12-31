@@ -24,7 +24,28 @@ if [[ "$invalid" != 0 ]]; then exit 1; fi
 echo 'Apple release identifiers matched. Checking signing file format.'
 temp="$(mktemp -d "$RUNNER_TEMP/apple.XXXXXXXX")"
 trap 'rm -f "$temp/key.p8" "$temp/export.plist"' EXIT
-printf '%s\n' "$ASC_PRIVATE_KEY" | tr -d '\r' > "$temp/key.p8"
+# Accept the original PEM or the whole file encoded by iOS Shortcuts.
+# Do not echo decoded values: GitHub only masks the stored representation.
+python3 - "$temp/key.p8" <<'PYTHON'
+import base64, binascii, os, sys
+data = os.environb[b"ASC_PRIVATE_KEY"].strip()
+header, footer = b"-----BEGIN PRIVATE KEY-----", b"-----END PRIVATE KEY-----"
+error = "Use the whole original .p8 file or its Base64 encoding. No upload attempted."
+if not data.startswith(header):
+    try:
+        data = base64.b64decode(b"".join(data.split()), validate=True).strip()
+    except (ValueError, binascii.Error):
+        sys.exit(error)
+lines = data.splitlines()
+if len(lines) < 3 or lines[0] != header or lines[-1] != footer:
+    sys.exit(error)
+try:
+    base64.b64decode(b"".join(lines[1:-1]), validate=True)
+except (ValueError, binascii.Error):
+    sys.exit(error)
+with open(sys.argv[1], "xb") as target:
+    target.write(b"\n".join(lines) + b"\n")
+PYTHON
 unset ASC_PRIVATE_KEY
 if ! openssl pkey -in "$temp/key.p8" -noout </dev/null >/dev/null 2>&1; then
   echo 'Check the multiline P8 environment secret. No upload attempted.'
