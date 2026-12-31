@@ -38,6 +38,10 @@ jobs:
             ios/Reception
             ios/release
       - run: bash ios/release/archive.sh
+      - name: Require explicit authorization for this environment
+        env:
+          ENABLE_UPLOAD: ${{ vars.ENABLE_APPLE_UPLOAD }}
+        run: test "$ENABLE_UPLOAD" = "yes"
       - name: Export with Apple automatic signing
         env:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}

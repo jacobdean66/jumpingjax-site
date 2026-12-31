@@ -13,7 +13,7 @@ xcodebuild -quiet -project Reception.xcodeproj -scheme Reception -configuration 
 app="$archive/Products/Applications/Reception.app"
 cmp Profiles.json "$app/Profiles.json"
 test -s "$app/Assets.car"
-lipo -verify_arch arm64 "$app/Reception"
+lipo "$app/Reception" -verify_arch arm64
 plutil -lint "$app/Info.plist"
 check() {
   test "$(plutil -extract "$1" raw -o - "$app/Info.plist")" = "$2" || { echo "Unexpected $1"; exit 1; }
