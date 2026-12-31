@@ -1,0 +1,47 @@
+name: Jumping Jax distribution
+on:
+  push:
+    branches: [ios/jumping-jax-operations]
+    paths:
+      - '.github/workflows/jumping-jax-distribution.yml'
+      - 'ios/release/**'
+permissions:
+  contents: read
+concurrency:
+  group: jumping-jax-distribution
+  cancel-in-progress: false
+jobs:
+  archive:
+    name: Verify iOS distribution archive
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ios/Reception
+            ios/release
+      - run: bash ios/release/archive.sh
+  upload:
+    name: Sign and upload to App Store Connect
+    needs: archive
+    if: github.repository == 'jacobdean66/jumpingjax-site' && github.ref == 'refs/heads/ios/jumping-jax-operations' && github.event.head_commit.message == 'Request Jumping Jax upload'
+    runs-on: macos-26
+    timeout-minutes: 25
+    environment: apple-production
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ios/Reception
+            ios/release
+      - run: bash ios/release/archive.sh
+      - name: Export with Apple automatic signing
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash ios/release/upload.sh
