@@ -13,7 +13,7 @@ concurrency:
 jobs:
   archive:
     name: Verify iOS distribution archive
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -27,7 +27,7 @@ jobs:
     name: Sign and upload to App Store Connect
     needs: archive
     if: github.repository == 'jacobdean66/jumpingjax-site' && github.ref == 'refs/heads/ios/jumping-jax-operations' && github.event.head_commit.message == 'Request Jumping Jax upload'
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 25
     environment: apple-production
     steps:
