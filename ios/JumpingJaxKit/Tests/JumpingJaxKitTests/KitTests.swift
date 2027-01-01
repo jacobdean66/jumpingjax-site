@@ -11,10 +11,12 @@ private final class FakeOwner: OwnerCheck, @unchecked Sendable {
 }
 
 private final class FakeServer: Transport, @unchecked Sendable {
-    var requests: [URLRequest] = []
+    private let lock = NSLock()
+    private var received: [URLRequest] = []
+    var requests: [URLRequest] { lock.withLock { received } }
     var cookie = makeCookie("Zoe")
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        requests.append(request)
+        lock.withLock { received.append(request) }
         let headers = request.httpMethod == "POST" ? ["Set-Cookie": "\(StaffCookie.name)=\(cookie); Path=/; HttpOnly"] : [:]
         let body = request.url?.path == "/api/mobile/me" ? #"{"permissions":["view.rentals"]}"# : "{}"
         return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: headers)!)
@@ -144,6 +146,8 @@ final class KitTests: XCTestCase {
             window.makeKeyAndVisible()
             try await Task.sleep(nanoseconds: 500_000_000)
             let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+            window.isHidden = true
+            window.rootViewController = nil
             try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))
         }
     }

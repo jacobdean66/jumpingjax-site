@@ -56,6 +56,11 @@ public final class AppFoundation: ObservableObject {
         if profile.push.enabled, let path = profile.push.registrationPath { registrar = PushRegistrar(path: path) }
     }
 
+    deinit {
+        // WebKit does not keep observers alive, so it must forget this one first.
+        if let watcher { Task { @MainActor [web] in web.httpCookieStore.remove(watcher) } }
+    }
+
     public var identity: StaffIdentity? { session?.identity }
     public var pages: [AppProfile.Page] { profile.visiblePages(for: identity) }
     public func can(_ permission: Permission) -> Bool { profile.access.allows(permission, for: identity) }
