@@ -1,0 +1,17 @@
+{
+  "account": {
+    "issuerSha256": "a8edc047d366474a344c1372244553b3036c92b95381e428a80c4a142fed0b6c",
+    "teamSha256": "6f3fe5534b9a15016742be565fc294a3fe174cce17b54197283a73b333064b6d",
+    "signingKeyId": "HTX7726UQS"
+  },
+  "apps": {
+    "operations": {
+      "folder": "ios/Reception",
+      "target": "Reception",
+      "bundleId": "com.jumpingjaxllc.operations",
+      "version": "1.0",
+      "minimumBuild": "6.1",
+      "internalGroups": []
+    }
+  }
+}

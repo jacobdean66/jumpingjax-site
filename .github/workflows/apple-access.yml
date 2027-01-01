@@ -37,6 +37,7 @@ jobs:
             ios/fastlane
             ios/release
             ios/Reception
+            ios/JumpingJaxKit
       - run: fastlane operations
         working-directory: ios
         env:

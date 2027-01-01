@@ -1,0 +1,44 @@
+name: iOS TestFlight
+# One release workflow for every app in ios/deploy/apps.json. Only a person can
+# start it, and the apple-production environment applies its own rules.
+# GitHub offers the Run button once this file is on the default branch.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: App key from ios/deploy/apps.json
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  # Same group as the 1.0 pipeline, so build numbers cannot collide.
+  group: jumping-jax-distribution
+  cancel-in-progress: false
+jobs:
+  beta:
+    name: Upload ${{ inputs.app }} to TestFlight
+    if: github.repository == 'jacobdean66/jumpingjax-site'
+    runs-on: macos-26-intel
+    environment: apple-production
+    timeout-minutes: 60
+    env:
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_OPT_OUT_USAGE: "1"
+      LC_ALL: en_US.UTF-8
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: ios
+      - run: ruby ios/deploy/test/release_test.rb
+      - name: Archive, sign and upload
+        working-directory: ios/deploy
+        env:
+          APP: ${{ inputs.app }}
+          ENABLE_UPLOAD: ${{ vars.ENABLE_APPLE_UPLOAD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          SIGNING_P8: ${{ secrets.JJX_SIGNING_P8 }}
+        run: fastlane beta "app:$APP"

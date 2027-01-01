@@ -1,0 +1,70 @@
+name: iOS foundation
+# Tests only. No secrets, no signing, no uploads.
+on:
+  push:
+    branches: [ios/shared-foundation]
+    paths: ['ios/**', '.github/workflows/ios-foundation.yml']
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios-foundation.yml']
+permissions:
+  contents: read
+concurrency:
+  group: ios-foundation-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  FASTLANE_SKIP_UPDATE_CHECK: "1"
+  FASTLANE_OPT_OUT_USAGE: "1"
+  LC_ALL: en_US.UTF-8
+  LANG: en_US.UTF-8
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - &checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: ios
+      - name: Release rules
+        run: ruby ios/deploy/test/release_test.rb
+      - name: Foundation tests on an iPhone simulator
+        working-directory: ios/JumpingJaxKit
+        run: |
+          mkdir -p "$RUNNER_TEMP/pictures"
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if ".iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
+          set -o pipefail
+          TEST_RUNNER_PICTURES="$RUNNER_TEMP/pictures" xcodebuild test -scheme JumpingJaxKit-Package -destination "id=$udid" \
+            -derivedDataPath "$RUNNER_TEMP/tests" 2>&1 | grep -E "error:|warning: |Test Case.*(failed|skipped)|Executed|\*\* TEST" | sort -u
+      - name: Operations on iPhone and iPad
+        run: bash ios/Reception/CheckBuild.command --launch
+      - name: Create a second branded app and open it
+        run: |
+          ruby ios/Template/new-app.rb --key sample --target Sample --name "Sample & Co" --bundle com.example.sample \
+            --origin https://example.com --home / --icon ios/Reception/Assets.xcassets/AppIcon.appiconset/JX.png --push /api/push-devices
+          bash ios/deploy/simulator.sh ios/Sample Sample com.example.sample "$RUNNER_TEMP/pictures"
+      - if: always()
+        run: cp ios/Reception/screenshots/*.png "$RUNNER_TEMP/pictures/" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: foundation-pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 7
+  archive:
+    runs-on: macos-26-intel
+    timeout-minutes: 25
+    steps:
+      - *checkout
+      - name: Unsigned Operations archive with the shared pipeline
+        working-directory: ios/deploy
+        run: |
+          fastlane verify
+          fastlane archive app:operations
+      - name: Unsigned Operations archive with the 1.0 pipeline
+        run: bash ios/release/archive.sh
+      - name: Unsigned archive of a generated app with push
+        run: |
+          ruby ios/Template/new-app.rb --key sample --target Sample --name "Sample & Co" --bundle com.example.sample \
+            --origin https://example.com --home / --icon ios/Reception/Assets.xcassets/AppIcon.appiconset/JX.png --push /api/push-devices
+          cd ios/deploy && fastlane archive app:sample

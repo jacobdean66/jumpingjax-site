@@ -4,6 +4,7 @@ on:
     branches: [ios/jumping-jax-operations]
     paths:
       - 'ios/Reception/**'
+      - 'ios/JumpingJaxKit/**'
       - '.github/workflows/jumping-jax-ios.yml'
 permissions:
   contents: read
@@ -18,7 +19,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          sparse-checkout: ios/Reception
+          sparse-checkout: |
+            ios/Reception
+            ios/JumpingJaxKit
       - name: Build, install and launch on iPhone and iPad simulators
         run: bash ios/Reception/CheckBuild.command --launch
       - name: Save signed-out screenshots

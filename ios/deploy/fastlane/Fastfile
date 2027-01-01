@@ -1,0 +1,105 @@
+# One pipeline for every app in ios/deploy/apps.json. Run from ios/deploy:
+#   fastlane verify                    check all registered apps, no Apple calls
+#   fastlane archive app:operations    unsigned archive, no Apple calls
+#   fastlane beta app:operations       sign, upload, share with internal testers
+# The 1.0 pipeline in ios/fastlane is separate and unchanged.
+require "tmpdir"
+require "spaceship"
+require_relative "../lib/release"
+
+REPOSITORY = File.expand_path("../../..", __dir__)
+
+def guarded
+  yield
+rescue Release::Problem => e
+  UI.user_error!(e.message)
+end
+
+def build_archive(app, build, into)
+  path = File.join(into, "#{app.target}.xcarchive")
+  env = { "APP_FOLDER" => app.folder, "APP_TARGET" => app.target, "APP_BUNDLE_ID" => app.bundle_id, "APP_VERSION" => app.version,
+          "APP_BUILD" => build, "APP_ENTITLEMENTS" => app.entitlements.to_s, "ARCHIVE" => path }
+  UI.user_error!("The archive did not pass its checks.") unless system(env, "bash", File.join(REPOSITORY, "ios/deploy/archive.sh"))
+  path
+end
+
+def builds_at_apple(record, version, number = nil)
+  Spaceship::ConnectAPI::Build.all(app_id: record.id, version: version, build_number: number, platform: "IOS")
+end
+
+lane :verify do
+  guarded do
+    Release.config(REPOSITORY)["apps"].each_key do |key|
+      app = Release.app(REPOSITORY, key)
+      Release.check(REPOSITORY, app)
+      UI.success("#{key}: #{app.bundle_id} #{app.version}")
+    end
+  end
+end
+
+lane :archive do |options|
+  guarded do
+    app = Release.app(REPOSITORY, options.fetch(:app).to_s)
+    Release.check(REPOSITORY, app)
+    Dir.mktmpdir { |tmp| build_archive(app, Release.next_build([], app.minimum_build), tmp) }
+  end
+end
+
+lane :beta do |options|
+  guarded do
+    app = Release.app(REPOSITORY, options.fetch(:app).to_s)
+    Release.check(REPOSITORY, app)
+    account = Release.config(REPOSITORY)["account"]
+    UI.user_error!("Uploads are off. Set ENABLE_APPLE_UPLOAD to yes in apple-production.") unless ENV["ENABLE_UPLOAD"] == "yes"
+    team, issuer, key_id = ENV.fetch("TEAM_ID").strip, ENV.fetch("ISSUER").strip, account["signingKeyId"]
+    Release.pinned!("APPLE_TEAM_ID", team, account["teamSha256"])
+    Release.pinned!("ASC_ISSUER_ID", issuer, account["issuerSha256"])
+    pem = Release.private_key(ENV.delete("SIGNING_P8"))
+    sign_in = lambda do
+      Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(key_id: key_id, issuer_id: issuer, key: pem, duration: 600, in_house: false)
+    end
+
+    sign_in.call
+    record = Spaceship::ConnectAPI::App.find(app.bundle_id)
+    UI.user_error!("#{app.bundle_id} is not in App Store Connect. Create the app record first.") unless record&.bundle_id == app.bundle_id
+    groups = app.internal_groups.map do |name|
+      group = record.get_beta_groups.find { |item| item.name == name }
+      UI.user_error!("There is no internal TestFlight group named #{name}.") unless group&.is_internal_group
+      group
+    end
+    build = Release.next_build(builds_at_apple(record, app.version).map(&:version), app.minimum_build)
+    UI.message("Next build: #{app.version} (#{build})")
+
+    Dir.mktmpdir do |tmp|
+      archive = build_archive(app, build, tmp)
+      key_file = File.join(tmp, "AuthKey_#{key_id}.p8")
+      File.open(key_file, "wx", 0o600) { |io| io.write(pem) }
+      plist = File.join(tmp, "ExportOptions.plist")
+      sh("plutil", "-create", "xml1", plist)
+      { "method" => "app-store-connect", "destination" => "upload", "signingStyle" => "automatic", "teamID" => team }.each do |field, value|
+        sh("plutil", "-insert", field, "-string", value, plist, log: false)
+      end
+      sh("plutil", "-insert", "manageAppVersionAndBuildNumber", "-bool", "NO", plist)
+      sh("xcodebuild", "-exportArchive", "-archivePath", archive, "-exportPath", File.join(tmp, "Export"), "-exportOptionsPlist", plist,
+         "-allowProvisioningUpdates", "-authenticationKeyPath", key_file, "-authenticationKeyID", key_id, "-authenticationKeyIssuerID", issuer)
+    end
+    UI.success("Uploaded #{app.version} (#{build}).")
+
+    # Waiting also means the next release sees this build number.
+    uploaded = nil
+    40.times do
+      sign_in.call
+      uploaded = builds_at_apple(record, app.version, build).first
+      break if uploaded && uploaded.processing_state != "PROCESSING"
+      sleep(30)
+    end
+    if uploaded.nil? || uploaded.processing_state == "PROCESSING"
+      UI.important("Apple is still processing the build. Check TestFlight later#{groups.empty? ? "" : " and add it to: #{app.internal_groups.join(", ")}"}.")
+      next
+    end
+    UI.user_error!("Apple could not process the build: #{uploaded.processing_state}") unless uploaded.processing_state == "VALID"
+    # Internal testers only. Never submits for review or invites the public.
+    uploaded.add_beta_groups(beta_groups: groups) unless groups.empty?
+    UI.success("Build #{build} is ready in TestFlight.")
+  end
+end

@@ -22,6 +22,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             ios/Reception
+            ios/JumpingJaxKit
             ios/release
       - run: bash ios/release/archive.sh
   upload:
@@ -36,6 +37,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             ios/Reception
+            ios/JumpingJaxKit
             ios/release
       - name: Require explicit authorization for this environment
         env:
