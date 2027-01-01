@@ -1,6 +1,6 @@
 name: iOS TestFlight
 # One release workflow for every app in ios/deploy/apps.json. Only a person can
-# start it, and the apple-production environment applies its own rules.
+# start it, and the GitHub environment named for the app applies its own rules.
 # GitHub offers the Run button once this file is on the default branch.
 on:
   workflow_dispatch:
@@ -16,11 +16,28 @@ concurrency:
   group: jumping-jax-distribution
   cancel-in-progress: false
 jobs:
-  beta:
-    name: Upload ${{ inputs.app }} to TestFlight
+  plan:
     if: github.repository == 'jacobdean66/jumpingjax-site'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      environment: ${{ steps.read.outputs.environment }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: ios
+      - run: ruby ios/deploy/test/release_test.rb
+      - id: read
+        env:
+          APP: ${{ inputs.app }}
+        run: |
+          ruby -r ./ios/deploy/lib/release -e 'puts "environment=" + Release.app(".", ENV.fetch("APP")).environment' >> "$GITHUB_OUTPUT"
+  beta:
+    needs: plan
+    name: Upload ${{ inputs.app }} to TestFlight
     runs-on: macos-26-intel
-    environment: apple-production
+    environment: ${{ needs.plan.outputs.environment }}
     timeout-minutes: 60
     env:
       FASTLANE_SKIP_UPDATE_CHECK: "1"
@@ -32,7 +49,6 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: ios
-      - run: ruby ios/deploy/test/release_test.rb
       - name: Archive, sign and upload
         working-directory: ios/deploy
         env:

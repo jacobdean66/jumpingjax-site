@@ -9,9 +9,11 @@ public struct StaffIdentity: Codable, Equatable, Sendable {
     public let name: String
     public let role: StaffRole
     public let readOnly: Bool
+    /// The server's own answer, once loaded. Replaces the app's role table.
+    public var permissions: Set<Permission>?
 
-    public init(id: String, name: String, role: StaffRole, readOnly: Bool = false) {
-        self.id = id; self.name = name; self.role = role; self.readOnly = readOnly
+    public init(id: String, name: String, role: StaffRole, readOnly: Bool = false, permissions: Set<Permission>? = nil) {
+        self.id = id; self.name = name; self.role = role; self.readOnly = readOnly; self.permissions = permissions
     }
 
     /// The server signs drivers in as employees with a "driver:" id.
@@ -41,6 +43,11 @@ public struct Permission: RawRepresentable, Hashable, Codable, Sendable, Express
     public var changesData: Bool { !rawValue.hasPrefix("view.") }
 }
 
+/// GET accessPath: what the server allows this person to do.
+public struct ServerAccess: Decodable, Sendable {
+    public let permissions: Set<Permission>
+}
+
 /// Maps roles to permissions. Controls what the app shows; the server decides
 /// what is allowed.
 public struct AccessPolicy: Equatable, Sendable {
@@ -65,7 +72,7 @@ public struct AccessPolicy: Equatable, Sendable {
     ])
 
     public func allows(_ permission: Permission, for identity: StaffIdentity?) -> Bool {
-        guard let identity, let granted = grants[identity.role] else { return false }
+        guard let identity, let granted = identity.permissions ?? grants[identity.role] else { return false }
         if identity.readOnly && permission.changesData { return false }
         return granted.contains(Self.everything) || granted.contains(permission)
     }

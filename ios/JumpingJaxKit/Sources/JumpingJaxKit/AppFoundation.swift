@@ -73,6 +73,7 @@ public final class AppFoundation: ObservableObject {
         self.watcher = watcher
         if profile.signIn == .web { await syncWithWeb() }
         ready = true
+        await loadAccess()
         if profile.push.enabled { await PushController.shared.refresh() }
         await registerPush()
         await sendQueued()
@@ -83,6 +84,7 @@ public final class AppFoundation: ObservableObject {
             let result = try await sessions.signIn(form)
             await WebSession.install(result, in: web.httpCookieStore, origin: profile.origin)
             session = result
+            await loadAccess()
             await registerPush()
             await sendQueued()
         } catch {
@@ -94,14 +96,24 @@ public final class AppFoundation: ObservableObject {
     /// The website can also sign people in and out. Follow what it did.
     func syncWithWeb() async {
         let found = await WebSession.read(from: web.httpCookieStore, origin: profile.origin)
-        guard found != session, !clearing else { return }
+        guard found?.credential != session?.credential, !clearing else { return }
         if profile.signIn == .staff {
             // During native sign-in the cookie lands before the session is set.
             guard session != nil else { return }
             if let found { try? await sessions.adopt(found) } else { await sessions.forget() }
         }
         session = found
+        await loadAccess()
         await registerPush()
+    }
+
+    /// Asks the server what this person may do. If it cannot answer, the app's
+    /// own table decides what to show; the server still refuses what it must.
+    func loadAccess() async {
+        guard let path = profile.accessPath, let asked = session else { return }
+        guard let access = try? await load(APIRequest(.get, path)).decode(ServerAccess.self) else { return }
+        guard session?.credential == asked.credential else { return }
+        session?.identity.permissions = access.permissions
     }
 
     /// Signs out here and removes website data, cached pages and diagnostics.

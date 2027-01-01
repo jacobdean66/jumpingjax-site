@@ -30,6 +30,7 @@ final class ProfileTests: XCTestCase {
         XCTAssertThrowsError(try profile(pages: ""))
         XCTAssertThrowsError(try profile(pages: #"{"title":"A","icon":"a","path":"/a"},{"title":"B","icon":"a","path":"/a"}"#))
         XCTAssertThrowsError(try profile(pages: #"{"title":"A","icon":"a","path":"/a","permission":"view.x"}"#))
+        XCTAssertThrowsError(try profile(#""accessPath":"https://evil.test""#))
         XCTAssertThrowsError(try profile(#""push":{"enabled":true}"#))
         XCTAssertThrowsError(try profile(#""roles":{"manager":[]}"#))
         XCTAssertThrowsError(try profile(##""brand":{"primary":"#FFFFFF"}"##))
@@ -60,6 +61,10 @@ final class ProfileTests: XCTestCase {
         XCTAssertTrue(value.access.allows("view.payments", for: readOnly))
         XCTAssertFalse(value.access.allows("edit.bookings", for: readOnly))
         XCTAssertEqual(StaffIdentity(id: "driver:dan", name: "Dan", serverRole: "employee")?.role, .driver)
+        let limited = StaffIdentity(id: "owner", name: "O", role: .owner, permissions: ["view.rentals"])
+        XCTAssertTrue(value.access.allows("view.rentals", for: limited))
+        XCTAssertFalse(value.access.allows("view.payments", for: limited), "the server's answer replaces the role table")
+        XCTAssertEqual(try JSONDecoder().decode(ServerAccess.self, from: Data(#"{"identity":{},"permissions":["a","b"]}"#.utf8)).permissions, ["a", "b"])
         XCTAssertNil(StaffIdentity(id: "x", name: "X", serverRole: "superuser"))
     }
 

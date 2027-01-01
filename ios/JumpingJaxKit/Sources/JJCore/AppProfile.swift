@@ -65,8 +65,11 @@ public struct AppProfile: Decodable, Sendable {
     public let security: Security
     public let push: Push
     public let access: AccessPolicy
+    /// Server route that returns {"permissions": [...]}, normally
+    /// /api/mobile/me. Without it the app uses its own role table.
+    public let accessPath: String?
 
-    private enum Keys: String, CodingKey { case name, origin, pages, brand, signIn, security, push, roles }
+    private enum Keys: String, CodingKey { case name, origin, pages, brand, signIn, security, push, roles, accessPath }
 
     public init(from decoder: Decoder) throws {
         let box = try decoder.container(keyedBy: Keys.self)
@@ -84,6 +87,7 @@ public struct AppProfile: Decodable, Sendable {
         } else {
             access = .standard
         }
+        accessPath = try box.decodeIfPresent(String.self, forKey: .accessPath)
         try validate()
     }
 
@@ -97,6 +101,7 @@ public struct AppProfile: Decodable, Sendable {
         guard first.permission == nil else {
             throw ProfileError.invalid("the first page is the landing page and cannot require a permission")
         }
+        if let accessPath, !Origin.isSafe(path: accessPath) { throw ProfileError.invalid("accessPath is not allowed") }
         guard security.graceSeconds >= 0 else { throw ProfileError.invalid("graceSeconds cannot be negative") }
         if push.enabled {
             guard let path = push.registrationPath, Origin.isSafe(path: path) else {

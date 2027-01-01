@@ -8,7 +8,7 @@ require "openssl"
 module Release
   class Problem < StandardError; end
 
-  App = Struct.new(:key, :folder, :target, :bundle_id, :version, :minimum_build, :internal_groups, :entitlements, keyword_init: true) do
+  App = Struct.new(:key, :folder, :target, :bundle_id, :version, :minimum_build, :internal_groups, :entitlements, :account, :environment, keyword_init: true) do
     def project(root) = File.join(root, folder, "#{target}.xcodeproj")
   end
 
@@ -20,7 +20,9 @@ module Release
     item = data.fetch("apps")[key] or raise Problem, "Unknown app #{key.inspect}. Known: #{data["apps"].keys.join(", ")}"
     app = App.new(key: key, folder: item.fetch("folder"), target: item.fetch("target"), bundle_id: item.fetch("bundleId"),
                   version: item.fetch("version"), minimum_build: item.fetch("minimumBuild", "0"),
-                  internal_groups: item.fetch("internalGroups", []), entitlements: item["entitlements"])
+                  internal_groups: item.fetch("internalGroups", []), entitlements: item["entitlements"],
+                  account: data.fetch("account", {}).merge(item.fetch("account", {})), environment: item.fetch("environment", "apple-production"))
+    raise Problem, "environment has unexpected characters" unless app.environment.match?(/\A[a-z0-9-]+\z/)
     raise Problem, "folder must stay inside ios/" unless app.folder.match?(%r{\Aios/[A-Za-z0-9_-]+\z})
     raise Problem, "target has unexpected characters" unless app.target.match?(/\A[A-Za-z0-9_-]+\z/)
     raise Problem, "bundleId is not valid" unless app.bundle_id.match?(/\A[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+\z/)

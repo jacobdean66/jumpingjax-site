@@ -16,7 +16,8 @@ private final class FakeServer: Transport, @unchecked Sendable {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         requests.append(request)
         let headers = request.httpMethod == "POST" ? ["Set-Cookie": "\(StaffCookie.name)=\(cookie); Path=/; HttpOnly"] : [:]
-        return (Data("{}".utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: headers)!)
+        let body = request.url?.path == "/api/mobile/me" ? #"{"permissions":["view.rentals"]}"# : "{}"
+        return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: headers)!)
     }
 }
 
@@ -84,6 +85,16 @@ final class KitTests: XCTestCase {
         XCTAssertTrue(cookies.isEmpty)
         XCTAssertNil(try store.read("session"))
         await wait("server sign-out") { server.requests.last?.httpMethod == "DELETE" }
+    }
+
+    func testServerPermissionsReplaceTheRoleTable() async throws {
+        let app = try make(#""signIn":"staff","accessPath":"/api/mobile/me""#)
+        await app.start()
+        try await app.signIn(SignInForm(username: "z", password: "p"))
+        XCTAssertTrue(app.can("view.rentals"))
+        XCTAssertFalse(app.can("edit.bookings"), "an employee has this in the app's table, but the server did not grant it")
+        await app.syncWithWeb()
+        XCTAssertFalse(app.can("edit.bookings"), "kept when the web cookie is read again")
     }
 
     func testLock() async throws {

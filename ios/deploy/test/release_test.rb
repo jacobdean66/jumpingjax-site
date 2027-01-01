@@ -28,6 +28,13 @@ class ReleaseTest < Minitest::Test
     assert_raises(Release::Problem) { Release.app(ROOT, "missing") }
   end
 
+  def test_an_app_can_use_its_own_apple_account
+    app = { "folder" => "ios/A", "target" => "A", "bundleId" => "com.a.b", "version" => "1.0" }
+    data = { "account" => { "signingKeyId" => "SHARED", "teamSha256" => "t" }, "apps" => { "a" => app, "b" => app.merge("account" => { "signingKeyId" => "OWN" }, "environment" => "apple-b") } }
+    assert_equal ["SHARED", "apple-production"], [Release.app(ROOT, "a", data).account["signingKeyId"], Release.app(ROOT, "a", data).environment]
+    assert_equal ["OWN", "t", "apple-b"], [Release.app(ROOT, "b", data).account["signingKeyId"], Release.app(ROOT, "b", data).account["teamSha256"], Release.app(ROOT, "b", data).environment]
+  end
+
   def test_push_settings_must_agree
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p("#{root}/ios/A/A.xcodeproj")

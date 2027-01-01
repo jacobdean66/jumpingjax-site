@@ -9,7 +9,7 @@ public enum Credential: Codable, Equatable, Sendable {
 }
 
 public struct AppSession: Codable, Equatable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
-    public let identity: StaffIdentity
+    public var identity: StaffIdentity
     public let credential: Credential
     public let expiresAt: Date
 

@@ -49,8 +49,8 @@ lane :beta do |options|
   guarded do
     app = Release.app(REPOSITORY, options.fetch(:app).to_s)
     Release.check(REPOSITORY, app)
-    account = Release.config(REPOSITORY)["account"]
-    UI.user_error!("Uploads are off. Set ENABLE_APPLE_UPLOAD to yes in apple-production.") unless ENV["ENABLE_UPLOAD"] == "yes"
+    account = app.account
+    UI.user_error!("Uploads are off. Set ENABLE_APPLE_UPLOAD to yes in the #{app.environment} environment.") unless ENV["ENABLE_UPLOAD"] == "yes"
     team, issuer, key_id = ENV.fetch("TEAM_ID").strip, ENV.fetch("ISSUER").strip, account["signingKeyId"]
     Release.pinned!("APPLE_TEAM_ID", team, account["teamSha256"])
     Release.pinned!("ASC_ISSUER_ID", issuer, account["issuerSha256"])
