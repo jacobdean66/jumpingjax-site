@@ -1,4 +1,4 @@
-import { pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, pbkdf2Sync, randomBytes, timingSafeEqual } from "node:crypto";
 
 export type DriverLoginAccount = {
   username: string;
@@ -26,12 +26,36 @@ function passwordMatches(password: string, account: DriverLoginAccount): boolean
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
+export const DRIVER_SHARED_PASSWORD_MIN_LENGTH = 12;
+
+/**
+ * The shared driver password is off unless DRIVER_SHARED_PASSWORD is set to at
+ * least 12 characters. There is no built-in default; drivers sign in with their
+ * individual account. A shorter value is ignored so a weak shared password can
+ * never be turned on by mistake.
+ */
+export function transitionalSharedDriverPassword(
+  value: string | null | undefined = process.env.DRIVER_SHARED_PASSWORD,
+): string | null {
+  const clean = value?.trim() ?? "";
+  return clean.length >= DRIVER_SHARED_PASSWORD_MIN_LENGTH ? clean : null;
+}
+
+function sharedPasswordMatches(password: string, sharedPassword: string | null | undefined): boolean {
+  if (!sharedPassword || sharedPassword.length < DRIVER_SHARED_PASSWORD_MIN_LENGTH) return false;
+  // Compare fixed-length digests so timing does not reveal the length or a prefix.
+  const actual = createHash("sha256").update(password).digest();
+  const expected = createHash("sha256").update(sharedPassword).digest();
+  return timingSafeEqual(actual, expected);
+}
+
 export async function resolveDriverLoginName(
   input: { username: string | null | undefined; password: string | null | undefined },
   dependencies: {
     findAccount: (username: string) => Promise<DriverLoginAccount | null>;
     findLegacyDriverName: (username: string) => Promise<string | null>;
-    sharedPassword: string;
+    /** Null or omitted keeps the shared password off, which is the default. */
+    sharedPassword?: string | null;
   },
 ): Promise<string | null> {
   const username = normalizeDriverUsername(input.username);
@@ -45,6 +69,6 @@ export async function resolveDriverLoginName(
     return account.is_active && passwordMatches(password, account) ? account.display_name : null;
   }
 
-  if (password !== dependencies.sharedPassword) return null;
+  if (!sharedPasswordMatches(password, dependencies.sharedPassword)) return null;
   return dependencies.findLegacyDriverName(username);
 }

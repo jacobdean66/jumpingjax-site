@@ -24,7 +24,11 @@ export function DriverLoginGate() {
       });
 
       if (!response.ok) {
-        setError("That driver name and password did not work.");
+        setError(
+          response.status === 429
+            ? "Too many tries. Wait a minute, then try again."
+            : "That driver name and password did not work. Each driver has their own password; ask the owner to set or reset yours.",
+        );
         return;
       }
 

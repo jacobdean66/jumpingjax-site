@@ -7,10 +7,13 @@ import {
   verifyAdminSessionValue,
 } from "./delivery-auth";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
-import { resolveDriverLoginName, type DriverLoginAccount } from "./driver-login-policy";
+import {
+  resolveDriverLoginName,
+  transitionalSharedDriverPassword,
+  type DriverLoginAccount,
+} from "./driver-login-policy";
 
 export const DRIVER_SESSION_COOKIE = "jumpingjax-driver-session";
-export const DRIVER_SHARED_PASSWORD = "password";
 
 type DriverNameRow = {
   delivery_driver: string | null;
@@ -61,7 +64,8 @@ export async function verifyDriverLogin(input: {
   password: string | null | undefined;
 }): Promise<AdminDeliveryAuthResult> {
   const driverName = await resolveDriverLoginName(input, {
-    sharedPassword: DRIVER_SHARED_PASSWORD,
+    // Off unless DRIVER_SHARED_PASSWORD is deliberately set (12+ characters).
+    sharedPassword: transitionalSharedDriverPassword(),
     findAccount: async (username) => {
       const { data, error } = await createServiceRoleClient()
         .from("driver_login_accounts")

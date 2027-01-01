@@ -3,7 +3,13 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
-export function DriverPasswordForm({ driverNames }: { driverNames: string[] }) {
+export function DriverPasswordForm({
+  driverNames,
+  driversWithoutLogin = [],
+}: {
+  driverNames: string[];
+  driversWithoutLogin?: string[];
+}) {
   const router = useRouter();
   const [selected, setSelected] = useState(driverNames[0] ?? "");
   const [isWorking, setIsWorking] = useState(false);
@@ -51,8 +57,14 @@ export function DriverPasswordForm({ driverNames }: { driverNames: string[] }) {
     <form onSubmit={submit} className="mt-6 max-w-2xl rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <h2 className="text-2xl font-black">Driver Passwords</h2>
       <p className="mt-2 text-sm font-semibold leading-relaxed text-slate-600">
-        Choose a driver to change their password, or add a driver login. Drivers sign in with their driver name.
+        Choose a driver to change their password, or add a driver login. Each driver signs in with their driver name
+        and their own password. There is no shared driver password.
       </p>
+      {driversWithoutLogin.length > 0 ? (
+        <p role="status" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-bold text-amber-900">
+          No password yet, so they cannot sign in to the driver app: {driversWithoutLogin.join(", ")}.
+        </p>
+      ) : null}
       <fieldset disabled={isWorking} className="mt-5 grid gap-4 disabled:opacity-60">
         <label className="text-sm font-bold text-slate-700">
           Driver

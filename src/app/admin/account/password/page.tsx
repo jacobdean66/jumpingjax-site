@@ -13,6 +13,7 @@ export default async function ChangeOwnerPasswordPage() {
   if (!auth.ok) return <AdminAuthError reason={auth.reason} />;
 
   let driverNames: string[] = [];
+  let driversWithoutLogin: string[] = [];
   let driverError = false;
   try {
     const [accounts, assignedNames] = await Promise.all([loadDriverAccounts(), loadKnownDriverNames()]);
@@ -21,6 +22,9 @@ export default async function ChangeOwnerPasswordPage() {
       if (!names.has(normalizeDriverUsername(name))) names.set(normalizeDriverUsername(name), name);
     }
     driverNames = [...names.values()].sort((a, b) => a.localeCompare(b));
+    // Assigned drivers with no login of their own cannot open the driver app.
+    const withLogin = new Set(accounts.map((account) => normalizeDriverUsername(account.username)));
+    driversWithoutLogin = assignedNames.filter((name) => !withLogin.has(normalizeDriverUsername(name)));
   } catch {
     driverError = true;
   }
@@ -34,7 +38,7 @@ export default async function ChangeOwnerPasswordPage() {
         <p role="alert" className="mt-6 max-w-2xl rounded-xl border border-rose-200 bg-rose-50 p-4 font-bold text-rose-800">
           Driver logins could not be loaded. Refresh this page to try again.
         </p>
-      ) : <DriverPasswordForm driverNames={driverNames} />}
+      ) : <DriverPasswordForm driverNames={driverNames} driversWithoutLogin={driversWithoutLogin} />}
     </AdminShell>
   );
 }

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rateLimit } from "@/lib/rate-limit";
 import {
   createDriverMobileSession,
   endDriverMobileSession,
@@ -15,6 +16,14 @@ function bearerToken(req: Request): string {
 }
 
 export async function POST(req: Request) {
+  // Slow down password guessing: 10 sign-in attempts per minute per address.
+  const limited = rateLimit(req, {
+    scope: "driver-mobile-session-sign-in",
+    limit: 10,
+    windowMs: 60 * 1000,
+  });
+  if (limited) return limited;
+
   let body: {
     username?: unknown;
     password?: unknown;

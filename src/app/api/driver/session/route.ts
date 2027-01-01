@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { rateLimit } from "@/lib/rate-limit";
 import { cookies } from "next/headers";
 import {
   createDriverSessionValue,
@@ -12,6 +13,14 @@ import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { DRIVER_MOBILE_SESSION_COOKIE } from "@/lib/admin/driver-trip-context";
 
 export async function POST(req: Request) {
+  // Slow down password guessing: 10 sign-in attempts per minute per address.
+  const limited = rateLimit(req, {
+    scope: "driver-session-sign-in",
+    limit: 10,
+    windowMs: 60 * 1000,
+  });
+  if (limited) return limited;
+
   let body: { username?: unknown; password?: unknown };
   try {
     body = await req.json();
