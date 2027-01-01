@@ -43,6 +43,8 @@ jobs:
           ruby ios/Template/new-app.rb --key sample --target Sample --name "Sample & Co" --bundle com.example.sample \
             --origin https://example.com --home / --icon ios/Reception/Assets.xcassets/AppIcon.appiconset/JX.png --push /api/push-devices
           bash ios/deploy/simulator.sh ios/Sample Sample com.example.sample "$RUNNER_TEMP/pictures"
+      - name: Keychain and web checks inside an app
+        run: bash ios/deploy/host-checks.sh ios/Sample Sample com.example.sample
       - if: always()
         run: cp ios/Reception/screenshots/*.png "$RUNNER_TEMP/pictures/" || true
       - if: always()

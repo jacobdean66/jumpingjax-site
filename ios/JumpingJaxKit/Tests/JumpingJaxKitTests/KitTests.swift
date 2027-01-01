@@ -114,31 +114,6 @@ final class KitTests: XCTestCase {
         XCTAssertTrue(try make().lock.isLocked, "setting is kept after relaunch")
     }
 
-    func testFailedSectionIsReportedAndCanBeReopened() async throws {
-        let app = try make(#""signIn":"web""#)
-        await app.start()
-        let browser = Browser(app)
-        browser.open("/admin/rentals")
-        XCTAssertEqual(browser.current, "/admin/rentals")
-        await wait("load failure") { browser.error != nil }
-        XCTAssertTrue(browser.failedOpening)
-        XCTAssertEqual(app.log.recent.last?.area, "web")
-        browser.open("/not-a-page")
-        XCTAssertNotNil(browser.error, "unknown addresses are ignored")
-    }
-
-    func testKeychain() throws {
-        let keychain = KeychainStore(service: "test-\(UUID().uuidString)")
-        do { try keychain.write(Data("a".utf8), for: "k") }
-        catch let error as KeychainStore.Failure where error.status == errSecMissingEntitlement {
-            throw XCTSkip("This test runner has no Keychain access")
-        }
-        try keychain.write(Data("b".utf8), for: "k")
-        XCTAssertEqual(try keychain.read("k"), Data("b".utf8))
-        try keychain.delete("k"); try keychain.delete("k")
-        XCTAssertNil(try keychain.read("k"))
-    }
-
     func testPictures() async throws {
         guard let folder = ProcessInfo.processInfo.environment["PICTURES"] else { throw XCTSkip("PICTURES is not set") }
         owner.answer = .unavailable
