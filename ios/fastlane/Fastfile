@@ -5,7 +5,7 @@ require "openssl"
 require "tmpdir"
 
 def read_team_key(raw, issuer, kid)
-  UI.user_error!("Missing JJX_APP_MANAGER_P8 in apple-production") if raw.empty?
+  UI.user_error!("Missing Apple key for this operation in apple-production") if raw.empty?
   begin
     pem = raw.start_with?("-----BEGIN PRIVATE KEY-----") ? raw : Base64.strict_decode64(raw.gsub(/\s/, ""))
     pem = pem.strip.gsub("\r\n", "\n") + "\n"
@@ -15,7 +15,7 @@ def read_team_key(raw, issuer, kid)
       key_id: kid, issuer_id: issuer, key: pem, duration: 120, in_house: false
     )
   rescue StandardError
-    UI.user_error!("Cannot load the App Manager P8. Use the original file or Base64 of the entire file.")
+    UI.user_error!("Cannot load the selected P8. Use the original file or Base64 of the entire file.")
   end
   pem
 end
@@ -34,14 +34,21 @@ lane :operations do
   unless Digest::SHA256.hexdigest(issuer) == "a8edc047d366474a344c1372244553b3036c92b95381e428a80c4a142fed0b6c"
     UI.user_error!("Check ASC_ISSUER_ID in apple-production.")
   end
-  kid = "96276XC7YN"
-  pem = read_team_key(ENV.delete("APP_MANAGER_KEY").to_s.strip, issuer, kid)
+  mode = ENV.fetch("MODE")
+  UI.user_error!("Unexpected mode") unless %w[check testflight].include?(mode)
+  kid = mode == "testflight" ? "HTX7726UQS" : "96276XC7YN"
+  raw = ENV.delete("SELECTED_P8").to_s.strip
+  if raw.empty?
+    name = mode == "testflight" ? "JJX_SIGNING_P8" : "JJX_APP_MANAGER_P8"
+    UI.user_error!("Missing #{name} in apple-production.")
+  end
+  pem = read_team_key(raw, issuer, kid)
   bundle = "com.jumpingjaxllc.operations"
   begin
     app = Spaceship::ConnectAPI::App.find(bundle)
   rescue StandardError => e
     message = case e.message
-              when /401|unauthorized|authentication credentials/i then "Apple rejected authentication. Verify the App Manager file."
+              when /401|unauthorized|authentication credentials/i then "Apple rejected authentication. Verify the selected key file."
               when /403|forbidden/i then "Apple denied access. Check team permissions."
               else "Lookup failed. Check connectivity and Fastlane compatibility."
               end
@@ -49,7 +56,7 @@ lane :operations do
   end
   UI.user_error!("No matching app visible in App Store Connect.") unless app && app.bundle_id == bundle
   UI.success("Apple confirmed Jumping Jax Operations.")
-  if ENV["MODE"] == "testflight"
+  if mode == "testflight"
     team = ENV.fetch("TEAM_ID").strip
     unless ENV["ENABLE_UPLOAD"] == "yes" && Digest::SHA256.hexdigest(team) == "6f3fe5534b9a15016742be565fc294a3fe174cce17b54197283a73b333064b6d"
       UI.user_error!("Check ENABLE_APPLE_UPLOAD and APPLE_TEAM_ID.")
