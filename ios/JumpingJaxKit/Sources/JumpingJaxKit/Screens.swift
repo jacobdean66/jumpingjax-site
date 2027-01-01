@@ -3,12 +3,13 @@ import SwiftUI
 
 /// A whole app from its Profiles.json. Pass `content` to use native screens in
 /// place of the web dashboard; sign-in, lock and branding still apply.
+@MainActor
 public struct FoundationRoot<Content: View>: View {
     private let loaded: Result<AppProfile, Error>
-    private let make: (AppProfile) -> AppFoundation
+    private let make: @MainActor (AppProfile) -> AppFoundation
     private let content: (AppFoundation) -> Content
 
-    public init(make: @escaping (AppProfile) -> AppFoundation = { AppFoundation(profile: $0) },
+    public init(make: @escaping @MainActor (AppProfile) -> AppFoundation = { AppFoundation(profile: $0) },
                 @ViewBuilder content: @escaping (AppFoundation) -> Content) {
         loaded = Result { try AppProfile.load() }
         self.make = make
@@ -23,6 +24,7 @@ public struct FoundationRoot<Content: View>: View {
         }
     }
 
+    @MainActor
     private struct Frame: View {
         @StateObject private var app: AppFoundation
         @Environment(\.scenePhase) private var phase
@@ -60,10 +62,12 @@ public struct FoundationRoot<Content: View>: View {
     }
 }
 
+@MainActor
 public extension FoundationRoot where Content == DashboardScreen {
     init() { self.init(content: { DashboardScreen(app: $0) }) }
 }
 
+@MainActor
 public struct SignInScreen: View {
     private enum Field { case username, password }
     @ObservedObject private var app: AppFoundation
@@ -107,6 +111,7 @@ public struct SignInScreen: View {
     }
 }
 
+@MainActor
 public struct LockScreen: View {
     @ObservedObject private var app: AppFoundation
     @State private var confirmSignOut = false
@@ -127,6 +132,7 @@ public struct LockScreen: View {
 }
 
 /// The web dashboard with shared header, tabs, offline notice and menu.
+@MainActor
 public struct DashboardScreen: View {
     @ObservedObject private var app: AppFoundation
     @ObservedObject private var connection: ConnectionMonitor
@@ -223,6 +229,7 @@ public struct DashboardScreen: View {
 }
 
 /// Shows exactly what would be shared. Nothing leaves the phone otherwise.
+@MainActor
 public struct DiagnosticsScreen: View {
     @Environment(\.dismiss) private var dismiss
     private let report: String
