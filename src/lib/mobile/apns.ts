@@ -21,7 +21,7 @@ export function apnsToken(key: ApnsKey, now = Date.now()): string {
 }
 
 export function apnsPayload(alert: ApnsAlert): string {
-  return JSON.stringify({ aps: { alert: { title: alert.title, body: alert.body }, sound: "default" }, ...(alert.path ? { path: alert.path } : {}) });
+  return JSON.stringify({ aps: { alert: { title: "New update", body: "Open the app to view details." }, sound: "default" }, ...(alert.path ? { path: alert.path } : {}) });
 }
 
 export function apnsOutcome(status: number, reason: string): ApnsResult {

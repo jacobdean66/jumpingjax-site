@@ -21,7 +21,7 @@ export async function POST(request: Request) {
   const input = await read(request);
   if (input.response) return input.response;
   const { error } = await createServiceRoleClient().from("staff_push_devices")
-    .upsert(pushDeviceRow(input.device, input.identity), { onConflict: "token,bundle_id" });
+    .upsert(pushDeviceRow(input.device, input.identity), { onConflict: "token,bundle_id,environment" });
   if (error) {
     console.error("push device registration failed", error.code);
     return reply({ error: "Registration is unavailable" }, 503);
@@ -35,7 +35,7 @@ export async function DELETE(request: Request) {
   // Only the current owner can remove it, so a late sign-out cannot silence
   // the next person using the phone.
   const { error } = await createServiceRoleClient().from("staff_push_devices").delete()
-    .eq("token", input.device.token).eq("bundle_id", input.device.bundleId).eq("owner_id", input.identity.id);
+    .eq("token", input.device.token).eq("bundle_id", input.device.bundleId).eq("environment", input.device.environment).eq("owner_id", input.identity.id);
   if (error) {
     console.error("push device removal failed", error.code);
     return reply({ error: "Removal is unavailable" }, 503);

@@ -4,8 +4,8 @@ import { createServer } from "node:http2";
 import type { AddressInfo } from "node:net";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { authorizeMobile, permissionsFor, type MobileAuthSources } from "./access";
-import { apnsOutcome, apnsToken, sendApns } from "./apns";
+import { authorizeAssignedResource, authorizeMobile, permissionsFor, type MobileAuthSources } from "./access";
+import { apnsPayload, apnsOutcome, apnsToken, sendApns } from "./apns";
 import { parsePushDevice, pushDeviceRow } from "./push-devices";
 
 const request = (token?: string) => new Request("https://x.test", token ? { headers: { authorization: `Bearer ${token}` } } : undefined);
@@ -84,4 +84,26 @@ test("the device table is closed to public keys", () => {
   assert.match(sql, /enable row level security/);
   assert.match(sql, /revoke all on public\.staff_push_devices from anon, authenticated/);
   assert.doesNotMatch(sql, /create policy/);
+});
+
+test("previews exclude private message text", () => {
+  const payload = JSON.parse(apnsPayload({ title: "Customer", body: "Booking details", path: "/admin/rentals" }));
+  assert.deepEqual(payload.aps.alert, { title: "New update", body: "Open the app to view details." });
+  assert.equal(payload.path, "/admin/rentals");
+});
+
+test("explicit but incomplete credentials never select a different account", async () => {
+  const req = new Request("https://x.test", { headers: { authorization: "Bearer" } });
+  assert.deepEqual(await authorizeMobile(req, "edit.staff", sources({ staffCookie: async () => owner })), { ok: false, status: 401 });
+});
+
+test("current assignment, business and permission must all match", async () => {
+  const auth = await authorizeMobile(request(), null, sources({ staffCookie: async () => employee }));
+  const resource = { businessId: "A", assignedUserId: employee.id };
+  assert.equal(authorizeAssignedResource(auth, "edit.bookings", "A", resource).ok, true);
+  assert.equal(authorizeAssignedResource(auth, "edit.payments", "A", resource).ok, false);
+  assert.equal(authorizeAssignedResource(auth, "edit.bookings", "B", resource).ok, false);
+  resource.assignedUserId = "other";
+  assert.equal(authorizeAssignedResource(auth, "edit.bookings", "A", resource).ok, false);
+  assert.equal(authorizeAssignedResource(auth, "edit.bookings", "A", null).ok, false);
 });

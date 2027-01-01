@@ -8,7 +8,7 @@ create table public.staff_push_devices (
   owner_role text not null check (owner_role in ('owner', 'employee', 'driver')),
   app_version text not null check (char_length(app_version) <= 40),
   updated_at timestamptz not null default now(),
-  primary key (token, bundle_id)
+  primary key (token, bundle_id, environment)
 );
 create index staff_push_devices_owner on public.staff_push_devices (owner_id);
 alter table public.staff_push_devices enable row level security;

@@ -45,6 +45,7 @@ export async function authorizeMobile(request: Request, permission: MobilePermis
 
 async function identify(request: Request, sources: MobileAuthSources): Promise<MobileIdentity | null> {
   const token = bearerToken(request);
+  if (request.headers.has("authorization") && !token) return null;
   if (token) {
     const driver = await sources.driverSession(token);
     return driver ? { id: driver.id, name: driver.name, role: "driver", readOnly: false } : null;
@@ -58,4 +59,17 @@ async function identify(request: Request, sources: MobileAuthSources): Promise<M
   if (account && !account.active) return null;
   const demoted = account?.role === "employee";
   return { id: cookie.id, name: cookie.name, role: demoted ? "employee" : cookie.role, readOnly };
+}
+
+/** Only pass current server-loaded assignments. Never trust resource fields from a request. */
+export function authorizeAssignedResource(
+  auth: MobileAuth, permission: MobilePermission, businessId: string,
+  resource: { businessId: string; assignedUserId: string | null } | null,
+): MobileAuth {
+  if (!auth.ok) return auth;
+  if (!businessId || !resource || resource.businessId !== businessId || !resource.assignedUserId
+      || resource.assignedUserId !== auth.identity.id || !permissionsFor(auth.identity).includes(permission)) {
+    return { ok: false, status: 403 };
+  }
+  return auth;
 }
