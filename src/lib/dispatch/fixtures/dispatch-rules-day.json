@@ -1,0 +1,4294 @@
+{
+  "driverView" : {
+    "announcements" : [
+      {
+        "at" : 1800004320000,
+        "body" : "Stake everything twice",
+        "id" : "v67",
+        "title" : "Wind advisory"
+      },
+      {
+        "at" : 1800000000000,
+        "body" : "Every customer, address and order in this app is invented for testing.",
+        "id" : "a1",
+        "title" : "Demo data"
+      }
+    ],
+    "contactLog" : [
+      {
+        "actorName" : "Alex Rivera (demo)",
+        "at" : 1800001140000,
+        "id" : "v19:onTheWay",
+        "jobId" : "T-1004-delivery",
+        "kind" : "onTheWay",
+        "sent" : false
+      },
+      {
+        "actorName" : "Alex Rivera (demo)",
+        "at" : 1800001680000,
+        "id" : "v23:etaUpdate",
+        "jobId" : "T-1004-delivery",
+        "kind" : "etaUpdate",
+        "sent" : false
+      },
+      {
+        "actorName" : "Alex Rivera (demo)",
+        "at" : 1800002880000,
+        "id" : "v43:deliveryConfirmation",
+        "jobId" : "T-1004-delivery",
+        "kind" : "deliveryConfirmation",
+        "sent" : false
+      },
+      {
+        "actorName" : "Alex Rivera (demo)",
+        "at" : 1800002940000,
+        "id" : "v44:pickupReminder",
+        "jobId" : "T-1004-pickup",
+        "kind" : "pickupReminder",
+        "sent" : false
+      },
+      {
+        "actorName" : "Alex Rivera (demo)",
+        "at" : 1800003000000,
+        "id" : "v45:onTheWay",
+        "jobId" : "T-1004-pickup",
+        "kind" : "onTheWay",
+        "sent" : false
+      }
+    ],
+    "courses" : [
+      {
+        "id" : "anchoring",
+        "required" : true,
+        "title" : "Anchoring and wind limits",
+        "validDays" : 365
+      },
+      {
+        "id" : "electrical",
+        "required" : true,
+        "title" : "Blowers, cords and GFCI outlets",
+        "validDays" : 365
+      },
+      {
+        "id" : "towing",
+        "required" : true,
+        "title" : "Trailer hitching and towing"
+      },
+      {
+        "id" : "customer",
+        "required" : false,
+        "title" : "Customer handover and safety briefing"
+      }
+    ],
+    "crews" : [
+      {
+        "id" : "crew-1",
+        "memberIds" : [
+          "driver:alex"
+        ],
+        "name" : "Crew 1",
+        "trailerId" : "trailer-short",
+        "truckId" : "truck-a"
+      }
+    ],
+    "date" : "2027-01-15",
+    "depot" : {
+      "lat" : 34.19,
+      "lon" : -82.16
+    },
+    "employees" : [
+      {
+        "id" : "driver:alex",
+        "name" : "Alex Rivera (demo)",
+        "role" : "driver"
+      }
+    ],
+    "generatedAt" : 1800000000000,
+    "incidents" : [
+      {
+        "at" : 1800002760000,
+        "closedAt" : 1800003660000,
+        "id" : "v41",
+        "jobId" : "T-1004-delivery",
+        "kind" : "propertyDamage",
+        "note" : "Sprinkler head cracked",
+        "photoIds" : [
+          "media-incident-1"
+        ],
+        "reporterId" : "driver:alex",
+        "reporterName" : "Alex Rivera (demo)",
+        "resolution" : "Customer reimbursed",
+        "severity" : "high"
+      },
+      {
+        "at" : 1800003120000,
+        "id" : "v47",
+        "jobId" : "T-1004-pickup",
+        "kind" : "equipmentDamage",
+        "note" : "Popcorn Machine damaged at pickup. ",
+        "photoIds" : [
+          "media-damage-1"
+        ],
+        "reporterId" : "driver:alex",
+        "reporterName" : "Alex Rivera (demo)",
+        "severity" : "medium",
+        "unitId" : "unit-0004"
+      }
+    ],
+    "jobs" : [
+      {
+        "checklist" : [
+          {
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "100 Example Park Rd, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Back yard, gate on the left. Outlet by the patio. Friendly dog.",
+          "location" : {
+            "lat" : 34.2105,
+            "lon" : -82.1402
+          },
+          "name" : "Test Customer Maple"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1001-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0001",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Castle Bounce House",
+            "unitId" : "unit-0001",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0101",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 1",
+            "unitId" : "unit-0101",
+            "verified" : false
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1001",
+        "payment" : {
+          "balanceCents" : 7500,
+          "status" : "partial"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 1,
+        "status" : "assigned",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800009000000,
+          "start" : 1800003600000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "100 Example Park Rd, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Back yard, gate on the left. Outlet by the patio. Friendly dog.",
+          "location" : {
+            "lat" : 34.2105,
+            "lon" : -82.1402
+          },
+          "name" : "Test Customer Maple"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1001-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0001",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Castle Bounce House",
+            "unitId" : "unit-0001",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0101",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 1",
+            "unitId" : "unit-0101",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1001",
+        "payment" : {
+          "balanceCents" : 7500,
+          "status" : "partial"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 3,
+        "status" : "scheduled",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800030600000,
+          "start" : 1800025200000
+        }
+      },
+      {
+        "checklist" : [
+          {
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "22 Sample Church St, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Water hookup at the side of the building.",
+          "location" : {
+            "lat" : 34.1701,
+            "lon" : -82.1955
+          },
+          "name" : "Test Customer Oak"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1002-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0002",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Tropical Water Slide",
+            "unitId" : "unit-0002",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0102",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 2",
+            "unitId" : "unit-0102",
+            "verified" : false
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1002",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 2,
+        "status" : "assigned",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800014400000,
+          "start" : 1800009000000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "22 Sample Church St, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Water hookup at the side of the building.",
+          "location" : {
+            "lat" : 34.1701,
+            "lon" : -82.1955
+          },
+          "name" : "Test Customer Oak"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1002-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0002",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Tropical Water Slide",
+            "unitId" : "unit-0002",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0102",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 2",
+            "unitId" : "unit-0102",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1002",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 4,
+        "status" : "scheduled",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800036000000,
+          "start" : 1800030600000
+        }
+      },
+      {
+        "checklist" : [
+          {
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "7 Placeholder Ln, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.2302,
+            "lon" : -82.111
+          },
+          "name" : "Test Customer Pine"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : true,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1003-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0003",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Obstacle Course",
+            "unitId" : "unit-0003",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0103",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 3",
+            "unitId" : "unit-0103",
+            "verified" : false
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1003",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 7,
+        "status" : "assigned",
+        "timeline" : [
+          {
+            "actorName" : "Dana Lee (demo)",
+            "at" : 1800004380000,
+            "id" : "v68:T-1003-delivery",
+            "title" : "Emergency handover to Crew 1"
+          }
+        ],
+        "window" : {
+          "end" : 1800010800000,
+          "start" : 1800005400000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "7 Placeholder Ln, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.2302,
+            "lon" : -82.111
+          },
+          "name" : "Test Customer Pine"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : true,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1003-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0003",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Obstacle Course",
+            "unitId" : "unit-0003",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0103",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 3",
+            "unitId" : "unit-0103",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1003",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 8,
+        "status" : "scheduled",
+        "timeline" : [
+          {
+            "actorName" : "Dana Lee (demo)",
+            "at" : 1800004380000,
+            "id" : "v68:T-1003-pickup",
+            "title" : "Emergency handover to Crew 1"
+          }
+        ],
+        "window" : {
+          "end" : 1800032400000,
+          "start" : 1800027000000
+        }
+      },
+      {
+        "arrivalDistance" : 35,
+        "checklist" : [
+          {
+            "doneAt" : 1800002100000,
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "doneAt" : 1800002160000,
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "doneAt" : 1800002220000,
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "doneAt" : 1800002280000,
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "doneAt" : 1800002340000,
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "450 Mockingbird Test Ave, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.1503,
+            "lon" : -82.1304
+          },
+          "name" : "Test Customer Birch"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "receiptId" : "R-T-1004",
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+          {
+            "at" : 1800002700000,
+            "id" : "v40",
+            "kind" : "missingEquipment",
+            "note" : "Gate code did not work",
+            "resolved" : false
+          }
+        ],
+        "id" : "T-1004-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0004",
+            "collected" : false,
+            "loaded" : true,
+            "missingAtLoad" : false,
+            "name" : "Popcorn Machine",
+            "unitId" : "unit-0004",
+            "verified" : true
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1004",
+        "payment" : {
+          "balanceCents" : 12000,
+          "linkRequestedAt" : 1800001740000,
+          "status" : "unpaid"
+        },
+        "photos" : [
+          {
+            "at" : 1800002400000,
+            "id" : "media-photo-1",
+            "purpose" : "setup"
+          }
+        ],
+        "sequence" : 5,
+        "signature" : {
+          "at" : 1800002580000,
+          "mediaId" : "media-signature-1",
+          "signerName" : "Test Customer Birch"
+        },
+        "status" : "completed",
+        "timeline" : [
+          {
+            "actorName" : "Dana Lee (demo)",
+            "at" : 1800000180000,
+            "id" : "v3",
+            "title" : "Assigned to Crew 1"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800000780000,
+            "id" : "v13",
+            "title" : "Preparing"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800000900000,
+            "id" : "v15",
+            "title" : "Loaded: Popcorn Machine"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001020000,
+            "id" : "v17",
+            "title" : "Loaded"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001140000,
+            "id" : "v19",
+            "title" : "On the way"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001140000,
+            "id" : "v19:onTheWay",
+            "title" : "On-the-way notice recorded (customer messages are off in testing, nothing sent)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001680000,
+            "id" : "v23:etaUpdate",
+            "title" : "Arrival time update recorded (customer messages are off in testing, nothing sent)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001740000,
+            "id" : "v24",
+            "title" : "Payment link requested (links are off in testing, nothing sent)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001800000,
+            "id" : "v25",
+            "title" : "Arrived"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001920000,
+            "id" : "v27",
+            "title" : "Verified on site: Popcorn Machine"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001980000,
+            "id" : "v28",
+            "title" : "Setup started"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002100000,
+            "id" : "v30",
+            "title" : "Checked: Every anchor point staked or weighted"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002160000,
+            "id" : "v31",
+            "title" : "Checked: Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002220000,
+            "id" : "v32",
+            "title" : "Checked: Fully inflated and checked for leaks"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002280000,
+            "id" : "v33",
+            "title" : "Checked: Area clear of branches, wires and slopes"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002340000,
+            "id" : "v34",
+            "title" : "Checked: Safety rules explained to the customer"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002400000,
+            "id" : "v35",
+            "title" : "Photo added (setup)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002460000,
+            "id" : "v36",
+            "title" : "Setup completed"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002580000,
+            "id" : "v38",
+            "title" : "Signed by Test Customer Birch"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002640000,
+            "id" : "v39",
+            "title" : "Customer accepted"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002700000,
+            "id" : "v40",
+            "title" : "Problem reported: Missing equipment"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002760000,
+            "id" : "v41",
+            "title" : "Incident reported: Customer property damage"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002880000,
+            "id" : "v43",
+            "title" : "Delivery completed"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002880000,
+            "id" : "v43:deliveryConfirmation",
+            "title" : "Delivery confirmation recorded (customer messages are off in testing, nothing sent)"
+          }
+        ],
+        "window" : {
+          "end" : 1800016200000,
+          "start" : 1800010800000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "450 Mockingbird Test Ave, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.1503,
+            "lon" : -82.1304
+          },
+          "name" : "Test Customer Birch"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+          {
+            "at" : 1800003120000,
+            "id" : "v47",
+            "kind" : "damage",
+            "note" : "Popcorn Machine damaged at pickup. ",
+            "resolved" : false
+          }
+        ],
+        "id" : "T-1004-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0004",
+            "collected" : true,
+            "condition" : "damaged",
+            "disposition" : "maintenance",
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Popcorn Machine",
+            "unitId" : "unit-0004",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1004",
+        "payment" : {
+          "balanceCents" : 12000,
+          "status" : "unpaid"
+        },
+        "photos" : [
+          {
+            "at" : 1800003180000,
+            "id" : "media-damage-1",
+            "purpose" : "damage",
+            "unitId" : "unit-0004"
+          }
+        ],
+        "sequence" : 6,
+        "status" : "reconciled",
+        "timeline" : [
+          {
+            "actorName" : "Dana Lee (demo)",
+            "at" : 1800000240000,
+            "id" : "v4",
+            "title" : "Assigned to Crew 1"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002940000,
+            "id" : "v44",
+            "title" : "Customer contacted"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002940000,
+            "id" : "v44:pickupReminder",
+            "title" : "Pickup reminder recorded (customer messages are off in testing, nothing sent)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003000000,
+            "id" : "v45",
+            "title" : "On the way"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003000000,
+            "id" : "v45:onTheWay",
+            "title" : "On-the-way notice recorded (customer messages are off in testing, nothing sent)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003060000,
+            "id" : "v46",
+            "title" : "Arrived"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003120000,
+            "id" : "v47",
+            "title" : "Popcorn Machine: Damaged"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003180000,
+            "id" : "v48",
+            "title" : "Photo added (damage)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003240000,
+            "id" : "v49",
+            "title" : "Equipment inspected"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003300000,
+            "id" : "v50",
+            "title" : "Collected: Popcorn Machine"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003360000,
+            "id" : "v51",
+            "title" : "Equipment collected"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003420000,
+            "id" : "v52",
+            "title" : "Back at warehouse"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003480000,
+            "id" : "v53",
+            "title" : "Popcorn Machine → Needs repair"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003540000,
+            "id" : "v54",
+            "title" : "Inventory reconciled"
+          }
+        ],
+        "window" : {
+          "end" : 1800036000000,
+          "start" : 1800032400000
+        }
+      }
+    ],
+    "settings" : {
+      "communicationsEnabled" : false,
+      "paymentLinksEnabled" : false,
+      "simulated" : true,
+      "trackingEnabled" : true
+    },
+    "shifts" : [
+      {
+        "breaks" : [
+          {
+            "end" : 1800004560000,
+            "start" : 1800004440000
+          }
+        ],
+        "clockIn" : 1800000480000,
+        "employeeId" : "driver:alex",
+        "safetyCheckAt" : 1800000720000,
+        "scheduled" : {
+          "end" : 1800036000000,
+          "start" : 1799996400000
+        },
+        "trackingConsent" : true
+      }
+    ],
+    "tracks" : [
+      {
+        "employeeId" : "driver:alex",
+        "fixCount" : 2,
+        "meters" : 5186.813979987619
+      }
+    ],
+    "trainingRecords" : [
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "anchoring",
+        "employeeId" : "driver:alex",
+        "id" : "seed-driver:alex-anchoring",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "electrical",
+        "employeeId" : "driver:alex",
+        "id" : "seed-driver:alex-electrical",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "towing",
+        "employeeId" : "driver:alex",
+        "id" : "seed-driver:alex-towing",
+        "recordedBy" : "Demo Owner"
+      }
+    ],
+    "trips" : [
+      {
+        "crewId" : "crew-1",
+        "endedAt" : 1800001800000,
+        "id" : "v19",
+        "jobId" : "T-1004-delivery",
+        "label" : "To Test Customer Birch",
+        "meters" : 5186.813979987619,
+        "startedAt" : 1800001140000,
+        "trackerId" : "driver:alex"
+      },
+      {
+        "crewId" : "crew-1",
+        "endedAt" : 1800003060000,
+        "id" : "v45",
+        "jobId" : "T-1004-pickup",
+        "label" : "To Test Customer Birch",
+        "meters" : 0,
+        "startedAt" : 1800003000000
+      },
+      {
+        "crewId" : "crew-1",
+        "endedAt" : 1800003420000,
+        "id" : "v51",
+        "jobId" : "T-1004-pickup",
+        "label" : "Back to the warehouse from Test Customer Birch",
+        "meters" : 0,
+        "startedAt" : 1800003360000
+      }
+    ],
+    "units" : [
+      {
+        "barcode" : "JJX-0001",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0001",
+        "name" : "Castle Bounce House",
+        "orderRef" : "T-1001",
+        "size" : 1,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0101",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0101",
+        "name" : "Blower 1",
+        "orderRef" : "T-1001",
+        "size" : 0,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0002",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0002",
+        "name" : "Tropical Water Slide",
+        "orderRef" : "T-1002",
+        "size" : 1,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0102",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0102",
+        "name" : "Blower 2",
+        "orderRef" : "T-1002",
+        "size" : 0,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0003",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0003",
+        "name" : "Obstacle Course",
+        "orderRef" : "T-1003",
+        "size" : 2,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0103",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0103",
+        "name" : "Blower 3",
+        "orderRef" : "T-1003",
+        "size" : 0,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0004",
+        "category" : "Concession",
+        "history" : [
+          {
+            "at" : 1800000900000,
+            "id" : "v15:unit-0004",
+            "text" : "Loaded onto Short trailer for T-1004"
+          },
+          {
+            "at" : 1800002880000,
+            "id" : "v43:unit-0004",
+            "text" : "Set up at Test Customer Birch (T-1004)"
+          },
+          {
+            "at" : 1800003300000,
+            "id" : "v50:unit-0004",
+            "text" : "Collected from customer"
+          },
+          {
+            "at" : 1800003540000,
+            "id" : "v54:unit-0004",
+            "text" : "Returned to inventory: Needs repair"
+          }
+        ],
+        "id" : "unit-0004",
+        "name" : "Popcorn Machine",
+        "size" : 0,
+        "status" : "maintenance"
+      }
+    ],
+    "vehicles" : [
+      {
+        "id" : "truck-a",
+        "kind" : "truck",
+        "name" : "Truck A"
+      },
+      {
+        "capacity" : 3,
+        "id" : "trailer-short",
+        "kind" : "trailer",
+        "name" : "Short trailer"
+      }
+    ],
+    "viewerId" : "driver:alex"
+  },
+  "end" : {
+    "announcements" : [
+      {
+        "at" : 1800004320000,
+        "body" : "Stake everything twice",
+        "id" : "v67",
+        "title" : "Wind advisory"
+      },
+      {
+        "at" : 1800000000000,
+        "body" : "Every customer, address and order in this app is invented for testing.",
+        "id" : "a1",
+        "title" : "Demo data"
+      }
+    ],
+    "contactLog" : [
+      {
+        "actorName" : "Alex Rivera (demo)",
+        "at" : 1800001140000,
+        "id" : "v19:onTheWay",
+        "jobId" : "T-1004-delivery",
+        "kind" : "onTheWay",
+        "sent" : false
+      },
+      {
+        "actorName" : "Alex Rivera (demo)",
+        "at" : 1800001680000,
+        "id" : "v23:etaUpdate",
+        "jobId" : "T-1004-delivery",
+        "kind" : "etaUpdate",
+        "sent" : false
+      },
+      {
+        "actorName" : "Alex Rivera (demo)",
+        "at" : 1800002880000,
+        "id" : "v43:deliveryConfirmation",
+        "jobId" : "T-1004-delivery",
+        "kind" : "deliveryConfirmation",
+        "sent" : false
+      },
+      {
+        "actorName" : "Alex Rivera (demo)",
+        "at" : 1800002940000,
+        "id" : "v44:pickupReminder",
+        "jobId" : "T-1004-pickup",
+        "kind" : "pickupReminder",
+        "sent" : false
+      },
+      {
+        "actorName" : "Alex Rivera (demo)",
+        "at" : 1800003000000,
+        "id" : "v45:onTheWay",
+        "jobId" : "T-1004-pickup",
+        "kind" : "onTheWay",
+        "sent" : false
+      }
+    ],
+    "courses" : [
+      {
+        "id" : "anchoring",
+        "required" : true,
+        "title" : "Anchoring and wind limits",
+        "validDays" : 365
+      },
+      {
+        "id" : "electrical",
+        "required" : true,
+        "title" : "Blowers, cords and GFCI outlets",
+        "validDays" : 365
+      },
+      {
+        "id" : "towing",
+        "required" : true,
+        "title" : "Trailer hitching and towing"
+      },
+      {
+        "id" : "customer",
+        "required" : false,
+        "title" : "Customer handover and safety briefing"
+      }
+    ],
+    "crews" : [
+      {
+        "id" : "crew-1",
+        "memberIds" : [
+          "driver:alex"
+        ],
+        "name" : "Crew 1",
+        "trailerId" : "trailer-short",
+        "truckId" : "truck-a"
+      },
+      {
+        "id" : "crew-2",
+        "memberIds" : [
+          "driver:sam"
+        ],
+        "name" : "Crew 2",
+        "trailerId" : "trailer-long",
+        "truckId" : "truck-b"
+      },
+      {
+        "id" : "crew-v60",
+        "memberIds" : [
+          "driver:riley"
+        ],
+        "name" : "Crew C"
+      }
+    ],
+    "date" : "2027-01-15",
+    "depot" : {
+      "lat" : 34.19,
+      "lon" : -82.16
+    },
+    "employees" : [
+      {
+        "id" : "driver:alex",
+        "name" : "Alex Rivera (demo)",
+        "role" : "driver"
+      },
+      {
+        "id" : "driver:riley",
+        "name" : "Riley Brooks (demo)",
+        "role" : "driver"
+      },
+      {
+        "id" : "driver:sam",
+        "name" : "Sam Carter (demo)",
+        "role" : "driver"
+      },
+      {
+        "id" : "dispatch:dana",
+        "name" : "Dana Lee (demo)",
+        "role" : "dispatcher"
+      },
+      {
+        "id" : "owner:demo",
+        "name" : "Demo Owner",
+        "role" : "owner"
+      }
+    ],
+    "generatedAt" : 1800000000000,
+    "incidents" : [
+      {
+        "at" : 1800002760000,
+        "closedAt" : 1800003660000,
+        "id" : "v41",
+        "jobId" : "T-1004-delivery",
+        "kind" : "propertyDamage",
+        "note" : "Sprinkler head cracked",
+        "photoIds" : [
+          "media-incident-1"
+        ],
+        "reporterId" : "driver:alex",
+        "reporterName" : "Alex Rivera (demo)",
+        "resolution" : "Customer reimbursed",
+        "severity" : "high"
+      },
+      {
+        "at" : 1800003120000,
+        "id" : "v47",
+        "jobId" : "T-1004-pickup",
+        "kind" : "equipmentDamage",
+        "note" : "Popcorn Machine damaged at pickup. ",
+        "photoIds" : [
+          "media-damage-1"
+        ],
+        "reporterId" : "driver:alex",
+        "reporterName" : "Alex Rivera (demo)",
+        "severity" : "medium",
+        "unitId" : "unit-0004"
+      }
+    ],
+    "jobs" : [
+      {
+        "checklist" : [
+          {
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "100 Example Park Rd, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Back yard, gate on the left. Outlet by the patio. Friendly dog.",
+          "location" : {
+            "lat" : 34.2105,
+            "lon" : -82.1402
+          },
+          "name" : "Test Customer Maple"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1001-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0001",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Castle Bounce House",
+            "unitId" : "unit-0001",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0101",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 1",
+            "unitId" : "unit-0101",
+            "verified" : false
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1001",
+        "payment" : {
+          "balanceCents" : 7500,
+          "status" : "partial"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 1,
+        "status" : "assigned",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800009000000,
+          "start" : 1800003600000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "100 Example Park Rd, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Back yard, gate on the left. Outlet by the patio. Friendly dog.",
+          "location" : {
+            "lat" : 34.2105,
+            "lon" : -82.1402
+          },
+          "name" : "Test Customer Maple"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1001-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0001",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Castle Bounce House",
+            "unitId" : "unit-0001",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0101",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 1",
+            "unitId" : "unit-0101",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1001",
+        "payment" : {
+          "balanceCents" : 7500,
+          "status" : "partial"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 3,
+        "status" : "scheduled",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800030600000,
+          "start" : 1800025200000
+        }
+      },
+      {
+        "checklist" : [
+          {
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "22 Sample Church St, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Water hookup at the side of the building.",
+          "location" : {
+            "lat" : 34.1701,
+            "lon" : -82.1955
+          },
+          "name" : "Test Customer Oak"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1002-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0002",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Tropical Water Slide",
+            "unitId" : "unit-0002",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0102",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 2",
+            "unitId" : "unit-0102",
+            "verified" : false
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1002",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 2,
+        "status" : "assigned",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800014400000,
+          "start" : 1800009000000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "22 Sample Church St, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Water hookup at the side of the building.",
+          "location" : {
+            "lat" : 34.1701,
+            "lon" : -82.1955
+          },
+          "name" : "Test Customer Oak"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1002-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0002",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Tropical Water Slide",
+            "unitId" : "unit-0002",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0102",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 2",
+            "unitId" : "unit-0102",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1002",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 4,
+        "status" : "scheduled",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800036000000,
+          "start" : 1800030600000
+        }
+      },
+      {
+        "checklist" : [
+          {
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "7 Placeholder Ln, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.2302,
+            "lon" : -82.111
+          },
+          "name" : "Test Customer Pine"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : true,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1003-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0003",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Obstacle Course",
+            "unitId" : "unit-0003",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0103",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 3",
+            "unitId" : "unit-0103",
+            "verified" : false
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1003",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 7,
+        "status" : "assigned",
+        "timeline" : [
+          {
+            "actorName" : "Dana Lee (demo)",
+            "at" : 1800004380000,
+            "id" : "v68:T-1003-delivery",
+            "title" : "Emergency handover to Crew 1"
+          }
+        ],
+        "window" : {
+          "end" : 1800010800000,
+          "start" : 1800005400000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "7 Placeholder Ln, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.2302,
+            "lon" : -82.111
+          },
+          "name" : "Test Customer Pine"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : true,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1003-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0003",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Obstacle Course",
+            "unitId" : "unit-0003",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0103",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 3",
+            "unitId" : "unit-0103",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1003",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 8,
+        "status" : "scheduled",
+        "timeline" : [
+          {
+            "actorName" : "Dana Lee (demo)",
+            "at" : 1800004380000,
+            "id" : "v68:T-1003-pickup",
+            "title" : "Emergency handover to Crew 1"
+          }
+        ],
+        "window" : {
+          "end" : 1800032400000,
+          "start" : 1800027000000
+        }
+      },
+      {
+        "arrivalDistance" : 35,
+        "checklist" : [
+          {
+            "doneAt" : 1800002100000,
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "doneAt" : 1800002160000,
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "doneAt" : 1800002220000,
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "doneAt" : 1800002280000,
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "doneAt" : 1800002340000,
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "450 Mockingbird Test Ave, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.1503,
+            "lon" : -82.1304
+          },
+          "name" : "Test Customer Birch"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "receiptId" : "R-T-1004",
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+          {
+            "at" : 1800002700000,
+            "id" : "v40",
+            "kind" : "missingEquipment",
+            "note" : "Gate code did not work",
+            "resolved" : false
+          }
+        ],
+        "id" : "T-1004-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0004",
+            "collected" : false,
+            "loaded" : true,
+            "missingAtLoad" : false,
+            "name" : "Popcorn Machine",
+            "unitId" : "unit-0004",
+            "verified" : true
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1004",
+        "payment" : {
+          "balanceCents" : 12000,
+          "linkRequestedAt" : 1800001740000,
+          "status" : "unpaid"
+        },
+        "photos" : [
+          {
+            "at" : 1800002400000,
+            "id" : "media-photo-1",
+            "purpose" : "setup"
+          }
+        ],
+        "sequence" : 5,
+        "signature" : {
+          "at" : 1800002580000,
+          "mediaId" : "media-signature-1",
+          "signerName" : "Test Customer Birch"
+        },
+        "status" : "completed",
+        "timeline" : [
+          {
+            "actorName" : "Dana Lee (demo)",
+            "at" : 1800000180000,
+            "id" : "v3",
+            "title" : "Assigned to Crew 1"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800000780000,
+            "id" : "v13",
+            "title" : "Preparing"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800000900000,
+            "id" : "v15",
+            "title" : "Loaded: Popcorn Machine"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001020000,
+            "id" : "v17",
+            "title" : "Loaded"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001140000,
+            "id" : "v19",
+            "title" : "On the way"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001140000,
+            "id" : "v19:onTheWay",
+            "title" : "On-the-way notice recorded (customer messages are off in testing, nothing sent)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001680000,
+            "id" : "v23:etaUpdate",
+            "title" : "Arrival time update recorded (customer messages are off in testing, nothing sent)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001740000,
+            "id" : "v24",
+            "title" : "Payment link requested (links are off in testing, nothing sent)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001800000,
+            "id" : "v25",
+            "title" : "Arrived"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001920000,
+            "id" : "v27",
+            "title" : "Verified on site: Popcorn Machine"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800001980000,
+            "id" : "v28",
+            "title" : "Setup started"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002100000,
+            "id" : "v30",
+            "title" : "Checked: Every anchor point staked or weighted"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002160000,
+            "id" : "v31",
+            "title" : "Checked: Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002220000,
+            "id" : "v32",
+            "title" : "Checked: Fully inflated and checked for leaks"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002280000,
+            "id" : "v33",
+            "title" : "Checked: Area clear of branches, wires and slopes"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002340000,
+            "id" : "v34",
+            "title" : "Checked: Safety rules explained to the customer"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002400000,
+            "id" : "v35",
+            "title" : "Photo added (setup)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002460000,
+            "id" : "v36",
+            "title" : "Setup completed"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002580000,
+            "id" : "v38",
+            "title" : "Signed by Test Customer Birch"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002640000,
+            "id" : "v39",
+            "title" : "Customer accepted"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002700000,
+            "id" : "v40",
+            "title" : "Problem reported: Missing equipment"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002760000,
+            "id" : "v41",
+            "title" : "Incident reported: Customer property damage"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002880000,
+            "id" : "v43",
+            "title" : "Delivery completed"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002880000,
+            "id" : "v43:deliveryConfirmation",
+            "title" : "Delivery confirmation recorded (customer messages are off in testing, nothing sent)"
+          }
+        ],
+        "window" : {
+          "end" : 1800016200000,
+          "start" : 1800010800000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "450 Mockingbird Test Ave, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.1503,
+            "lon" : -82.1304
+          },
+          "name" : "Test Customer Birch"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+          {
+            "at" : 1800003120000,
+            "id" : "v47",
+            "kind" : "damage",
+            "note" : "Popcorn Machine damaged at pickup. ",
+            "resolved" : false
+          }
+        ],
+        "id" : "T-1004-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0004",
+            "collected" : true,
+            "condition" : "damaged",
+            "disposition" : "maintenance",
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Popcorn Machine",
+            "unitId" : "unit-0004",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1004",
+        "payment" : {
+          "balanceCents" : 12000,
+          "status" : "unpaid"
+        },
+        "photos" : [
+          {
+            "at" : 1800003180000,
+            "id" : "media-damage-1",
+            "purpose" : "damage",
+            "unitId" : "unit-0004"
+          }
+        ],
+        "sequence" : 6,
+        "status" : "reconciled",
+        "timeline" : [
+          {
+            "actorName" : "Dana Lee (demo)",
+            "at" : 1800000240000,
+            "id" : "v4",
+            "title" : "Assigned to Crew 1"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002940000,
+            "id" : "v44",
+            "title" : "Customer contacted"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800002940000,
+            "id" : "v44:pickupReminder",
+            "title" : "Pickup reminder recorded (customer messages are off in testing, nothing sent)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003000000,
+            "id" : "v45",
+            "title" : "On the way"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003000000,
+            "id" : "v45:onTheWay",
+            "title" : "On-the-way notice recorded (customer messages are off in testing, nothing sent)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003060000,
+            "id" : "v46",
+            "title" : "Arrived"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003120000,
+            "id" : "v47",
+            "title" : "Popcorn Machine: Damaged"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003180000,
+            "id" : "v48",
+            "title" : "Photo added (damage)"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003240000,
+            "id" : "v49",
+            "title" : "Equipment inspected"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003300000,
+            "id" : "v50",
+            "title" : "Collected: Popcorn Machine"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003360000,
+            "id" : "v51",
+            "title" : "Equipment collected"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003420000,
+            "id" : "v52",
+            "title" : "Back at warehouse"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003480000,
+            "id" : "v53",
+            "title" : "Popcorn Machine → Needs repair"
+          },
+          {
+            "actorName" : "Alex Rivera (demo)",
+            "at" : 1800003540000,
+            "id" : "v54",
+            "title" : "Inventory reconciled"
+          }
+        ],
+        "window" : {
+          "end" : 1800036000000,
+          "start" : 1800032400000
+        }
+      }
+    ],
+    "settings" : {
+      "communicationsEnabled" : false,
+      "paymentLinksEnabled" : false,
+      "simulated" : true,
+      "trackingEnabled" : true
+    },
+    "shifts" : [
+      {
+        "breaks" : [
+          {
+            "end" : 1800004560000,
+            "start" : 1800004440000
+          }
+        ],
+        "clockIn" : 1800000480000,
+        "employeeId" : "driver:alex",
+        "safetyCheckAt" : 1800000720000,
+        "scheduled" : {
+          "end" : 1800036000000,
+          "start" : 1799996400000
+        },
+        "trackingConsent" : true
+      },
+      {
+        "breaks" : [
+
+        ],
+        "clockIn" : 1800000600000,
+        "employeeId" : "driver:riley",
+        "scheduled" : {
+          "end" : 1800036000000,
+          "start" : 1799996400000
+        },
+        "trackingConsent" : true
+      },
+      {
+        "breaks" : [
+
+        ],
+        "employeeId" : "driver:sam",
+        "scheduled" : {
+          "end" : 1800028800000,
+          "start" : 1800003600000
+        },
+        "trackingConsent" : false
+      }
+    ],
+    "tracks" : [
+      {
+        "employeeId" : "driver:alex",
+        "fixCount" : 2,
+        "meters" : 5186.813979987619
+      },
+      {
+        "employeeId" : "driver:riley",
+        "fixCount" : 2,
+        "last" : {
+          "accuracy" : 10,
+          "at" : 1800001590000,
+          "point" : {
+            "lat" : 34.1503,
+            "lon" : -82.1304
+          }
+        },
+        "meters" : 5186.813979987619
+      }
+    ],
+    "trainingRecords" : [
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "anchoring",
+        "employeeId" : "driver:alex",
+        "id" : "seed-driver:alex-anchoring",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "electrical",
+        "employeeId" : "driver:alex",
+        "id" : "seed-driver:alex-electrical",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "towing",
+        "employeeId" : "driver:alex",
+        "id" : "seed-driver:alex-towing",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "anchoring",
+        "employeeId" : "driver:riley",
+        "id" : "seed-driver:riley-anchoring",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "electrical",
+        "employeeId" : "driver:riley",
+        "id" : "seed-driver:riley-electrical",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "anchoring",
+        "employeeId" : "driver:sam",
+        "id" : "seed-driver:sam-anchoring",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "electrical",
+        "employeeId" : "driver:sam",
+        "id" : "seed-driver:sam-electrical",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "towing",
+        "employeeId" : "driver:sam",
+        "id" : "seed-driver:sam-towing",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1800003720000,
+        "courseId" : "towing",
+        "employeeId" : "driver:riley",
+        "id" : "v57",
+        "recordedBy" : "Riley Brooks (demo)"
+      },
+      {
+        "completedAt" : 1800003840000,
+        "courseId" : "customer",
+        "employeeId" : "driver:sam",
+        "id" : "v59",
+        "recordedBy" : "Dana Lee (demo)"
+      }
+    ],
+    "trips" : [
+      {
+        "crewId" : "crew-1",
+        "endedAt" : 1800001800000,
+        "id" : "v19",
+        "jobId" : "T-1004-delivery",
+        "label" : "To Test Customer Birch",
+        "meters" : 5186.813979987619,
+        "startedAt" : 1800001140000,
+        "trackerId" : "driver:alex"
+      },
+      {
+        "crewId" : "crew-1",
+        "endedAt" : 1800003060000,
+        "id" : "v45",
+        "jobId" : "T-1004-pickup",
+        "label" : "To Test Customer Birch",
+        "meters" : 0,
+        "startedAt" : 1800003000000
+      },
+      {
+        "crewId" : "crew-1",
+        "endedAt" : 1800003420000,
+        "id" : "v51",
+        "jobId" : "T-1004-pickup",
+        "label" : "Back to the warehouse from Test Customer Birch",
+        "meters" : 0,
+        "startedAt" : 1800003360000
+      }
+    ],
+    "units" : [
+      {
+        "barcode" : "JJX-0001",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0001",
+        "name" : "Castle Bounce House",
+        "orderRef" : "T-1001",
+        "size" : 1,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0101",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0101",
+        "name" : "Blower 1",
+        "orderRef" : "T-1001",
+        "size" : 0,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0002",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0002",
+        "name" : "Tropical Water Slide",
+        "orderRef" : "T-1002",
+        "size" : 1,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0102",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0102",
+        "name" : "Blower 2",
+        "orderRef" : "T-1002",
+        "size" : 0,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0003",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0003",
+        "name" : "Obstacle Course",
+        "orderRef" : "T-1003",
+        "size" : 2,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0103",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0103",
+        "name" : "Blower 3",
+        "orderRef" : "T-1003",
+        "size" : 0,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0004",
+        "category" : "Concession",
+        "history" : [
+          {
+            "at" : 1800000900000,
+            "id" : "v15:unit-0004",
+            "text" : "Loaded onto Short trailer for T-1004"
+          },
+          {
+            "at" : 1800002880000,
+            "id" : "v43:unit-0004",
+            "text" : "Set up at Test Customer Birch (T-1004)"
+          },
+          {
+            "at" : 1800003300000,
+            "id" : "v50:unit-0004",
+            "text" : "Collected from customer"
+          },
+          {
+            "at" : 1800003540000,
+            "id" : "v54:unit-0004",
+            "text" : "Returned to inventory: Needs repair"
+          }
+        ],
+        "id" : "unit-0004",
+        "name" : "Popcorn Machine",
+        "size" : 0,
+        "status" : "maintenance"
+      },
+      {
+        "barcode" : "JJX-0005",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0005",
+        "name" : "Combo Jumper",
+        "size" : 1,
+        "status" : "available"
+      },
+      {
+        "barcode" : "JJX-0006",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0006",
+        "name" : "Toddler Playland",
+        "size" : 1,
+        "status" : "available"
+      },
+      {
+        "barcode" : "JJX-0104",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0104",
+        "name" : "Blower 4",
+        "size" : 0,
+        "status" : "maintenance"
+      }
+    ],
+    "vehicles" : [
+      {
+        "id" : "truck-a",
+        "kind" : "truck",
+        "name" : "Truck A"
+      },
+      {
+        "id" : "truck-b",
+        "kind" : "truck",
+        "name" : "Truck B"
+      },
+      {
+        "capacity" : 3,
+        "id" : "trailer-short",
+        "kind" : "trailer",
+        "name" : "Short trailer"
+      },
+      {
+        "capacity" : 4,
+        "id" : "trailer-long",
+        "kind" : "trailer",
+        "name" : "Long trailer"
+      }
+    ]
+  },
+  "start" : {
+    "announcements" : [
+      {
+        "at" : 1800000000000,
+        "body" : "Every customer, address and order in this app is invented for testing.",
+        "id" : "a1",
+        "title" : "Demo data"
+      }
+    ],
+    "contactLog" : [
+
+    ],
+    "courses" : [
+      {
+        "id" : "anchoring",
+        "required" : true,
+        "title" : "Anchoring and wind limits",
+        "validDays" : 365
+      },
+      {
+        "id" : "electrical",
+        "required" : true,
+        "title" : "Blowers, cords and GFCI outlets",
+        "validDays" : 365
+      },
+      {
+        "id" : "towing",
+        "required" : true,
+        "title" : "Trailer hitching and towing"
+      },
+      {
+        "id" : "customer",
+        "required" : false,
+        "title" : "Customer handover and safety briefing"
+      }
+    ],
+    "crews" : [
+      {
+        "id" : "crew-1",
+        "memberIds" : [
+          "driver:alex",
+          "driver:riley"
+        ],
+        "name" : "Crew 1",
+        "trailerId" : "trailer-short",
+        "truckId" : "truck-a"
+      },
+      {
+        "id" : "crew-2",
+        "memberIds" : [
+          "driver:sam"
+        ],
+        "name" : "Crew 2",
+        "trailerId" : "trailer-long",
+        "truckId" : "truck-b"
+      }
+    ],
+    "date" : "2027-01-15",
+    "depot" : {
+      "lat" : 34.19,
+      "lon" : -82.16
+    },
+    "employees" : [
+      {
+        "id" : "driver:alex",
+        "name" : "Alex Rivera (demo)",
+        "role" : "driver"
+      },
+      {
+        "id" : "driver:riley",
+        "name" : "Riley Brooks (demo)",
+        "role" : "driver"
+      },
+      {
+        "id" : "driver:sam",
+        "name" : "Sam Carter (demo)",
+        "role" : "driver"
+      },
+      {
+        "id" : "dispatch:dana",
+        "name" : "Dana Lee (demo)",
+        "role" : "dispatcher"
+      },
+      {
+        "id" : "owner:demo",
+        "name" : "Demo Owner",
+        "role" : "owner"
+      }
+    ],
+    "generatedAt" : 1800000000000,
+    "incidents" : [
+
+    ],
+    "jobs" : [
+      {
+        "checklist" : [
+          {
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "100 Example Park Rd, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Back yard, gate on the left. Outlet by the patio. Friendly dog.",
+          "location" : {
+            "lat" : 34.2105,
+            "lon" : -82.1402
+          },
+          "name" : "Test Customer Maple"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1001-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0001",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Castle Bounce House",
+            "unitId" : "unit-0001",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0101",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 1",
+            "unitId" : "unit-0101",
+            "verified" : false
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1001",
+        "payment" : {
+          "balanceCents" : 7500,
+          "status" : "partial"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 1,
+        "status" : "assigned",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800009000000,
+          "start" : 1800003600000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "100 Example Park Rd, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Back yard, gate on the left. Outlet by the patio. Friendly dog.",
+          "location" : {
+            "lat" : 34.2105,
+            "lon" : -82.1402
+          },
+          "name" : "Test Customer Maple"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1001-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0001",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Castle Bounce House",
+            "unitId" : "unit-0001",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0101",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 1",
+            "unitId" : "unit-0101",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1001",
+        "payment" : {
+          "balanceCents" : 7500,
+          "status" : "partial"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 3,
+        "status" : "scheduled",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800030600000,
+          "start" : 1800025200000
+        }
+      },
+      {
+        "checklist" : [
+          {
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "22 Sample Church St, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Water hookup at the side of the building.",
+          "location" : {
+            "lat" : 34.1701,
+            "lon" : -82.1955
+          },
+          "name" : "Test Customer Oak"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1002-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0002",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Tropical Water Slide",
+            "unitId" : "unit-0002",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0102",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 2",
+            "unitId" : "unit-0102",
+            "verified" : false
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1002",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 2,
+        "status" : "assigned",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800014400000,
+          "start" : 1800009000000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-1",
+        "customer" : {
+          "address" : "22 Sample Church St, Sampletown, SC 00000",
+          "canContact" : true,
+          "instructions" : "Water hookup at the side of the building.",
+          "location" : {
+            "lat" : 34.1701,
+            "lon" : -82.1955
+          },
+          "name" : "Test Customer Oak"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1002-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0002",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Tropical Water Slide",
+            "unitId" : "unit-0002",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0102",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 2",
+            "unitId" : "unit-0102",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1002",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 4,
+        "status" : "scheduled",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800036000000,
+          "start" : 1800030600000
+        }
+      },
+      {
+        "checklist" : [
+          {
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "crewId" : "crew-2",
+        "customer" : {
+          "address" : "7 Placeholder Ln, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.2302,
+            "lon" : -82.111
+          },
+          "name" : "Test Customer Pine"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1003-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0003",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Obstacle Course",
+            "unitId" : "unit-0003",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0103",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 3",
+            "unitId" : "unit-0103",
+            "verified" : false
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1003",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 1,
+        "status" : "assigned",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800010800000,
+          "start" : 1800005400000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "crewId" : "crew-2",
+        "customer" : {
+          "address" : "7 Placeholder Ln, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.2302,
+            "lon" : -82.111
+          },
+          "name" : "Test Customer Pine"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1003-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0003",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Obstacle Course",
+            "unitId" : "unit-0003",
+            "verified" : false
+          },
+          {
+            "barcode" : "JJX-0103",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Blower 3",
+            "unitId" : "unit-0103",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1003",
+        "payment" : {
+          "balanceCents" : 0,
+          "status" : "paid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 2,
+        "status" : "scheduled",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800032400000,
+          "start" : 1800027000000
+        }
+      },
+      {
+        "checklist" : [
+          {
+            "id" : "anchor",
+            "title" : "Every anchor point staked or weighted"
+          },
+          {
+            "id" : "blower",
+            "title" : "Blower connected, tube tight, cord on a GFCI outlet"
+          },
+          {
+            "id" : "inflate",
+            "title" : "Fully inflated and checked for leaks"
+          },
+          {
+            "id" : "clear",
+            "title" : "Area clear of branches, wires and slopes"
+          },
+          {
+            "id" : "rules",
+            "title" : "Safety rules explained to the customer"
+          }
+        ],
+        "customer" : {
+          "address" : "450 Mockingbird Test Ave, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.1503,
+            "lon" : -82.1304
+          },
+          "name" : "Test Customer Birch"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1004-delivery",
+        "items" : [
+          {
+            "barcode" : "JJX-0004",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Popcorn Machine",
+            "unitId" : "unit-0004",
+            "verified" : false
+          }
+        ],
+        "kind" : "delivery",
+        "orderRef" : "T-1004",
+        "payment" : {
+          "balanceCents" : 12000,
+          "status" : "unpaid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 0,
+        "status" : "assigned",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800016200000,
+          "start" : 1800010800000
+        }
+      },
+      {
+        "checklist" : [
+
+        ],
+        "customer" : {
+          "address" : "450 Mockingbird Test Ave, Sampletown, SC 00000",
+          "canContact" : true,
+          "location" : {
+            "lat" : 34.1503,
+            "lon" : -82.1304
+          },
+          "name" : "Test Customer Birch"
+        },
+        "documents" : {
+          "agreementAvailable" : true,
+          "agreementSigned" : true,
+          "waiverVerified" : true
+        },
+        "emergency" : false,
+        "exceptions" : [
+
+        ],
+        "id" : "T-1004-pickup",
+        "items" : [
+          {
+            "barcode" : "JJX-0004",
+            "collected" : false,
+            "loaded" : false,
+            "missingAtLoad" : false,
+            "name" : "Popcorn Machine",
+            "unitId" : "unit-0004",
+            "verified" : false
+          }
+        ],
+        "kind" : "pickup",
+        "orderRef" : "T-1004",
+        "payment" : {
+          "balanceCents" : 12000,
+          "status" : "unpaid"
+        },
+        "photos" : [
+
+        ],
+        "sequence" : 0,
+        "status" : "scheduled",
+        "timeline" : [
+
+        ],
+        "window" : {
+          "end" : 1800036000000,
+          "start" : 1800032400000
+        }
+      }
+    ],
+    "settings" : {
+      "communicationsEnabled" : false,
+      "paymentLinksEnabled" : false,
+      "simulated" : true,
+      "trackingEnabled" : true
+    },
+    "shifts" : [
+      {
+        "breaks" : [
+
+        ],
+        "employeeId" : "driver:alex",
+        "scheduled" : {
+          "end" : 1800036000000,
+          "start" : 1799996400000
+        },
+        "trackingConsent" : false
+      },
+      {
+        "breaks" : [
+
+        ],
+        "employeeId" : "driver:riley",
+        "scheduled" : {
+          "end" : 1800036000000,
+          "start" : 1799996400000
+        },
+        "trackingConsent" : false
+      },
+      {
+        "breaks" : [
+
+        ],
+        "employeeId" : "driver:sam",
+        "scheduled" : {
+          "end" : 1800036000000,
+          "start" : 1799996400000
+        },
+        "trackingConsent" : false
+      }
+    ],
+    "tracks" : [
+
+    ],
+    "trainingRecords" : [
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "anchoring",
+        "employeeId" : "driver:alex",
+        "id" : "seed-driver:alex-anchoring",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "electrical",
+        "employeeId" : "driver:alex",
+        "id" : "seed-driver:alex-electrical",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "towing",
+        "employeeId" : "driver:alex",
+        "id" : "seed-driver:alex-towing",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "anchoring",
+        "employeeId" : "driver:riley",
+        "id" : "seed-driver:riley-anchoring",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "electrical",
+        "employeeId" : "driver:riley",
+        "id" : "seed-driver:riley-electrical",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "anchoring",
+        "employeeId" : "driver:sam",
+        "id" : "seed-driver:sam-anchoring",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "electrical",
+        "employeeId" : "driver:sam",
+        "id" : "seed-driver:sam-electrical",
+        "recordedBy" : "Demo Owner"
+      },
+      {
+        "completedAt" : 1797408000000,
+        "courseId" : "towing",
+        "employeeId" : "driver:sam",
+        "id" : "seed-driver:sam-towing",
+        "recordedBy" : "Demo Owner"
+      }
+    ],
+    "trips" : [
+
+    ],
+    "units" : [
+      {
+        "barcode" : "JJX-0001",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0001",
+        "name" : "Castle Bounce House",
+        "orderRef" : "T-1001",
+        "size" : 1,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0101",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0101",
+        "name" : "Blower 1",
+        "orderRef" : "T-1001",
+        "size" : 0,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0002",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0002",
+        "name" : "Tropical Water Slide",
+        "orderRef" : "T-1002",
+        "size" : 1,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0102",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0102",
+        "name" : "Blower 2",
+        "orderRef" : "T-1002",
+        "size" : 0,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0003",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0003",
+        "name" : "Obstacle Course",
+        "orderRef" : "T-1003",
+        "size" : 2,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0103",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0103",
+        "name" : "Blower 3",
+        "orderRef" : "T-1003",
+        "size" : 0,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0004",
+        "category" : "Concession",
+        "history" : [
+
+        ],
+        "id" : "unit-0004",
+        "name" : "Popcorn Machine",
+        "orderRef" : "T-1004",
+        "size" : 0,
+        "status" : "allocated"
+      },
+      {
+        "barcode" : "JJX-0005",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0005",
+        "name" : "Combo Jumper",
+        "size" : 1,
+        "status" : "available"
+      },
+      {
+        "barcode" : "JJX-0006",
+        "category" : "Inflatable",
+        "history" : [
+
+        ],
+        "id" : "unit-0006",
+        "name" : "Toddler Playland",
+        "size" : 1,
+        "status" : "available"
+      },
+      {
+        "barcode" : "JJX-0104",
+        "category" : "Blower",
+        "history" : [
+
+        ],
+        "id" : "unit-0104",
+        "name" : "Blower 4",
+        "size" : 0,
+        "status" : "maintenance"
+      }
+    ],
+    "vehicles" : [
+      {
+        "id" : "truck-a",
+        "kind" : "truck",
+        "name" : "Truck A"
+      },
+      {
+        "id" : "truck-b",
+        "kind" : "truck",
+        "name" : "Truck B"
+      },
+      {
+        "capacity" : 3,
+        "id" : "trailer-short",
+        "kind" : "trailer",
+        "name" : "Short trailer"
+      },
+      {
+        "capacity" : 4,
+        "id" : "trailer-long",
+        "kind" : "trailer",
+        "name" : "Long trailer"
+      }
+    ]
+  },
+  "steps" : [
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800000060000,
+        "crewId" : "crew-1",
+        "jobId" : "T-1004-delivery",
+        "type" : "dispatch.assign"
+      },
+      "id" : "v1",
+      "message" : "Only dispatch can do this.",
+      "status" : 403
+    },
+    {
+      "actorId" : "driver:sam",
+      "event" : {
+        "at" : 1800000120000,
+        "jobId" : "T-1004-delivery",
+        "status" : "preparing",
+        "type" : "job.advance"
+      },
+      "id" : "v2",
+      "message" : "This job is not assigned to you.",
+      "status" : 403
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800000180000,
+        "crewId" : "crew-1",
+        "jobId" : "T-1004-delivery",
+        "type" : "dispatch.assign"
+      },
+      "id" : "v3",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800000240000,
+        "crewId" : "crew-1",
+        "jobId" : "T-1004-pickup",
+        "type" : "dispatch.assign"
+      },
+      "id" : "v4",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800000300000,
+        "crewId" : "crew-1",
+        "jobId" : "T-1004-delivery",
+        "type" : "dispatch.assign"
+      },
+      "id" : "v5",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800000360000,
+        "jobId" : "T-1004-delivery",
+        "status" : "loaded",
+        "type" : "job.advance"
+      },
+      "id" : "v6",
+      "message" : "Clock in before working on a job.",
+      "status" : 422
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800000420000,
+        "fixes" : [
+          {
+            "accuracy" : 10,
+            "at" : 1800000420000,
+            "point" : {
+              "lat" : 34.19,
+              "lon" : -82.16
+            }
+          }
+        ],
+        "type" : "location.batch"
+      },
+      "id" : "v7",
+      "message" : "Location is only recorded on duty, with tracking switched on.",
+      "status" : 403
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800000480000,
+        "type" : "shift.clockIn"
+      },
+      "id" : "v8",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800000540000,
+        "consent" : true,
+        "type" : "shift.consent"
+      },
+      "id" : "v9",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:riley",
+      "event" : {
+        "at" : 1800000600000,
+        "type" : "shift.clockIn"
+      },
+      "id" : "v10",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:riley",
+      "event" : {
+        "at" : 1800000660000,
+        "consent" : true,
+        "type" : "shift.consent"
+      },
+      "id" : "v11",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800000720000,
+        "type" : "shift.safetyCheck"
+      },
+      "id" : "v12",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800000780000,
+        "jobId" : "T-1004-delivery",
+        "status" : "preparing",
+        "type" : "job.advance"
+      },
+      "id" : "v13",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800000840000,
+        "barcode" : "NOT-OURS",
+        "jobId" : "T-1004-delivery",
+        "type" : "item.load"
+      },
+      "id" : "v14",
+      "message" : "That code is not Jumping Jax equipment.",
+      "status" : 404
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800000900000,
+        "barcode" : "JJX-0004",
+        "jobId" : "T-1004-delivery",
+        "type" : "item.load"
+      },
+      "id" : "v15",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800000960000,
+        "barcode" : "JJX-0004",
+        "jobId" : "T-1004-delivery",
+        "type" : "item.load"
+      },
+      "id" : "v16",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800001020000,
+        "jobId" : "T-1004-delivery",
+        "status" : "loaded",
+        "type" : "job.advance"
+      },
+      "id" : "v17",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800001080000,
+        "crewId" : "crew-2",
+        "jobId" : "T-1004-delivery",
+        "type" : "dispatch.assign"
+      },
+      "id" : "v18",
+      "message" : "The equipment is already on a truck. Use emergency reassignment.",
+      "status" : 422
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800001140000,
+        "jobId" : "T-1004-delivery",
+        "status" : "enRoute",
+        "type" : "job.advance"
+      },
+      "id" : "v19",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800001200000,
+        "fixes" : [
+          {
+            "accuracy" : 10,
+            "at" : 1800001200000,
+            "point" : {
+              "lat" : 34.19,
+              "lon" : -82.16
+            }
+          }
+        ],
+        "type" : "location.batch"
+      },
+      "id" : "v20",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800001560000,
+        "fixes" : [
+          {
+            "accuracy" : 10,
+            "at" : 1800001560000,
+            "point" : {
+              "lat" : 34.1503,
+              "lon" : -82.1304
+            }
+          }
+        ],
+        "type" : "location.batch"
+      },
+      "id" : "v21",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:riley",
+      "event" : {
+        "at" : 1800001620000,
+        "fixes" : [
+          {
+            "accuracy" : 10,
+            "at" : 1800001290000,
+            "point" : {
+              "lat" : 34.19,
+              "lon" : -82.16
+            }
+          },
+          {
+            "accuracy" : 10,
+            "at" : 1800001590000,
+            "point" : {
+              "lat" : 34.1503,
+              "lon" : -82.1304
+            }
+          }
+        ],
+        "type" : "location.batch"
+      },
+      "id" : "v22",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800001680000,
+        "commsKind" : "etaUpdate",
+        "jobId" : "T-1004-delivery",
+        "type" : "comms.request"
+      },
+      "id" : "v23",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800001740000,
+        "jobId" : "T-1004-delivery",
+        "type" : "payment.linkRequest"
+      },
+      "id" : "v24",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800001800000,
+        "distance" : 35,
+        "jobId" : "T-1004-delivery",
+        "status" : "arrived",
+        "type" : "job.advance"
+      },
+      "id" : "v25",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800001860000,
+        "jobId" : "T-1004-delivery",
+        "status" : "setupStarted",
+        "type" : "job.advance"
+      },
+      "id" : "v26",
+      "message" : "Check off at the customer's: Popcorn Machine",
+      "status" : 422
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800001920000,
+        "barcode" : "JJX-0004",
+        "jobId" : "T-1004-delivery",
+        "type" : "item.verify"
+      },
+      "id" : "v27",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800001980000,
+        "jobId" : "T-1004-delivery",
+        "status" : "setupStarted",
+        "type" : "job.advance"
+      },
+      "id" : "v28",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002040000,
+        "jobId" : "T-1004-delivery",
+        "status" : "setupCompleted",
+        "type" : "job.advance"
+      },
+      "id" : "v29",
+      "message" : "Finish the setup checklist (5 left)\nTake a photo of the setup",
+      "status" : 422
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002100000,
+        "checklistItemId" : "anchor",
+        "jobId" : "T-1004-delivery",
+        "type" : "checklist.check"
+      },
+      "id" : "v30",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002160000,
+        "checklistItemId" : "blower",
+        "jobId" : "T-1004-delivery",
+        "type" : "checklist.check"
+      },
+      "id" : "v31",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002220000,
+        "checklistItemId" : "inflate",
+        "jobId" : "T-1004-delivery",
+        "type" : "checklist.check"
+      },
+      "id" : "v32",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002280000,
+        "checklistItemId" : "clear",
+        "jobId" : "T-1004-delivery",
+        "type" : "checklist.check"
+      },
+      "id" : "v33",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002340000,
+        "checklistItemId" : "rules",
+        "jobId" : "T-1004-delivery",
+        "type" : "checklist.check"
+      },
+      "id" : "v34",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002400000,
+        "jobId" : "T-1004-delivery",
+        "mediaId" : "media-photo-1",
+        "purpose" : "setup",
+        "type" : "photo.add"
+      },
+      "id" : "v35",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002460000,
+        "jobId" : "T-1004-delivery",
+        "status" : "setupCompleted",
+        "type" : "job.advance"
+      },
+      "id" : "v36",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002520000,
+        "jobId" : "T-1004-delivery",
+        "status" : "customerAccepted",
+        "type" : "job.advance"
+      },
+      "id" : "v37",
+      "message" : "Capture the customer's signature, or report that nobody is there",
+      "status" : 422
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002580000,
+        "jobId" : "T-1004-delivery",
+        "mediaId" : "media-signature-1",
+        "signerName" : "Test Customer Birch",
+        "type" : "signature.capture"
+      },
+      "id" : "v38",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002640000,
+        "jobId" : "T-1004-delivery",
+        "status" : "customerAccepted",
+        "type" : "job.advance"
+      },
+      "id" : "v39",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002700000,
+        "exceptionKind" : "missingEquipment",
+        "jobId" : "T-1004-delivery",
+        "note" : "Gate code did not work",
+        "type" : "exception.report"
+      },
+      "id" : "v40",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002760000,
+        "incidentKind" : "propertyDamage",
+        "jobId" : "T-1004-delivery",
+        "mediaId" : "media-incident-1",
+        "note" : "Sprinkler head cracked",
+        "severity" : "high",
+        "type" : "incident.report"
+      },
+      "id" : "v41",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002820000,
+        "incidentKind" : "nearMiss",
+        "type" : "incident.report"
+      },
+      "id" : "v42",
+      "message" : "Describe what happened.",
+      "status" : 422
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002880000,
+        "jobId" : "T-1004-delivery",
+        "status" : "completed",
+        "type" : "job.advance"
+      },
+      "id" : "v43",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800002940000,
+        "jobId" : "T-1004-pickup",
+        "status" : "customerContacted",
+        "type" : "job.advance"
+      },
+      "id" : "v44",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003000000,
+        "jobId" : "T-1004-pickup",
+        "status" : "enRoute",
+        "type" : "job.advance"
+      },
+      "id" : "v45",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003060000,
+        "jobId" : "T-1004-pickup",
+        "status" : "arrived",
+        "type" : "job.advance"
+      },
+      "id" : "v46",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003120000,
+        "condition" : "damaged",
+        "jobId" : "T-1004-pickup",
+        "type" : "item.inspect",
+        "unitId" : "unit-0004"
+      },
+      "id" : "v47",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003180000,
+        "jobId" : "T-1004-pickup",
+        "mediaId" : "media-damage-1",
+        "purpose" : "damage",
+        "type" : "photo.add",
+        "unitId" : "unit-0004"
+      },
+      "id" : "v48",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003240000,
+        "jobId" : "T-1004-pickup",
+        "status" : "inspected",
+        "type" : "job.advance"
+      },
+      "id" : "v49",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003300000,
+        "barcode" : "JJX-0004",
+        "jobId" : "T-1004-pickup",
+        "type" : "item.collect"
+      },
+      "id" : "v50",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003360000,
+        "jobId" : "T-1004-pickup",
+        "status" : "collected",
+        "type" : "job.advance"
+      },
+      "id" : "v51",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003420000,
+        "jobId" : "T-1004-pickup",
+        "status" : "returned",
+        "type" : "job.advance"
+      },
+      "id" : "v52",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003480000,
+        "disposition" : "maintenance",
+        "jobId" : "T-1004-pickup",
+        "type" : "item.dispose",
+        "unitId" : "unit-0004"
+      },
+      "id" : "v53",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003540000,
+        "jobId" : "T-1004-pickup",
+        "status" : "reconciled",
+        "type" : "job.advance"
+      },
+      "id" : "v54",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800003600000,
+        "incidentId" : "v41",
+        "type" : "incident.close"
+      },
+      "id" : "v55",
+      "message" : "Only dispatch can close a report.",
+      "status" : 403
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800003660000,
+        "incidentId" : "v41",
+        "note" : "Customer reimbursed",
+        "type" : "incident.close"
+      },
+      "id" : "v56",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:riley",
+      "event" : {
+        "at" : 1800003720000,
+        "courseId" : "towing",
+        "type" : "training.complete"
+      },
+      "id" : "v57",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:riley",
+      "event" : {
+        "at" : 1800003780000,
+        "courseId" : "towing",
+        "employeeId" : "driver:alex",
+        "type" : "training.complete"
+      },
+      "id" : "v58",
+      "message" : "You can only record your own training.",
+      "status" : 403
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800003840000,
+        "courseId" : "customer",
+        "employeeId" : "driver:sam",
+        "type" : "training.complete"
+      },
+      "id" : "v59",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800003900000,
+        "title" : "Crew C",
+        "type" : "dispatch.crewCreate"
+      },
+      "id" : "v60",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800003960000,
+        "title" : "crew c",
+        "type" : "dispatch.crewCreate"
+      },
+      "id" : "v61",
+      "message" : "There is already a crew called crew c.",
+      "status" : 409
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800004020000,
+        "crewId" : "crew-v60",
+        "ids" : [
+          "driver:riley"
+        ],
+        "type" : "dispatch.crewMembers"
+      },
+      "id" : "v62",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800004080000,
+        "employeeId" : "driver:sam",
+        "end" : 1800028800000,
+        "start" : 1800003600000,
+        "type" : "dispatch.shiftSet"
+      },
+      "id" : "v63",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800004140000,
+        "employeeId" : "driver:sam",
+        "end" : 1800000000000,
+        "start" : 1800003600000,
+        "type" : "dispatch.shiftSet"
+      },
+      "id" : "v64",
+      "message" : "The shift must end after it starts.",
+      "status" : 422
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800004200000,
+        "crewId" : "crew-2",
+        "type" : "dispatch.optimize"
+      },
+      "id" : "v65",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800004260000,
+        "crewId" : "crew-2",
+        "trailerId" : "trailer-long",
+        "truckId" : "truck-b",
+        "type" : "dispatch.crewVehicles"
+      },
+      "id" : "v66",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800004320000,
+        "note" : "Stake everything twice",
+        "title" : "Wind advisory",
+        "type" : "dispatch.announce"
+      },
+      "id" : "v67",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800004380000,
+        "crewId" : "crew-1",
+        "note" : "crew-2",
+        "type" : "dispatch.emergencyReassign"
+      },
+      "id" : "v68",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800004440000,
+        "type" : "shift.breakStart"
+      },
+      "id" : "v69",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800004500000,
+        "fixes" : [
+          {
+            "accuracy" : 10,
+            "at" : 1800004500000,
+            "point" : {
+              "lat" : 34.19,
+              "lon" : -82.16
+            }
+          }
+        ],
+        "type" : "location.batch"
+      },
+      "id" : "v70",
+      "message" : "Location is only recorded on duty, with tracking switched on.",
+      "status" : 403
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800004560000,
+        "type" : "shift.breakEnd"
+      },
+      "id" : "v71",
+      "status" : 200
+    },
+    {
+      "actorId" : "driver:alex",
+      "event" : {
+        "at" : 1800004620000,
+        "type" : "shift.clockOut"
+      },
+      "id" : "v72",
+      "status" : 200
+    },
+    {
+      "actorId" : "dispatch:dana",
+      "event" : {
+        "at" : 1800004680000,
+        "employeeId" : "driver:alex",
+        "type" : "dispatch.shiftReopen"
+      },
+      "id" : "v73",
+      "status" : 200
+    }
+  ]
+}
