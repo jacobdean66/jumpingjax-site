@@ -142,7 +142,7 @@ final class KitTests: XCTestCase {
     func testPictures() async throws {
         guard let folder = ProcessInfo.processInfo.environment["PICTURES"] else { throw XCTSkip("PICTURES is not set") }
         owner.answer = .unavailable
-        let locked = try make(#""security":{"lock":"required"},"brand":{"primary":"#3B1054","accent":"#FFD23F","tagline":"Another business"}"#)
+        let locked = try make(##""security":{"lock":"required"},"brand":{"primary":"#3B1054","accent":"#FFD23F","tagline":"Another business"}"##)
         await locked.unlock()
         let app = try make(#""signIn":"web""#)
         for (name, view) in [("lock", AnyView(LockScreen(app: locked).environment(\.brand, locked.profile.brand))),
