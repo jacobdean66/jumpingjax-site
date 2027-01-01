@@ -1,0 +1,73 @@
+require "spaceship"
+require "base64"
+require "digest"
+require "openssl"
+require "tmpdir"
+
+def read_team_key(raw, issuer, kid)
+  UI.user_error!("Missing JJX_APP_MANAGER_P8 in apple-production") if raw.empty?
+  begin
+    pem = raw.start_with?("-----BEGIN PRIVATE KEY-----") ? raw : Base64.strict_decode64(raw.gsub(/\s/, ""))
+    pem = pem.strip.gsub("\r\n", "\n") + "\n"
+    ec = OpenSSL::PKey::EC.new(pem)
+    raise ArgumentError unless ec.private? && ec.group.curve_name == "prime256v1"
+    Spaceship::ConnectAPI.token = Spaceship::ConnectAPI::Token.create(
+      key_id: kid, issuer_id: issuer, key: pem, duration: 120, in_house: false
+    )
+  rescue StandardError
+    UI.user_error!("Cannot load the App Manager P8. Use the original file or Base64 of the entire file.")
+  end
+  pem
+end
+
+lane :self_test do
+  sample = OpenSSL::PKey::EC.generate("prime256v1").private_to_pem
+  [sample, Base64.encode64(sample)].each do |data|
+    result = read_team_key(data, "00000000-0000-0000-0000-000000000000", "TESTKEY123")
+    UI.user_error!("Unexpected conversion") unless result == sample
+  end
+  UI.success("Fastlane accepted both test file formats. No Apple requests.")
+end
+
+lane :operations do
+  issuer = ENV.fetch("ISSUER").strip
+  unless Digest::SHA256.hexdigest(issuer) == "a8edc047d366474a344c1372244553b3036c92b95381e428a80c4a142fed0b6c"
+    UI.user_error!("Check ASC_ISSUER_ID in apple-production.")
+  end
+  kid = "96276XC7YN"
+  pem = read_team_key(ENV.delete("APP_MANAGER_KEY").to_s.strip, issuer, kid)
+  bundle = "com.jumpingjaxllc.operations"
+  begin
+    app = Spaceship::ConnectAPI::App.find(bundle)
+  rescue StandardError => e
+    message = case e.message
+              when /401|unauthorized|authentication credentials/i then "Apple rejected authentication. Verify the App Manager file."
+              when /403|forbidden/i then "Apple denied access. Check team permissions."
+              else "Lookup failed. Check connectivity and Fastlane compatibility."
+              end
+    UI.user_error!(message)
+  end
+  UI.user_error!("No matching app visible in App Store Connect.") unless app && app.bundle_id == bundle
+  UI.success("Apple confirmed Jumping Jax Operations.")
+  if ENV["MODE"] == "testflight"
+    team = ENV.fetch("TEAM_ID").strip
+    unless ENV["ENABLE_UPLOAD"] == "yes" && Digest::SHA256.hexdigest(team) == "6f3fe5534b9a15016742be565fc294a3fe174cce17b54197283a73b333064b6d"
+      UI.user_error!("Check ENABLE_APPLE_UPLOAD and APPLE_TEAM_ID.")
+    end
+    root = ENV.fetch("GITHUB_WORKSPACE")
+    sh("bash", File.join(root, "ios/release/archive.sh"))
+    Dir.mktmpdir("operations") do |tmp|
+      path = File.join(tmp, "AuthKey_#{kid}.p8")
+      File.open(path, "wx", 0600) { |io| io.write(pem) }
+      opts = File.join(tmp, "ExportOptions.plist")
+      sh("plutil", "-create", "xml1", opts)
+      {"method"=>"app-store-connect", "destination"=>"upload", "signingStyle"=>"automatic", "teamID"=>team}.each do |field, value|
+        sh("plutil", "-insert", field, "-string", value, opts, log: false)
+      end
+      sh("plutil", "-insert", "manageAppVersionAndBuildNumber", "-bool", "NO", opts)
+      sh("xcodebuild", "-exportArchive", "-archivePath", File.join(ENV.fetch("RUNNER_TEMP"), "Operations.xcarchive"),
+         "-exportPath", File.join(tmp, "Export"), "-exportOptionsPlist", opts, "-allowProvisioningUpdates",
+         "-authenticationKeyPath", path, "-authenticationKeyID", kid, "-authenticationKeyIssuerID", issuer)
+    end
+  end
+end
