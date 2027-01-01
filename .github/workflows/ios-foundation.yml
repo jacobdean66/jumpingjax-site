@@ -18,8 +18,13 @@ env:
   LANG: en_US.UTF-8
 jobs:
   test:
-    runs-on: macos-26-intel
-    timeout-minutes: 45
+    # Two machine types: GitHub is sometimes short of one of them.
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-15, macos-26-intel]
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 75
     steps:
       - &checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -29,28 +34,37 @@ jobs:
       - name: Release rules
         run: ruby ios/deploy/test/release_test.rb
       - name: Foundation tests on an iPhone simulator
+        timeout-minutes: 25
         working-directory: ios/JumpingJaxKit
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for r,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if ".iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
-          set -o pipefail
-          TEST_RUNNER_PICTURES="$RUNNER_TEMP/pictures" xcodebuild test -scheme JumpingJaxKit -destination "id=$udid" \
-            -derivedDataPath "$RUNNER_TEMP/tests" 2>&1 | grep -E "error:|warning: |Test Case.*(failed|skipped)|Executed|\*\* TEST" | sort -u
+          xcodebuild -quiet build-for-testing -scheme JumpingJaxKit -destination "id=$udid" -derivedDataPath "$RUNNER_TEMP/tests"
+          xcrun simctl bootstatus "$udid" -b
+          TEST_RUNNER_PICTURES="$RUNNER_TEMP/pictures" xcodebuild test-without-building -scheme JumpingJaxKit -destination "id=$udid" \
+            -derivedDataPath "$RUNNER_TEMP/tests" -parallel-testing-enabled NO
+          xcrun simctl shutdown "$udid"
       - name: Operations on iPhone and iPad
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
         run: bash ios/Reception/CheckBuild.command --launch
       - name: Create a second branded app and open it
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
         run: |
           ruby ios/Template/new-app.rb --key sample --target Sample --name "Sample & Co" --bundle com.example.sample \
             --origin https://example.com --home / --icon ios/Reception/Assets.xcassets/AppIcon.appiconset/JX.png --push /api/push-devices
           bash ios/deploy/simulator.sh ios/Sample Sample com.example.sample "$RUNNER_TEMP/pictures"
       - name: Keychain and web checks inside an app
+        if: ${{ !cancelled() }}
+        timeout-minutes: 20
         run: bash ios/deploy/host-checks.sh ios/Sample Sample com.example.sample
       - if: always()
         run: cp ios/Reception/screenshots/*.png "$RUNNER_TEMP/pictures/" || true
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: foundation-pictures
+          name: foundation-pictures-${{ matrix.machine }}
           path: ${{ runner.temp }}/pictures
           retention-days: 7
   archive:

@@ -1,5 +1,7 @@
 # Shared iOS foundation
 
+Building another app? Start with `docs/ios-foundation/integration.md`.
+
 One Swift package, one release pipeline and one app generator for all Jumping Jax iOS apps. Operations is the first app on it.
 
 | Folder | Purpose |
@@ -37,12 +39,13 @@ Required: `name`, `origin` (https, no path) and `pages` (`title`, `icon`, `path`
 | `security` | `optional`, 300 | `lock`: `off`, `optional`, `required`; `graceSeconds` |
 | `roles` | built in | `{"employee": ["view.rentals"]}`. Replaces the whole built-in table. |
 | `push` | off | `enabled`, `registrationPath` |
+| `accessPath` | none | Server route that answers what this person may do. Set to `/api/mobile/me` once the server branch is live. |
 
 ## The eleven capabilities
 
 1. **Sign-in and Face ID.** `StaffAuthenticator` uses `/api/admin/session`; `DriverAuthenticator` uses `/api/driver/mobile/session`. Sessions live in the Keychain on this device only. The lock accepts Face ID, Touch ID or the passcode. It covers the screen; it does not encrypt the session separately. In Operations each person turns it on in the menu.
 2. **Push.** Permission, token registration, sign-out removal and safe opening of tapped alerts. Off until the server part exists (below).
-3. **Roles.** `app.can("edit.bookings")` and per-tab `permission`. Roles come from the website's own session. This only controls what is shown: the server must enforce every rule.
+3. **Roles.** `app.can("edit.bookings")` and per-tab `permission`. Roles come from the website's own session. With `accessPath`, the server's list replaces the app's table. Either way the app only decides what to show; server routes enforce it with `requireMobile(request, "edit.bookings")`.
 4. **Connections.** `app.load(APIRequest(.get, "/api/..."))`. One https origin, TLS 1.2+, no cookie jar or cache, no redirects elsewhere. Reads retry; changes never do. There is no certificate pinning, because a renewed certificate would lock every phone out.
 5. **Branding.** From `Profiles.json`, through `@Environment(\.brand)`.
 6. **Diagnostics.** Errors, crash and hang summaries, kept on the phone with contact details and credentials removed. People share the report from the menu. Never log form contents: names cannot be detected.
@@ -52,12 +55,7 @@ Required: `name`, `origin` (https, no path) and `pages` (`title`, `icon`, `path`
 
 ## Turning on push
 
-Needs the owner's approval, because it changes production and the Apple account:
-
-1. Add the Push Notifications capability to the App ID and create an APNs key.
-2. Add a server route for `POST` and `DELETE` with `{token, platform, environment, bundleId, appVersion}`. It must take the person from the session, store one row per token and replace the owner when a token moves. The site only has browser push today.
-3. Send alerts with `{"aps": {...}, "path": "/admin/rentals"}`. Keep customer details out of alert text.
-4. Set `push` in `Profiles.json`, add `App.entitlements` and name it in `apps.json`. The pipeline refuses a mismatch.
+See "Needs the owner" in `docs/ios-foundation/README.md`.
 
 ## Server limits to know
 

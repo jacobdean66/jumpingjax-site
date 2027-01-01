@@ -8,7 +8,9 @@
 | `fastlane archive app:operations` | Builds and checks an unsigned archive. No Apple calls. |
 | `fastlane beta app:operations` | Signs, uploads and waits for TestFlight. Adds `internalGroups`. Never submits for review or invites the public. |
 
-`beta` runs from the **iOS TestFlight** workflow. GitHub shows its Run button once the file is on the default branch. It uses the `apple-production` environment: `APPLE_TEAM_ID`, `ASC_ISSUER_ID`, `JJX_SIGNING_P8`, and `ENABLE_APPLE_UPLOAD` set to `yes`. New apps need their record created in App Store Connect first.
+`beta` runs from the **iOS TestFlight** workflow. GitHub shows its Run button once the file is on the default branch. It uses the `apple-production` environment: `APPLE_TEAM_ID`, `ASC_ISSUER_ID`, `JJX_SIGNING_P8`, and `ENABLE_APPLE_UPLOAD` set to `yes`. An app can use another GitHub environment or Apple account: add `environment` or `account` (`signingKeyId`, `teamSha256`, `issuerSha256`) to its entry in `apps.json`. Secret names stay the same inside each environment.
+
+New apps need their record created in App Store Connect first.
 
 `beta` has not uploaded a build yet. Its parts are tested, but signing and upload are not until someone approves a first run.
 
