@@ -10,4 +10,6 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Jumping Jax website deployments
 
+**Rule for every agent: we do not use Vercel.** Do not deploy, preview, configure or check anything there, and do not use Vercel tools or connectors. We use Deployment Studio, which we built and run on Contabo.
+
 Use Deployment Studio for Jumping Jax website releases. Do not use Vercel for this site, even if the repository contains Vercel configuration. When a release is requested, use the existing GitHub main → Deployment Studio workflow. Verify the release in Deployment Studio and on the live site before reporting it live. A preview or GitHub commit alone does not confirm production.
