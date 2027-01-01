@@ -1,0 +1,51 @@
+name: Verify Marketing Studio app record
+on:
+  push:
+    branches: [ios/jumping-jax-operations]
+    paths: [.github/workflows/marketing-record-check.yml]
+permissions: {}
+jobs:
+  lookup:
+    name: Read-only Apple record check
+    if: github.repository == 'jacobdean66/jumpingjax-site' && github.event.head_commit.message == 'Check Marketing Studio app record'
+    environment: apple-production
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Check app and bundle registration without checkout or signing
+        env:
+          APP_KEY: ${{ secrets.JJX_APP_MANAGER_P8 }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+        shell: bash
+        run: |
+          node <<'JS'
+          const {sign,createPrivateKey} = require("node:crypto");
+          const encode = obj => Buffer.from(JSON.stringify(obj)).toString("base64url");
+          const id = "com.jumpingjaxllc.marketingstudio";
+          async function check(key, type, field) {
+            const route = "/v1/"+type+"?filter["+field+"]="+id+"&fields["+type+"]="+field;
+            const now = Math.floor(Date.now()/1000);
+            const header = encode({alg:"ES256",kid:"96276XC7YN",typ:"JWT"});
+            const body = encode({iss:process.env.ISSUER.trim(),iat:now-5,exp:now+120,aud:"appstoreconnect-v1",scope:["GET "+route]});
+            const data = header+"."+body;
+            const sig = sign("sha256", Buffer.from(data),{key,dsaEncoding:"ieee-p1363"});
+            const res = await fetch("https://api.appstoreconnect.apple.com"+route+"&limit=1",{
+              method:"GET",redirect:"error",signal:AbortSignal.timeout(20000),
+              headers:{Authorization:"Bearer "+data+"."+sig.toString("base64url")}
+            });
+            if (!res.ok) return "unknown (HTTP "+res.status+")";
+            const result = await res.json();
+            if (!Array.isArray(result.data)) throw Error();
+            return result.data.some(a=>a.attributes?.[field]===id) ? "confirmed" : "not visible";
+          }
+          (async()=>{
+            const raw = process.env.APP_KEY.trim();
+            const key = createPrivateKey(raw.startsWith("-----BEGIN")?raw:Buffer.from(raw,"base64"));
+            const record = await check(key,"apps","bundleId");
+            console.log("App Store Connect record: "+record);
+            if(record!=="confirmed"){
+              process.exitCode=1;
+              console.log("Bundle registration: "+await check(key,"bundleIds","identifier"));
+            }
+          })().catch(()=>{console.error("Apple check could not complete.");process.exitCode=1});
+          JS
