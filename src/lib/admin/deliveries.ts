@@ -935,6 +935,59 @@ function fallbackDriveMinutesForState(
     : betweenStopsMinutes;
 }
 
+/**
+ * Route statuses that mean a driver has started or finished the task. Auto-plan
+ * must never rewrite the truck, order, times or status of these tasks.
+ */
+export const AUTO_PLAN_LOCKED_ROUTE_STATUSES: Record<WorkType, readonly string[]> = {
+  delivery: ["on-the-way", "delivered", "setup-complete"],
+  pickup: ["on-the-way", "picked-up"],
+};
+
+export function isAutoPlanLockedRouteStatus(
+  workType: WorkType,
+  status: string | null | undefined,
+): boolean {
+  const clean = status?.trim().toLowerCase();
+  return Boolean(clean) && AUTO_PLAN_LOCKED_ROUTE_STATUSES[workType].includes(clean!);
+}
+
+type LockedRouteStop = {
+  truck: string | null;
+  sequence: number | null;
+  plannedSetupEnd: string | null;
+  eventAddress: string | null;
+  isBigSlide: boolean;
+};
+
+/** Started and finished stops keep their place on the truck they are already on. */
+function reserveLockedStops(
+  truckState: Record<DeliveryTruckId, TruckPlanState>,
+  lockedStops: LockedRouteStop[],
+) {
+  const lastSequence = new Map<DeliveryTruckId, number>();
+  for (const stop of lockedStops) {
+    const truck = DELIVERY_TRUCKS.find((value) => value === stop.truck);
+    if (!truck) continue;
+    const state = truckState[truck];
+    state.inflatableCount += 1;
+    state.bigSlideCount += stop.isBigSlide ? 1 : 0;
+    const sequence = stop.sequence ?? state.sequence;
+    state.sequence = Math.max(state.sequence, sequence + 1);
+    state.availableAt = Math.max(
+      state.availableAt,
+      minutesFromTime(stop.plannedSetupEnd) ?? state.availableAt,
+    );
+    if (stop.eventAddress && sequence >= (lastSequence.get(truck) ?? -Infinity)) {
+      lastSequence.set(truck, sequence);
+      state.currentStop = stop.eventAddress;
+    }
+  }
+}
+
+export const AUTO_PLAN_IN_PROGRESS_MESSAGE =
+  "Stops already started or finished were left unchanged.";
+
 export const AUTO_PLAN_NO_STOPS_MESSAGE =
   "No stops available to auto-plan for this date.";
 
@@ -948,6 +1001,8 @@ export type AutoPlanResult = {
   plannedCount: number;
   deliveryPlannedCount?: number;
   pickupPlannedCount?: number;
+  /** Started or finished tasks on this date that auto-plan left untouched. */
+  lockedCount?: number;
   message?: string;
 };
 
@@ -961,6 +1016,7 @@ export type AutoPlanCandidateItem = {
   distanceMiles: number | null;
   isBigSlide: boolean;
   estimatedSetupMinutes: number;
+  deliveryRouteStatus?: string | null;
 };
 
 /**
@@ -981,6 +1037,7 @@ export function collectAutoPlanRouteItems(
       singleDateMode,
     });
     if (workDate !== targetDate) continue;
+    if (isAutoPlanLockedRouteStatus("delivery", candidate.deliveryRouteStatus)) continue;
     items.push({
       itemId: candidate.itemId,
       bookingId: candidate.bookingId,
@@ -1001,6 +1058,7 @@ type AutoPlanDeps = {
   updateItem?: (
     itemId: string,
     patch: Record<string, string | number | null>,
+    workType: WorkType,
   ) => Promise<void>;
 };
 
@@ -1034,15 +1092,51 @@ export async function autoPlanDeliveriesForDate(
         distanceMiles: booking.distanceMiles,
         isBigSlide: item.isBigSlide,
         estimatedSetupMinutes: item.estimatedSetupMinutes,
+        deliveryRouteStatus: item.deliveryRouteStatus,
       })),
   );
+
+  // A driver may already be on the way, on site or finished. Those tasks are
+  // fixed: they are never re-planned, and they keep their place on the truck.
+  const lockedItemIds: Record<WorkType, Set<string>> = {
+    delivery: new Set(),
+    pickup: new Set(),
+  };
+  const lockedStops: Record<WorkType, LockedRouteStop[]> = { delivery: [], pickup: [] };
+  for (const task of deliveries.tasks) {
+    if (task.workDate !== targetDate) continue;
+    if (!isAutoPlanLockedRouteStatus(task.workType, task.routeStatus)) continue;
+    lockedItemIds[task.workType].add(task.itemId);
+    lockedStops[task.workType].push({
+      truck: task.truck,
+      sequence: task.sequence,
+      plannedSetupEnd: task.workType === "delivery" ? task.plannedSetupEnd : null,
+      eventAddress: task.eventAddress,
+      isBigSlide: task.isBigSlide,
+    });
+  }
+  // Item rows are the source of truth even when a task row was not built.
+  for (const booking of deliveries.bookings) {
+    for (const item of booking.items) {
+      if (isAutoPlanLockedRouteStatus("delivery", item.deliveryRouteStatus)) {
+        lockedItemIds.delivery.add(item.id);
+      }
+      if (isAutoPlanLockedRouteStatus("pickup", item.pickupRouteStatus)) {
+        lockedItemIds.pickup.add(item.id);
+      }
+    }
+  }
+  const lockedCount = lockedStops.delivery.length + lockedStops.pickup.length;
 
   // Prefer scheduled delivery tasks (same board semantics as the visible day).
   // Multi-date: tasks already exclude null delivery_date (no event_date fallback).
   // Single-date: tasks include event_date fallback; bookings collect is a safety net.
   const taskItems: PlannedRouteItem[] = deliveries.tasks
     .filter(
-      (task) => task.workType === "delivery" && task.workDate === targetDate,
+      (task) =>
+        task.workType === "delivery" &&
+        task.workDate === targetDate &&
+        !lockedItemIds.delivery.has(task.itemId),
     )
     .map((task) => ({
       itemId: task.itemId,
@@ -1056,14 +1150,17 @@ export async function autoPlanDeliveriesForDate(
     }));
 
   const deliveryRouteItems = singleDateMode
-    ? taskItems.length > 0
+    ? taskItems.length > 0 || lockedStops.delivery.length > 0
       ? taskItems
       : collectAutoPlanRouteItems(candidates, targetDate, true)
     : taskItems;
 
   const pickupRouteItems: PlannedRouteItem[] = deliveries.tasks
     .filter(
-      (task) => task.workType === "pickup" && task.workDate === targetDate,
+      (task) =>
+        task.workType === "pickup" &&
+        task.workDate === targetDate &&
+        !lockedItemIds.pickup.has(task.itemId),
     )
     .map((task) => ({
       itemId: task.itemId,
@@ -1082,7 +1179,8 @@ export async function autoPlanDeliveriesForDate(
       plannedCount: 0,
       deliveryPlannedCount: 0,
       pickupPlannedCount: 0,
-      message: AUTO_PLAN_NO_STOPS_MESSAGE,
+      lockedCount,
+      message: lockedCount > 0 ? AUTO_PLAN_IN_PROGRESS_MESSAGE : AUTO_PLAN_NO_STOPS_MESSAGE,
     };
   }
 
@@ -1106,11 +1204,18 @@ export async function autoPlanDeliveriesForDate(
     },
   };
 
+  reserveLockedStops(truckState, lockedStops.delivery);
+
   let matrix: Map<string, RouteLegEstimate>;
   try {
     matrix = await loadMatrix([
       SHOP_ADDRESS,
-      ...[...deliveryRouteItems, ...pickupRouteItems]
+      ...[
+        ...deliveryRouteItems,
+        ...pickupRouteItems,
+        ...lockedStops.delivery,
+        ...lockedStops.pickup,
+      ]
         .map((item) => item.eventAddress)
         .filter((address): address is string => Boolean(address)),
     ]);
@@ -1127,12 +1232,19 @@ export async function autoPlanDeliveriesForDate(
 
   const updateItem =
     deps?.updateItem ??
-    (async (itemId, patch) => {
+    (async (itemId, patch, workType) => {
       const supabase = createServiceRoleClient();
+      // Re-check in the write itself: a driver can start a stop after the plan
+      // was loaded, and that progress must win over the planner.
+      const statusColumn =
+        workType === "pickup" ? "pickup_route_status" : "delivery_route_status";
       const { error } = await supabase
         .from("booking_rental_items")
         .update(patch)
-        .eq("id", itemId);
+        .eq("id", itemId)
+        .or(
+          `${statusColumn}.is.null,${statusColumn}.not.in.(${AUTO_PLAN_LOCKED_ROUTE_STATUSES[workType].join(",")})`,
+        );
       if (error) throw new Error(error.message);
     });
 
@@ -1169,7 +1281,7 @@ export async function autoPlanDeliveriesForDate(
         item.eventAddress && matrix.size > 0
           ? `Drive from previous stop: ${leg.distanceMiles.toFixed(1)} mi, ${leg.durationMinutes} min.`
           : null,
-    });
+    }, "delivery");
 
     state.sequence += 1;
     state.availableAt = setupEnd;
@@ -1195,6 +1307,8 @@ export async function autoPlanDeliveriesForDate(
       currentStop: SHOP_ADDRESS,
     },
   };
+
+  reserveLockedStops(pickupTruckState, lockedStops.pickup);
 
   let pickupPlannedCount = 0;
   for (const item of pickupRouteItems.sort(sortRouteItems)) {
@@ -1224,7 +1338,7 @@ export async function autoPlanDeliveriesForDate(
         item.eventAddress && matrix.size > 0
           ? `Drive from previous stop: ${leg.distanceMiles.toFixed(1)} mi, ${leg.durationMinutes} min.`
           : null,
-    });
+    }, "pickup");
 
     state.sequence += 1;
     state.availableAt += leg.durationMinutes;
@@ -1239,5 +1353,6 @@ export async function autoPlanDeliveriesForDate(
     plannedCount: deliveryPlannedCount + pickupPlannedCount,
     deliveryPlannedCount,
     pickupPlannedCount,
+    lockedCount,
   };
 }
