@@ -21,7 +21,7 @@ jobs:
         working-directory: ios
   apple:
     concurrency:
-      group: jumping-jax-distribution
+      group: ${{ github.event.head_commit.message == 'Check Jumping Jax Apple access' && 'jumping-jax-lookup' || 'jumping-jax-distribution' }}
       cancel-in-progress: false
     needs: test
     if: github.repository == 'jacobdean66/jumpingjax-site' && (github.event.head_commit.message == 'Check Jumping Jax Apple access' || github.event.head_commit.message == 'Request Jumping Jax Fastlane TestFlight')
