@@ -1,0 +1,47 @@
+name: Jumping Jax Fastlane
+on:
+  push:
+    branches: [ios/jumping-jax-operations]
+    paths: [.github/workflows/apple-access.yml, ios/fastlane/**]
+permissions:
+  contents: read
+concurrency:
+  group: jumping-jax-distribution
+  cancel-in-progress: false
+env:
+  FASTLANE_SKIP_UPDATE_CHECK: "1"
+  FASTLANE_OPT_OUT_USAGE: "1"
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: ios/fastlane
+      - run: fastlane self_test
+        working-directory: ios
+  apple:
+    needs: test
+    if: github.repository == 'jacobdean66/jumpingjax-site' && (github.event.head_commit.message == 'Check Jumping Jax Apple access' || github.event.head_commit.message == 'Request Jumping Jax Fastlane TestFlight')
+    name: ${{ github.event.head_commit.message }}
+    environment: apple-production
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            ios/fastlane
+            ios/release
+            ios/Reception
+      - run: fastlane operations
+        working-directory: ios
+        env:
+          MODE: ${{ github.event.head_commit.message == 'Request Jumping Jax Fastlane TestFlight' && 'testflight' || 'check' }}
+          ENABLE_UPLOAD: ${{ vars.ENABLE_APPLE_UPLOAD }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+          APP_MANAGER_KEY: ${{ secrets.JJX_APP_MANAGER_P8 }}
