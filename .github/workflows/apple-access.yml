@@ -44,4 +44,4 @@ jobs:
           ENABLE_UPLOAD: ${{ vars.ENABLE_APPLE_UPLOAD }}
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           ISSUER: ${{ secrets.ASC_ISSUER_ID }}
-          APP_MANAGER_KEY: ${{ secrets.JJX_APP_MANAGER_P8 }}
+          SELECTED_P8: ${{ github.event.head_commit.message == 'Request Jumping Jax Fastlane TestFlight' && secrets.JJX_SIGNING_P8 || github.event.head_commit.message == 'Check Jumping Jax Apple access' && secrets.JJX_APP_MANAGER_P8 || '' }}
