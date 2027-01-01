@@ -27,11 +27,14 @@ public final class AppFoundation: ObservableObject {
     private let store: SecureStore
     private let authenticator: Authenticator
     private let ownerCheck: OwnerCheck
-    private let web: WKWebsiteDataStore
+    let web: WKWebsiteDataStore
     private let crashes: CrashReporter
     private var watcher: CookieWatcher?
     private var registrar: PushRegistrar?
     private var checking = false
+    private var starting = false
+    private var accessRequest = UUID()
+    private var installingCookie = false
     private var prompted = false
 
     public init(profile: AppProfile, authenticator: Authenticator = StaffAuthenticator(), queueKinds: [ChangeQueue.Kind] = [],
@@ -68,7 +71,9 @@ public final class AppFoundation: ObservableObject {
     // MARK: Session
 
     public func start() async {
-        guard !ready else { return }
+        guard !ready, !starting else { return }
+        starting = true
+        defer { starting = false }
         if profile.signIn == .staff, let saved = await sessions.current() {
             await WebSession.install(saved, in: web.httpCookieStore, origin: profile.origin)
             session = saved
@@ -78,7 +83,7 @@ public final class AppFoundation: ObservableObject {
         self.watcher = watcher
         if profile.signIn == .web { await syncWithWeb() }
         ready = true
-        await loadAccess()
+        if profile.signIn == .staff { await loadAccess() }
         if profile.push.enabled { await PushController.shared.refresh() }
         await registerPush()
         await sendQueued()
@@ -87,8 +92,11 @@ public final class AppFoundation: ObservableObject {
     public func signIn(_ form: SignInForm) async throws {
         do {
             let result = try await sessions.signIn(form)
+            installingCookie = true
+            if let previous = identity, previous.id != result.identity.id { await discardAccountData() }
             await WebSession.install(result, in: web.httpCookieStore, origin: profile.origin)
             session = result
+            installingCookie = false
             await loadAccess()
             await registerPush()
             await sendQueued()
@@ -100,29 +108,39 @@ public final class AppFoundation: ObservableObject {
 
     /// The website can also sign people in and out. Follow what it did.
     func syncWithWeb() async {
+        guard !installingCookie, !clearing else { return }
+        let previous = session?.credential
+        if case .bearer(_)? = previous { return }
         let found = await WebSession.read(from: web.httpCookieStore, origin: profile.origin)
-        guard found?.credential != session?.credential, !clearing else { return }
+        guard previous == session?.credential, found?.credential != previous, !clearing, !installingCookie else { return }
         if profile.signIn == .staff {
             // During native sign-in the cookie lands before the session is set.
             guard session != nil else { return }
-            if let found { try? await sessions.adopt(found) } else { await sessions.forget() }
+            if let found {
+                do { try await sessions.adopt(found) }
+                catch { log.record("session", error); await clear(); return }
+            } else { await sessions.forget() }
         }
+        let switched = identity != nil && identity?.id != found?.identity.id
         session = found
+        if switched { await discardAccountData() }
         await loadAccess()
         await registerPush()
     }
 
-    /// Asks the server what this person may do. If it cannot answer, the app's
-    /// own table decides what to show; the server still refuses what it must.
+    /// Most recent request wins, even when two refreshes use the same cookie.
     func loadAccess() async {
         guard let path = profile.accessPath, let asked = session else { return }
+        let request = UUID()
+        accessRequest = request
+        session?.identity.permissions = []
         guard let access = try? await load(APIRequest(.get, path)).decode(ServerAccess.self) else { return }
-        guard session?.credential == asked.credential else { return }
+        guard accessRequest == request, session?.credential == asked.credential else { return }
         session?.identity.permissions = access.permissions
     }
 
     /// Signs out here and removes website data, cached pages and diagnostics.
-    /// Unsent changes stay queued for the same person.
+    /// Discards unsent work along with the account.
     public func clear() async {
         guard !clearing else { return }
         clearing = true
@@ -130,8 +148,7 @@ public final class AppFoundation: ObservableObject {
         await sessions.forget()
         session = nil
         await web.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast)
-        try? await cache.removeAll()
-        log.clear()
+        await discardAccountData()
         clearing = false
         generation = UUID()
         // Local data is gone first. Telling the server must not hold that up.
@@ -146,26 +163,40 @@ public final class AppFoundation: ObservableObject {
         }
     }
 
+    private func discardAccountData() async {
+        PushController.shared.opened = nil
+        log.clear()
+        do { try await cache.removeAll() } catch { log.record("cache", error) }
+        do { try await queue.removeAll() } catch { log.record("queue", error) }
+    }
+
     /// Sends with whichever session is active, native or web.
     public func send(_ request: APIRequest) async throws {
         _ = try await load(request)
     }
 
     public func load(_ request: APIRequest) async throws -> APIResponse {
+        let used = session?.credential
         do {
             if profile.signIn == .staff { return try await sessions.send(request) }
             guard let session else { throw APIError.notSignedIn }
             return try await client.send(request, session: session)
         } catch {
-            if case APIError.unauthorized = error, profile.signIn == .staff { session = await sessions.current() }
+            if let issue = error as? APIError, issue == .unauthorized || issue == .notSignedIn,
+               used != nil, session?.credential == used { await clear() }
             log.record("network", error)
             throw error
         }
     }
 
     public func sendQueued() async {
-        guard let identity else { return }
-        do { _ = try await queue.flush(as: identity) { [self] in try await send($0) } }
+        guard let session, session.isValid(), !clearing, !lock.isLocked else { return }
+        do {
+            _ = try await queue.flush(as: session.identity) { [self] request in
+                guard await self.session?.credential == session.credential else { throw APIError.notSignedIn }
+                _ = try await client.send(request, session: session)
+            }
+        }
         catch { log.record("queue", error) }
     }
 
@@ -202,11 +233,12 @@ public final class AppFoundation: ObservableObject {
             // Ask once by itself. After a cancel, wait for the button.
             if lock.isLocked && !prompted { prompted = true; Task { await unlock() } }
             if let session, !session.isValid() { Task { await expire() } }
+            else if ready && !lock.isLocked { Task { await loadAccess() } }
         }
     }
 
     private func expire() async {
-        if profile.signIn == .staff { session = await sessions.current() } else { await syncWithWeb() }
+        if let session, !session.isValid() { await clear() }
     }
 
     public func unlock() async {
@@ -214,7 +246,7 @@ public final class AppFoundation: ObservableObject {
         checking = true
         defer { checking = false }
         switch await ownerCheck.confirm("Unlock \(profile.name)") {
-        case .passed: lock.unlock(); lockMessage = nil
+        case .passed: lock.unlock(); lockMessage = nil; await loadAccess(); await sendQueued()
         case .cancelled: lockMessage = nil
         case .failed: lockMessage = "That did not match. Try again."
         case .unavailable: lockMessage = "Set a passcode in the Settings app to unlock, or sign out."

@@ -77,6 +77,17 @@ final class ProfileTests: XCTestCase {
         for bad: Any in ["https://evil.test", "//evil.test", "/other", "/administrator", "/admin/../api", 7] { XCTAssertNil(open(bad, owner)) }
     }
 
+    func testServerPolicyDeniesMissingAndRevokedGrants() throws {
+        let config = try profile(#""accessPath":"/api/mobile/me","roles":{"owner":["*"]}"#)
+        var user = owner
+        XCTAssertFalse(config.access.allows("edit.bookings", for: user))
+        XCTAssertNil(PushMessage.destination(in: ["path": "/admin"], profile: config, identity: nil))
+        user.permissions = ["view.rentals"]
+        XCTAssertEqual(config.destination(for: "/admin/rentals", identity: user), "/admin/rentals")
+        user.permissions = []
+        XCTAssertNil(config.destination(for: "/admin/rentals", identity: user))
+    }
+
     func testLockPolicy() {
         var lock = LockPolicy(mode: .optional, grace: 300, userEnabled: true)
         XCTAssertTrue(lock.isLocked)

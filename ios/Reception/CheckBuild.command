@@ -5,7 +5,7 @@ work=$(mktemp -d)
 xcodebuild -version
 xcodebuild -project Reception.xcodeproj -scheme Reception -configuration Debug \
   -derivedDataPath "$work/Build" -destination 'generic/platform=iOS Simulator' \
-  CODE_SIGNING_ALLOWED=NO build
+  CODE_SIGN_IDENTITY=- build
 app="$work/Build/Build/Products/Debug-iphonesimulator/Reception.app"
 test -x "$app/Reception"
 cmp Profiles.json "$app/Profiles.json"

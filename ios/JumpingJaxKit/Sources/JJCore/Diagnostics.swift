@@ -22,6 +22,7 @@ public enum Redactor {
 
 public struct DiagnosticEvent: Codable, Equatable, Sendable {
     public enum Level: String, Codable, Sendable { case info, warning, error, crash }
+    public let correlationID: UUID?
     public let date: Date
     public let level: Level
     public let area: String
@@ -47,7 +48,7 @@ public final class DiagnosticsLog: @unchecked Sendable {
     }
 
     public func record(_ level: DiagnosticEvent.Level, _ area: String, _ message: String) {
-        let event = DiagnosticEvent(date: now(), level: level, area: Redactor.clean(area), message: Redactor.clean(message))
+        let event = DiagnosticEvent(correlationID: UUID(), date: now(), level: level, area: Redactor.clean(area), message: Redactor.clean(message))
         lock.withLock { events = (events + [event]).suffix(limit) }
         persist()
     }
@@ -64,7 +65,7 @@ public final class DiagnosticsLog: @unchecked Sendable {
 
     public func report(app: String, version: String, system: String) -> String {
         let stamp = ISO8601DateFormatter()
-        let lines = recent.map { "\(stamp.string(from: $0.date)) [\($0.level.rawValue)] \($0.area): \($0.message)" }
+        let lines = recent.map { "\(stamp.string(from: $0.date)) [\($0.level.rawValue)] \($0.area): \($0.message) \($0.correlationID?.uuidString ?? "")" }
         return (["\(app) \(version)", system, "Created \(stamp.string(from: now()))", ""] + (lines.isEmpty ? ["No problems recorded."] : lines)).joined(separator: "\n")
     }
 

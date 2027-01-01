@@ -13,10 +13,16 @@ import json,sys
 print(next(d["udid"] for r,ds in sorted(json.load(sys.stdin)["devices"].items(),reverse=True) if ".iOS-" in r for d in ds if d["name"].startswith("iPhone")))')
 xcrun simctl bootstatus "$udid" -b
 xcrun simctl install "$udid" "$work/Build/Products/Debug-iphonesimulator/$target.app"
-xcrun simctl launch --console-pty "$udid" "$bundle" > "$work/output" 2>&1 &
-pid=$!
-for _ in $(seq 90); do grep -q "HOST CHECKS" "$work/output" && break; sleep 1; done
-kill "$pid" 2>/dev/null || true
-xcrun simctl shutdown "$udid"
-grep -E "^(ok|HOST)" "$work/output" || cat "$work/output"
-grep -q "HOST CHECKS PASSED" "$work/output"
+trap 'xcrun simctl shutdown "$udid" || true' EXIT
+container=$(xcrun simctl get_app_container "$udid" "$bundle" data)
+result="$container/Documents/host-checks.txt"
+rm -f "$result"
+launched=$(xcrun simctl launch "$udid" "$bundle")
+echo "$launched"
+for _ in $(seq 180); do
+  if [[ -f "$result" ]] && grep -q '^HOST CHECKS' "$result"; then break; fi
+  if ! kill -0 "${launched##* }" 2>/dev/null; then break; fi
+  sleep 1
+done
+cat "$result"
+grep -qx 'HOST CHECKS PASSED' "$result"

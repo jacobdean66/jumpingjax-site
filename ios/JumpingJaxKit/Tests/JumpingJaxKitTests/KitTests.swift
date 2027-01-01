@@ -99,6 +99,21 @@ final class KitTests: XCTestCase {
         XCTAssertFalse(app.can("edit.bookings"), "kept when the web cookie is read again")
     }
 
+    func testObserverIsReleasedAndStartIsIdempotent() async throws {
+        var app: AppFoundation? = try make()
+        weak var reference = app
+        await app?.start()
+        await app?.start()
+        app = nil
+        await wait("foundation released") { reference == nil }
+        await Task.yield()
+        let next = try make()
+        await next.start()
+        try await next.signIn(SignInForm(username: "z", password: "p"))
+        await next.clear()
+        XCTAssertNil(next.session)
+    }
+
     func testLock() async throws {
         let app = try make(#""security":{"lock":"optional","graceSeconds":0}"#)
         XCTAssertFalse(app.lock.isLocked)
@@ -135,6 +150,7 @@ final class KitTests: XCTestCase {
         let app = try make(#""signIn":"web""#)
         for (name, view) in [("lock", AnyView(LockScreen(app: locked).environment(\.brand, locked.profile.brand))),
                              ("sign-in", AnyView(SignInScreen(app: app))),
+                             ("dark", AnyView(SignInScreen(app: app).environment(\.colorScheme, .dark))),
                              ("large-text", AnyView(SignInScreen(app: app).dynamicTypeSize(.accessibility3))),
                              ("offline", AnyView(VStack(spacing: 0) {
                                  StatusBanner("You are offline. This page may be out of date.", icon: "wifi.slash")
@@ -145,7 +161,10 @@ final class KitTests: XCTestCase {
             window.rootViewController = UIHostingController(rootView: view)
             window.makeKeyAndVisible()
             try await Task.sleep(nanoseconds: 500_000_000)
-            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+            window.layoutIfNeeded()
+            let image = UIGraphicsImageRenderer(bounds: window.bounds).image { context in
+                window.layer.render(in: context.cgContext)
+            }
             window.isHidden = true
             window.rootViewController = nil
             try XCTUnwrap(image.pngData()).write(to: URL(fileURLWithPath: folder).appendingPathComponent("\(name).png"))

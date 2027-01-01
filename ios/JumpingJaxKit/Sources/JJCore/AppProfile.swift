@@ -82,12 +82,15 @@ public struct AppProfile: Decodable, Sendable {
         signIn = try box.decodeIfPresent(SignIn.self, forKey: .signIn) ?? .web
         security = try box.decodeIfPresent(Security.self, forKey: .security) ?? Security()
         push = try box.decodeIfPresent(Push.self, forKey: .push) ?? Push()
-        if let custom = try box.decodeIfPresent([String: [String]].self, forKey: .roles) {
+        accessPath = try box.decodeIfPresent(String.self, forKey: .accessPath)
+        if accessPath != nil {
+            // Missing and unavailable server grants deny every protected action.
+            access = AccessPolicy(grants: [:])
+        } else if let custom = try box.decodeIfPresent([String: [String]].self, forKey: .roles) {
             access = try AccessPolicy(configuration: custom)
         } else {
             access = .standard
         }
-        accessPath = try box.decodeIfPresent(String.self, forKey: .accessPath)
         try validate()
     }
 

@@ -7,7 +7,7 @@ folder="$1" target="$2" bundle="$3" pictures="$4"
 work=$(mktemp -d)
 mkdir -p "$pictures"
 xcodebuild -quiet -project "$folder/$target.xcodeproj" -scheme "$target" -configuration Debug -derivedDataPath "$work" \
-  -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+  -destination 'generic/platform=iOS Simulator' CODE_SIGN_IDENTITY=- build
 app="$work/Build/Products/Debug-iphonesimulator/$target.app"
 for device in iPhone iPad; do
   udid=$(xcrun simctl list devices available -j | python3 -c '

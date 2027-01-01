@@ -85,6 +85,7 @@ public struct ErrorPanel: View {
 
 public struct BrandTabBar: View {
     @Environment(\.brand) private var brand
+    @Environment(\.dynamicTypeSize) private var typeSize
     private let pages: [AppProfile.Page]
     private let current: String
     private let select: (AppProfile.Page) -> Void
@@ -92,15 +93,26 @@ public struct BrandTabBar: View {
         self.pages = pages; self.current = current; self.select = select
     }
     public var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                ScrollView(.horizontal) { tabs }
+            } else { tabs }
+        }.background(Color(brand.primary))
+    }
+
+    private var tabs: some View {
         HStack(spacing: 0) {
             ForEach(pages) { page in
                 let selected = current == page.path
                 Button { select(page) } label: {
                     VStack(spacing: 5) {
-                        Image(systemName: page.icon).font(.system(size: 18, weight: .semibold))
-                        Text(page.title).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.65)
+                        Image(systemName: page.icon).font(.system(size: 18, weight: .semibold)).accessibilityHidden(true)
+                        Text(page.title).font(.caption2.weight(.medium)).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: typeSize.isAccessibilitySize, vertical: true)
+                            .padding(.horizontal, typeSize.isAccessibilitySize ? 12 : 2)
                     }.frame(maxWidth: .infinity, minHeight: 55).contentShape(Rectangle())
                 }.foregroundStyle(selected ? Color(brand.accent) : .white)
+                    .accessibilityLabel(Text(page.title))
                     .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }.background(Color(brand.primary))

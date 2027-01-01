@@ -8,7 +8,7 @@ import WebKit
 @MainActor
 final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     let app: AppFoundation
-    let web = WKWebView(frame: .zero, configuration: WKWebViewConfiguration())
+    let web: WKWebView
     private var profile: AppProfile { app.profile }
     @Published var current: String
     @Published var loading = false
@@ -22,6 +22,9 @@ final class Browser: NSObject, ObservableObject, WKNavigationDelegate, WKUIDeleg
     private var observations: [NSKeyValueObservation] = []
 
     init(_ app: AppFoundation) {
+        let configuration = WKWebViewConfiguration()
+        configuration.websiteDataStore = app.web
+        web = WKWebView(frame: .zero, configuration: configuration)
         self.app = app
         self.current = app.profile.pages[0].path
         super.init()

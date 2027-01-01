@@ -56,7 +56,7 @@ public struct FoundationRoot<Content: View>: View {
             .task { await app.start() }
             .onAppear { app.phaseChanged(phase) }
             .onChange(of: phase) { app.phaseChanged($0) }
-            .onReceive(app.connection.$isOnline.dropFirst()) { if $0 { Task { await app.sendQueued() } } }
+            .onReceive(app.connection.$isOnline.dropFirst()) { if $0 { Task { await app.loadAccess(); await app.sendQueued() } } }
             .onReceive(PushController.shared.$token.dropFirst()) { _ in Task { @MainActor in await app.registerPush() } }
         }
     }
@@ -172,6 +172,7 @@ public struct DashboardScreen: View {
         .onAppear { openFromPush() }
         .onChange(of: push.opened != nil) { if $0 { openFromPush() } }
         .onChange(of: app.session) { _ in openFromPush() }
+        .onChange(of: app.lock.isLocked) { if !$0 { openFromPush() } }
         .onChange(of: phase) { if $0 == .background { showReport = false } }
         .sheet(isPresented: $showReport) { DiagnosticsScreen(app: app) }
         .alert("Open outside the app?", isPresented: Binding(get: { browser.external != nil }, set: { if !$0 { browser.external = nil } }),
@@ -222,7 +223,9 @@ public struct DashboardScreen: View {
 
     private func openFromPush() {
         // Keep it until someone is signed in, then open it or drop it.
-        guard let payload = push.opened, let identity = app.identity else { return }
+        guard app.profile.push.enabled, !app.lock.isLocked, let payload = push.opened,
+              let session = app.session, session.isValid() else { return }
+        let identity = session.identity
         push.opened = nil
         if let path = PushMessage.destination(in: payload, profile: app.profile, identity: identity) { browser.open(path) }
     }

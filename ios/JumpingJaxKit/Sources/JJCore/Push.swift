@@ -20,7 +20,8 @@ public enum PushMessage {
     /// Payloads carry {"path": "/admin/rentals"} beside "aps". Anything outside
     /// the app's own pages is ignored.
     public static func destination(in payload: [AnyHashable: Any], profile: AppProfile, identity: StaffIdentity?) -> String? {
-        (payload["path"] as? String).flatMap { profile.destination(for: $0, identity: identity) }
+        guard let identity else { return nil }
+        return (payload["path"] as? String).flatMap { profile.destination(for: $0, identity: identity) }
     }
 }
 
