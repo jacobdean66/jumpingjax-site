@@ -61,19 +61,19 @@ test("the private video worker receives only server credentials and a supported 
  delete process.env.AI_VIDEO_APP_URL;
  t.after(()=>{if(old===undefined)delete process.env.JJX_MARKETING_BRIDGE;else process.env.JJX_MARKETING_BRIDGE=old;if(url!==undefined)process.env.AI_VIDEO_APP_URL=url;else delete process.env.AI_VIDEO_APP_URL});
  t.mock.method(globalThis,"fetch",async (address:string,init:RequestInit)=>{
-  assert.equal(new Headers(init.headers).get("authorization"), (address.startsWith("https://ai-video-app-orcin.vercel.app/")||address.startsWith("http://jjx-video-edge:3000/"))?"Bearer synthetic":null);
+  assert.equal(new URL(address).origin, "http://jjx-video-edge:3000");
+  assert.equal(new Headers(init.headers).get("authorization"), "Bearer synthetic");
   assert.equal(init.redirect,"error");
   if(init.body)assert.equal(JSON.parse(String(init.body)).duration,5);
   return Response.json({jobId:"test",status:"processing"});
  });
  await startVideoGeneration({sourceImageUrl:"https://example.com/image.jpg",prompt:"A party",duration:5});
  await getVideoGenerationStatus("test");
- process.env.AI_VIDEO_APP_URL="https://example.com";
- await getVideoGenerationStatus("test");
  process.env.AI_VIDEO_APP_URL="http://jjx-video-edge:3000/";
  await getVideoGenerationStatus("test");
- for(const lookalike of ["http://jjx-video-edge:3000.example.com","https://jjx-video-edge:3000","http://jjx-video-edge:3001"]){
+ for(const lookalike of ["https://example.com","http://jjx-video-edge:3000.example.com","https://jjx-video-edge:3000","http://jjx-video-edge:3001"]){
   process.env.AI_VIDEO_APP_URL=lookalike;
-  await getVideoGenerationStatus("test");
+  await assert.rejects(getVideoGenerationStatus("test"), /private Contabo endpoint/);
+  await assert.rejects(startVideoGeneration({sourceImageUrl:"https://example.com/image.jpg",prompt:"A party"}), /private Contabo endpoint/);
  }
 });

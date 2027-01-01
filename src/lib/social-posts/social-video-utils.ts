@@ -1,20 +1,15 @@
-const DEFAULT_AI_VIDEO_APP_URL = "https://ai-video-app-orcin.vercel.app";
+const PRIVATE_VIDEO_WORKER = "http://jjx-video-edge:3000";
 
 export function aiVideoAppUrl(): string {
-  return (
-    process.env.AI_VIDEO_APP_URL?.trim() || DEFAULT_AI_VIDEO_APP_URL
-  ).replace(/\/+$/, "");
+  const configured = process.env.AI_VIDEO_APP_URL?.trim().replace(/\/+$/, "");
+  if (configured && !isTrustedVideoWorkerUrl(configured)) {
+    throw new Error("The video worker must use the private Contabo endpoint.");
+  }
+  return PRIVATE_VIDEO_WORKER;
 }
 
-// The only addresses that may ever receive the worker credential: the hosted
-// worker and the private worker on the self-hosted server's internal network.
-const TRUSTED_VIDEO_WORKER_URLS: readonly string[] = [
-  DEFAULT_AI_VIDEO_APP_URL,
-  "http://jjx-video-edge:3000",
-];
-
 export function isTrustedVideoWorkerUrl(baseUrl: string): boolean {
-  return TRUSTED_VIDEO_WORKER_URLS.includes(baseUrl);
+  return baseUrl === PRIVATE_VIDEO_WORKER;
 }
 
 export function socialPostEffectiveSourceImageUrl(input: {
