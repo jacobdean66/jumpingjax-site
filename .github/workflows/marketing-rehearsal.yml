@@ -1,0 +1,25 @@
+name: Marketing Studio approval rehearsal
+# No secret, no Apple tool, no archive. Shows whether GitHub asks twice. Run it before any key is added.
+on:
+  push:
+    branches: [ios/jumping-jax-operations]
+    paths: [.github/workflows/marketing-rehearsal.yml]
+permissions: {}
+jobs:
+  sign:
+    name: "REHEARSAL: sign, does nothing"
+    if: github.run_attempt == 1 && github.event.head_commit.message == 'Rehearse Marketing Studio approvals'
+    environment: marketing-sign
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "First approval received. Nothing was signed."
+  upload:
+    name: "REHEARSAL: upload, does nothing"
+    needs: sign
+    if: github.run_attempt == 1
+    environment: marketing-upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Second approval received. Nothing was uploaded."
